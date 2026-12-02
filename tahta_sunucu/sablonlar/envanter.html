@@ -1,8 +1,19 @@
 {% extends "taban.html" %}
 {% block baslik %}Envanter · Tahta Kontrol{% endblock %}
 {# A6 §6.5. Bağlam: satirlar [{id, ad, derslik, demirbas_no, envanter_notu, durum, ip, mac, son_gorulme,
-   surum, envanter_zamani, env (envanter.gorunum() ya da None), acik_ariza, eksik_neden, seri_tekrar}],
+   surum, envanter_zamani, env (envanter.gorunum() ya da None), acik_ariza, eksik_neden, etap
+   (etap_guncelleme.tahta_satiri() ya da None; 0.23.0), seri_tekrar}],
    eksik_sayisi, guncellenmeli_sayisi. Sıralama: panel.js (th[data-sirala]; hücrede data-deger varsa ona göre). #}
+{# 0.23.0 (kural 40): ETAP güncellemesi sütunu ajanın durumundan (envanterden bağımsız). data-deger: yarım kurulumda
+   "0" (artan sıralamada ilk), olağanda sürüm adı, bilinmiyorsa boş (panel.js boşu iki yönde de sona koyar). #}
+{% macro etap_hucre(s) %}{% set eg = s.etap %}<td data-etiket="ETAP güncellemesi" data-deger="{{ '0' if eg and eg.yarim else (eg and eg.surum) or '' }}">
+  {%- if eg is none %}—
+  {%- else %}
+    {%- if eg.yarim %}<span class="rozet" data-durum="uyari"><svg class="simge" aria-hidden="true"><use href="#s-sorun"/></svg>Yarım kurulum</span> {% endif %}
+    {%- if eg.suruyor %}<span class="rozet" data-durum="bilgi"><svg class="simge" aria-hidden="true"><use href="#s-guncel"/></svg>Kuruluyor</span> {% endif %}
+    {%- if eg.okundu %}{{ eg.surum or '—' }}<div class="not">otomatik {{ eg.oto or 'okunamadı' }} · son {{ eg.son_guncelleme or 'kayıt yok' }}{% if eg.bekleyen is not none %} · {{ eg.bekleyen }} bekliyor{% endif %}</div>
+    {%- elif not eg.suruyor %}<span class="not">henüz okunmadı</span>{% endif %}
+  {%- endif %}</td>{% endmacro %}
 {% block icerik %}
 <div class="sayfa-bas">
   <div class="bas-yazi">
@@ -23,7 +34,7 @@
     <th scope="col" data-sirala>Tahta</th><th scope="col" data-sirala>Derslik</th><th scope="col" data-sirala>Demirbaş no</th>
     <th scope="col" data-sirala>Üretici / model</th><th scope="col" data-sirala>Seri no</th><th scope="col" data-sirala>İşlemci</th>
     <th scope="col" data-sirala="sayi">Bellek</th><th scope="col" data-sirala>Disk</th><th scope="col" data-sirala>Ekran</th>
-    <th scope="col" data-sirala>İşletim sistemi</th><th scope="col" data-sirala>Ajan</th><th scope="col" data-sirala="sayi">Envanter tarihi</th>
+    <th scope="col" data-sirala>İşletim sistemi</th><th scope="col" data-sirala>ETAP güncellemesi</th><th scope="col" data-sirala>Ajan</th><th scope="col" data-sirala="sayi">Envanter tarihi</th>
     <th scope="col" data-sirala="sayi">Açık arıza</th>
   </tr></thead>
   <tbody>
@@ -40,11 +51,13 @@
     <td data-etiket="Disk">{{ s.env.disk_metni or '—' }}</td>
     <td data-etiket="Ekran">{{ s.env.ekran or '—' }}</td>
     <td data-etiket="İşletim sistemi">{{ s.env.isletim_sistemi or '—' }}</td>
+    {{ etap_hucre(s) }}
     <td data-etiket="Ajan">{{ s.env.ajan_surumu or s.surum or '—' }}</td>
     <td data-etiket="Envanter tarihi" data-deger="{{ s.envanter_zamani or 0 }}" class="tarih-hucre">{{ s.envanter_zamani | tarih }}</td>
     {% else %}
     <td data-etiket="Üretici / model">—</td><td data-etiket="Seri no">—</td><td data-etiket="İşlemci">—</td>
     <td data-etiket="Bellek" data-deger="0">—</td><td data-etiket="Disk">—</td><td data-etiket="Ekran">—</td><td data-etiket="İşletim sistemi">—</td>
+    {{ etap_hucre(s) }}
     <td data-etiket="Ajan">{{ s.surum or '—' }}</td>
     <td data-etiket="Envanter tarihi" data-deger="0">{% if s.eksik_neden == 'Ajan güncellenmeli' %}<span class="rozet" data-durum="guncelleme"><svg class="simge" aria-hidden="true"><use href="#s-guncel"/></svg>Ajan güncellenmeli</span>{% else %}<span class="rozet" data-durum="bilgi"><svg class="simge" aria-hidden="true"><use href="#s-onay"/></svg>{{ s.eksik_neden }}</span>{% endif %}</td>
     {% endif %}

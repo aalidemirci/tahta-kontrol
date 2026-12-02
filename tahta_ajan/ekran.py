@@ -62,6 +62,16 @@ TEMIZLIK_UYARI_METNI = (
     "Dosyalarınıza, tarayıcı geçmişine ve kayıtlı parolalara dokunulmaz.\n"
     "Tahtayı kullanıyorsanız Vazgeç düğmesine dokunun."
 )
+# ETAP güncellemesi sürerken bekletilen kapatma (0.23.0, kural 40): sayaç yok (bitişi bilinmez); Vazgeç kapatmayı
+# iptal eder, güncellemeye dokunmaz. Yalnız tahta kilitli değilken çizilir (kilitli tahtada kilit ekranı kalır).
+GUNCELLEME_BEKLEME_METNI = {
+    "kapat": "Tahta güncelleme bitince kapanacak.",
+    "yeniden_baslat": "Tahta güncelleme bitince yeniden başlayacak.",
+}
+GUNCELLEME_BEKLEME_EK = (
+    "\nTahtayı kapatmayın, fişini çekmeyin. Tahtayı kullanıyorsanız Vazgeç düğmesine dokunun;"
+    " tahta açık kalır."
+)
 
 # ---- ekran ölçeği (saf; test edilir) -----------------------------------------------------------
 # Bütün piksel ölçüleri (yazı boyları, boşluklar, tuş takımı, düğmeler) 1920x1080 yatay ekran için
@@ -2763,6 +2773,8 @@ def calistir() -> int:
             # Eski servis "temizlik" alanını göndermez: uyarı yok sayılır.
             temizlik = durum.get("temizlik") if isinstance(durum.get("temizlik"), dict) else None
             acil = durum.get("acil")
+            # 0.23.0: güncelleme bitince uygulanacak kapatma. Eski servis alanı göndermez.
+            guncelleme = durum.get("guncelleme_bekliyor") if isinstance(durum.get("guncelleme_bekliyor"), dict) else None
             # Eski servis "sinav" alanını göndermez: sınav yok sayılır (eski davranış sürer).
             sinav = durum.get("sinav") if isinstance(durum.get("sinav"), dict) else None
             gozetmen = (sinav or {}).get("gozetmen") or {}
@@ -2783,7 +2795,7 @@ def calistir() -> int:
             if usb_pin is None:
                 self.usb_girilen = ""
             self._bantlari_ciz(durum)
-            # Öncelik (ortak sözlük §5.5; K7 temizlik uyarısı kapatmanın hemen altında): acil > kapatma > temizlik > gozetmen-* > yoklama-* > duyuru > sinav-giris/sinav > kilit > gizli.
+            # Öncelik (ortak sözlük §5.5; K7 temizlik uyarısı kapatmanın hemen altında): acil > kapatma > temizlik > güncelleme bekleyişi (0.23.0, kilitsizken ya da yoklama açıkken) > gozetmen-* > yoklama-* > duyuru > sinav-giris/sinav > kilit > gizli.
             if acil:
                 tatbikat = acil.get("tur") == "tatbikat"
                 self.acil_bant.set_text(ACIL_BANT["tatbikat" if tatbikat else "acil"])
@@ -2805,6 +2817,7 @@ def calistir() -> int:
                 self._goster(kilit=bool(durum.get("kilitli")))
                 return
             self._pencere_sinifi(None)
+            self.kapatma_sayac.set_visible(not (guncelleme and not kapatma and not temizlik))
             if kapatma:
                 self.kapatma_kipi = "kapatma"
                 self.kapatma_baslik.set_text("Bu tahta kapatılacak")
@@ -2823,6 +2836,19 @@ def calistir() -> int:
                 self.kapatma_neden.set_text(TEMIZLIK_UYARI_METNI)
                 self.yigin.set_visible_child_name("kapatma")
                 self._goster(kilit=False)
+            elif guncelleme and (not durum.get("kilitli") or yoklama):
+                # 0.23.0 (kural 40): kapatma/yeniden başlatma ETAP güncellemesi bitene dek bekletiliyor. Aynı sayfa;
+                # Vazgeç `kapatma_iptal` gönderir (servis bekleyen kapatmayı düşürür, güncellemeye dokunmaz).
+                # Kapatma uyarısıyla aynı kural: yoklama açıkken kilitli tahta da kullanılıyordur (Vazgeç görünsün);
+                # kilitliyse klavye kilidi sürer (sayfa kilidi atlatma yolu olmasın).
+                self.kapatma_kipi = "guncelleme"
+                self.kapatma_baslik.set_text("Güncelleme kuruluyor")
+                self.kapatma_neden.set_text(
+                    GUNCELLEME_BEKLEME_METNI.get(guncelleme.get("eylem"), GUNCELLEME_BEKLEME_METNI["kapat"])
+                    + GUNCELLEME_BEKLEME_EK
+                )
+                self.yigin.set_visible_child_name("kapatma")
+                self._goster(kilit=bool(durum.get("kilitli")))
             elif gozetmen_sayfasi:
                 self._gozetmen_ciz(sinav, gozetmen)
             elif yoklama:

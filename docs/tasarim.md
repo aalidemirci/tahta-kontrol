@@ -411,6 +411,78 @@ diye görünür ve "Ajanı güncelle" komutuyla paketi sunucudan indirip kurar
 (özet denetimiyle). Kurulum servisten bağımsız bir birimde koşar. Otomatik ve
 kademeli yayma ile başarısız güncellemede geri dönüş henüz yoktur.
 
+### 9.0 ETAP (işletim sistemi) güncellemesi (0.23.0)
+
+**Program ETAP'ı güncellemez.** Kullanıcı 02.12.2026'da ajanın ETAP güncellemelerini indirip kurmasını sordu.
+Fizibilite sonucunda bu YAPILMADI: tahta internete çıkardı (kural 1, 32), yarıda kalan kurulum tahtayı açılmaz
+bırakabilir ve onarımı etapadmin işidir. ETAP'ın kendi düzeni vardır: Pardus Güncelleyici (oturumda günlük liste
+tazeleme, kurulum etapadmin parolasıyla) ve Ekim 2026'dan beri ETAP deposundaki `eta-unattended-upgrade`
+(unattended-upgrades). Kendi kurucumuz ancak üreticinin düzeni okulda çalışmazsa ve İlçe MEM'e sorulduktan sonra
+yeniden ele alınır; önkoşulları: açılışta onarım birimi, kapanışta oturumsuz kurulum, eski çekirdek temizliği,
+kurulum sonrası öz denetim.
+
+0.23.0'ın yaptığı (kural 40; `tahta_ajan/etap_guncelleme.py`, `tahta_sunucu/etap_guncelleme.py`):
+
+1. **Kurulum sürerken güç eylemi bekletilir.** `etap_guncelleme.suruyor`: dpkg kilitlerinden biri
+   (`/var/lib/dpkg/lock-frontend`, `/var/lib/dpkg/lock`) `/proc/locks`'ta tutuluyor ya da kurulum yapan `dpkg`
+   süreci var. Kilit, dosyanın aygıt ve inode numarasıyla eşlenir (`/proc/locks` aygıtı onaltılık, inode'u onluk
+   yazar; kilit dosyası root'a aittir, yetkisiz kullanıcı tutamaz). Süreç ancak adı tam `dpkg`, gerçek ve etkin
+   uid'i 0, durumu Z/X değil ve komut satırı salt okur değilse (`_DPKG_SALT_OKUR`: `-l`, `-s`, `--audit`,
+   `--print-architecture`…; apt'nin eklediği `DPkg::Options` değiştiricileri — `--force-*`, `--root` … —
+   yok sayılır; okunamayan komut satırı ya da eylemsiz çağrı "kuruluyor" sayılır) sayılır: yoksa herhangi bir kullanıcı
+   `dpkg` adlı bir süreçle bütün kapatmaları engelleyebilirdi. Okunamayan her şey "sürmüyor" sayılır. Bütün güç yolları `servis._guc_uygula`'dan geçer: panel
+   kapatma/yeniden başlatma, uyarılı (otomatik) kapatmanın süre sonu, yüzer düğme, güncelleme sonrası uygulama.
+   Sürüyorsa `_guc_ertele` eylemi `guc_bekleyen`'e koyar (kapatma yeniden başlatmayı ezer; süre uzamaz).
+   Bekçi her saniye `_guc_bekleyen_denetle`'yi çağırır (bekçi turu `_bekci_turu`'dur; istisna günlüğe yazılır,
+   bekçi durmaz):
+   - `GUC_ERTELEME_BOS_SN` (10 sn) kesintisiz "sürmüyor" → olay + 3 sn sonra `_guc_uygula(…, baslangic)`; araya
+     yeni kurulum girerse yeniden bekletilir ama ilk bekletmenin başlangıcı korunur (30 dk sıfırlanmaz);
+   - `GUC_ERTELEME_EN_UZUN_SN` (30 dk) doldu, acil yayın ya da sınav (`_guc_engeli`, acil kilit altında okunur)
+     → eylem düşer, olay "uygulanmadı".
+   Kurulum sürerken acil ya da sınav ZATEN varsa `komut_uygula` ve `dugme_islemi` eylemi bekletmez, baştan
+   reddeder ("Tahtada paket kuruluyor ve …; kapatma uygulanmadı."); panele "kapanacak" denip sonra sessizce
+   düşmesin. Sonuç iletisi (`ILETI_GUC_ERTELENDI`) söz vermez: 30 dk ve acil/sınav koşulunu söyler.
+   `guc_bekleyen` `durum.json`'a `{eylem, duvar, acilis}` olarak yazılır ve yalnız aynı (boş olmayan) açılış
+   kimliğinde, 30 dk dolmamışsa geri yüklenir (ajan güncellemesiyle servis yeniden başlarsa bekletme kaybolmasın;
+   tahta yeniden açıldıysa eski kapatma uygulanmasın).
+   Ekranda kapatma sayfası "Güncelleme kuruluyor" kipinde çizilir (tahta kilitliyse yalnız yoklama açıkken,
+   kilit kipinde; kilitli ve yoklamasızken kilit ekranı kalır); sayaç yoktur, Vazgeç `kapatma_iptal` gönderir ve
+   bekleyen eylemi düşürür. Kurulum sürerken ajan güncellemesi (`_guncelle`) reddedilir.
+2. **Ağsız durum raporu.** `etap_guncelleme.durum` (servis açıldıktan `ETAP_DURUM_ILK_SN` = 5 dk sonra, sonra
+   `ETAP_DURUM_YENILE_SN` = 6 saatte bir, arka planda; kurulum sürerken okunmaz; okuma bitince kurulum
+   sürüyorsa ya da okuma sürerken özet kurulumu bir kez bile gördüyse (`_etap_nesil` değişti) sonuç atılır;
+   kurulum bitince — `suruyor` True'dan False'a — hemen yeniden okunur; yarım kurulum varken
+   `ETAP_DURUM_YARIM_YENILE_SN` = 10 dk'da bir YALNIZ yarım denetimi (`yarim_mi`) yapılır, yarım kalkınca tam
+   okumaya geçilir; apt benzetimi ve geçmiş 6 saatlik aralıkta kalır):
+   `{"oto": "acik"|"kapali"|"yok"|None, "eta_oto", "son_guncelleme": "YYYY-AA-GG", "liste_yasi_saat",
+   "liste_kaynak": "damga"|"depo", "bekleyen", "yarim", "base_files"}`. Bütün komutlar `sistem.calistir_tam`
+   ile çalışır (çıktı 8 MB'a kadar kesilmez; 6000 karakterlik `calistir` sayıyı düşürüyordu). Kaynaklar:
+   `dpkg-query` (base-files, unattended-upgrades, eta-unattended-upgrade; kurulu = `db:Status-Abbrev`'in İKİNCİ
+   karakteri `i`/`W`/`t`, birincisi istenen durumdur), `apt-config dump` (`APT::Periodic::Unattended-Upgrade`,
+   `Enable`; unattended-upgrades kurulu değilse "yok", komut hatasında None = okunamadı),
+   `/var/log/apt/history.log*` (`Upgrade:` içeren en yeni kayıt; bozuk gz atlanır), liste yaşı
+   (`liste_yasi`: apt'nin başarılı tazeleme damgası `var/lib/apt/periodic/update-success-stamp` → "damga";
+   `update-stamp` KULLANILMAZ, apt.systemd.daily onu ağsız ve başarısız tazelemede de yazar;
+   `lists/*Release|*InRelease` zamanı → "depo", bu dosyaların zamanı sunucunun Last-Modified'ıdır, yani yalnız
+   üst sınır; en yenisi alınır, eşitlikte damga), `apt-get -s full-upgrade` benzetimi (`Debug::NoLocking=1`,
+   `Dir::Cache::pkgcache=`: kilit almaz, önbellek yazmaz, ağa çıkmaz; "Inst" satırları), yarım kurulum
+   (`/var/lib/dpkg/updates`'te sayısal dosya ya da `dpkg-query -W -f '${db:Status-Abbrev}'` ikinci karakteri
+   `H U F W t` ya da üçüncüsü `R`; `dpkg --audit` KULLANILMAZ: kendisi `dpkg` sürecidir ve okumayı "kuruluyor"
+   saydırırdı). Durumda `etap_guncelleme = {suruyor, guc_bekliyor, okundu, …}`
+   gider; paket adı, yol, hata metni gitmez. Sunucu `tahta_durumu` ile her alanı yeniden doğrular; sürüm
+   base-files dizesinden okunur ("…+etap23.4.3" → "ETAP 23.4.3"). "Paket listesi eski" uyarısı yalnız
+   `liste_kaynak == "damga"`da verilir; kaynağı bilinmeyen yaş gösterilmez. `suruyor` ve `guc_bekliyor` "şu an"
+   bilgisidir: tahta çevrimdışıysa (`cevrimici_mi`, `ayar.CEVRIMICI_ESIK_SN`) gösterilmez.
+3. **Gösterim.** Tahta sayfası › Bakım › Bağlantı ve ajan › "ETAP güncellemesi"; Envanter sütunu ve CSV'nin
+   sonundaki beş sütun; Bugün yalnız yarım kurulumu ve yalnız yöneticiye (`bugun._etap_yarim`, tek sorgu, LIKE
+   ön süzgeci).
+4. **Envanter paket listesi** öncelikli adlar (`sistem.ETAP_ONCELIKLI`) + 60 sınırı; üç yerde aynı sabit.
+5. **Tanılama** depo denetimi tahtanın apt kaynaklarından (`depo_adresleri`; yalnız `etap.org.tr` ve
+   `pardus.org.tr`), yoksa `depo.etap.org.tr:80`. Yalnız TCP bağlantısı; istek gönderilmez. "ETAP güncellemesi"
+   satırı servisten çağrılınca servisin bellekteki raporunu kullanır (`tani.topla(…, etap=…)`; apt benzetimi
+   sunucu döngüsünü durdurmasın), komut satırında raporu kendisi okur. `tani._erisim` ad çözümlemesini de
+   süreyle sınırlar (kısa ömürlü daemon iş parçacığı; soket zaman aşımı getaddrinfo'ya uygulanmaz).
+
 ### 9.1 Yeni sürüm denetimi (sunucu, GitHub)
 
 Sunucu, yeni bir Tahta Kontrol sürümü yayımlanıp yayımlanmadığını öğrenmek için günde en çok bir kez
@@ -2466,6 +2538,23 @@ Otomatik giriş (0.22.0, §5.2). Kullanıcı "sunucudan ayarlansın" dedi (27.11
     kurularak); kullanıcı doğrudan 0.22.0'ı istedi. Saha denemesi §4 O1–O9 adımları önce bir tahtada yapılır.
 145. **Tahtalar kablolu mu, kablosuz mu? İlçe MEM ya da LiderAhenk yönetimi otomatik girişe karışıyor mu?**
     Bilinmiyor; okulda denetlenecek.
+
+ETAP güncellemesi (0.23.0, §9.0). Kullanıcı "Evet, yaz" dedi (02.12.2026); ayrıntılar önerildiği gibi
+**varsayıldı**, kullanıcı ayrıca yanıtlamadı:
+
+146. **Program ETAP'ı kendisi kursun mu?** Hayır (öneri): kural 1 ve 32 değişmez, ETAP'ın kendi düzeni
+    (Pardus Güncelleyici, `eta-unattended-upgrade`) kullanılır. **Varsayıldı.**
+147. **Bekletme hangi yollara uygulansın?** Bütün güç yollarına: panel (uyarılı ve uyarısız), otomatik kapatma,
+    yüzer düğme. **Varsayıldı.**
+148. **En uzun bekleme:** 30 dakika; dolarsa eylem UYGULANMAZ (kesilmez de, sonradan da yapılmaz). **Varsayıldı.**
+149. **Vazgeç ve acil yayın:** bekleyen eylemi düşürür; sınav ekranı da düşürür. **Varsayıldı.**
+150. **Bugün:** yalnız yarım kalmış kurulum, yalnız yöneticiye; bekleyen güncelleme sayısı ve kapalı otomatik
+    güncelleme Bugün'e girmez (tahta sayfası ve Envanter'de). **Varsayıldı.**
+151. **Bekleyen sayı:** tahtanın kendi son listesine göre (benzetim); tahta listeyi tazeleyemiyorsa eskir. Liste
+    tazelemesi (apt update) program tarafından YAPILMAZ. **Varsayıldı.**
+152. **Kilitli tahtada "Güncelleme kuruluyor" sayfası:** gösterilmez; kilit ekranı kalır. **Varsayıldı.**
+153. **`eta-unattended-upgrade` okulda kurulu ve açık mı, İlçe MEM ya da LiderAhenk güncelleme dağıtıyor mu?**
+    Bilinmiyor; 0.23.0 ajanının raporuyla okulda görülecek (saha denemesi §4.1).
 
 Altyapı (0.7.0 ve 6B):
 

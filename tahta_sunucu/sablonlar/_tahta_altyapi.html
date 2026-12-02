@@ -122,6 +122,24 @@
       {%- endif %}
       {%- if otomatik_giris and otomatik_giris.hata %}<div><span class="rozet" data-durum="uyari"><svg class="simge" aria-hidden="true"><use href="#s-sorun"/></svg>Uygulanamadı</span> {{ otomatik_giris.hata }}</div>{% endif %}
       {%- if kullanici.rol == 'yonetici' %} · <a href="/ayarlar/kilit#giris">Ayarlar</a>{% endif %}</dd>
+    {# 0.23.0 (kural 40): ajanın bildirdiği ETAP güncelleme durumu (sayılar ve tarih; paket adı, yol, hata metni yok).
+       Program ETAP'ı güncellemez; güncellemeyi ETAP'ın kendi araçları yapar. #}
+    <dt>ETAP güncellemesi</dt>
+    <dd id="etap-guncelleme">{% set eg = etap_guncelleme %}{% if eg is none %}{{ 'ajan desteklemiyor' if ham.surum else '—' }}
+      {%- else %}
+        {%- if eg.suruyor %}<span class="rozet" data-durum="bilgi"><svg class="simge" aria-hidden="true"><use href="#s-guncel"/></svg>Şu an kuruluyor</span>{% endif %}
+        {%- if eg.guc_bekliyor %} <span class="not">· {{ eg.guc_bekliyor | capitalize }} kurulum bitince uygulanacak; 30 dk içinde bitmezse ya da acil yayın/sınav başlarsa uygulanmaz.</span>{% endif %}
+        {%- if eg.yarim %}<div><span class="rozet" data-durum="uyari"><svg class="simge" aria-hidden="true"><use href="#s-sorun"/></svg>Yarım kalmış kurulum</span> <span class="not">Bir güncelleme yarıda kesilmiş. Tahtada etapadmin oturumunda uçbirimde <span class="kod">sudo dpkg --configure -a</span> çalıştırın ya da Pardus Güncelleyici'yi açın.</span></div>{% endif %}
+        {%- if eg.okundu %}
+        <ul class="duz-liste">
+          {%- if eg.surum %}<li>Sürüm: {{ eg.surum }}</li>{% endif %}
+          <li>Otomatik güncelleme: {{ eg.oto or 'okunamadı' }}{% if eg.eta_oto %} <span class="not">· ETAP'ın otomatik güncelleme paketi kurulu</span>{% endif %}</li>
+          <li>Son güncelleme: {{ eg.son_guncelleme or 'kayıt yok' }}</li>
+          <li>Bekleyen güncelleme: {% if eg.bekleyen is none %}okunamadı{% else %}{{ eg.bekleyen }}{% endif %}
+            {%- if eg.liste_yasi_saat is not none %}{% set yas = (eg.liste_yasi_saat ~ ' saat') if eg.liste_yasi_saat < 24 else ((eg.liste_yasi_saat // 24) ~ ' gün') %} <span class="not">· {% if eg.liste_kaynak == 'damga' %}tahtanın paket listesi {{ yas }} önce tazelendi{% if eg.liste_eski %}; sayı güncel olmayabilir{% endif %}{% else %}listedeki en yeni depo yayını {{ yas }} önce{% endif %}</span>{% endif %}</li>
+        </ul>
+        {%- elif not eg.suruyor %} <span class="not">Henüz okunmadı (ajan açıldıktan birkaç dakika sonra okur).</span>{% endif %}
+      {%- endif %}</dd>
   </dl>
   {% if kullanici.rol == 'yonetici' %}<p class="not">Adres listesi <a href="/ayarlar/sunucu#adresler">Ayarlar › Sunucu ve ağ</a> bölümündedir.</p>{% endif %}
 </section>

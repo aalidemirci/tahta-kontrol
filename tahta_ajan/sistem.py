@@ -24,15 +24,25 @@ YOKLAMA_KISAYOLU = "/usr/share/applications/tahta-yoklama.desktop"
 ARIZA_KISAYOLU = "/usr/share/applications/tahta-ariza.desktop"
 
 
-def calistir(komut: list[str], zaman_asimi: float = 8) -> tuple[int | None, str]:
-    """Komutu çalıştırır; (çıkış kodu, çıktı). Çalışmazsa kod None olur."""
+# 0.23.0: tam çıktı isteyen sayımlar (bütün paketler, apt benzetimi) için üst sınır. 6000 karakterlik kesme
+# `apt-get -s` çıktısında ~30 paketten sonrasını, `dpkg-query -W` çıktısında "eta-" paketlerini düşürüyordu.
+TAM_CIKTI_EN_COK = 8 * 1024 * 1024
+
+
+def calistir(komut: list[str], zaman_asimi: float = 8, sinir: int = 6000) -> tuple[int | None, str]:
+    """Komutu çalıştırır; (çıkış kodu, çıktı). Çalışmazsa kod None olur. Çıktı `sinir` karaktere kesilir."""
     try:
         sonuc = subprocess.run(
             komut, capture_output=True, text=True, timeout=zaman_asimi, errors="replace"
         )
     except (OSError, subprocess.SubprocessError) as hata:
         return None, f"{type(hata).__name__}: {hata}"
-    return sonuc.returncode, (sonuc.stdout + sonuc.stderr).strip()[:6000]
+    return sonuc.returncode, (sonuc.stdout + sonuc.stderr).strip()[:sinir]
+
+
+def calistir_tam(komut: list[str], zaman_asimi: float = 8) -> tuple[int | None, str]:
+    """`calistir` gibi; çıktı kesilmez (TAM_CIKTI_EN_COK). Satır SAYAN ve paket listesi okuyan çağrılar için."""
+    return calistir(komut, zaman_asimi, TAM_CIKTI_EN_COK)
 
 
 def platform_adi() -> str:
@@ -242,7 +252,12 @@ DMI_ALANLARI = (
     "board_serial", "bios_vendor", "bios_version", "bios_date",
 )  # fmt: skip
 ETAP_ONEKLERI = ("eta-", "etap", "pardus-lightdm", "pardus-eta", "ahenk")
-ETAP_PAKET_EN_COK = 30
+# 0.23.0: liste alfabetik 30'da kesiliyordu; güncelleme durumunu anlatan paketler (sürüm, dokunmatik sürücü,
+# otomatik güncelleme, Pardus Güncelleyici) her zaman ilk sıradadır, sınır 60'tır (sunucu da 60 saklar).
+ETAP_ONCELIKLI = ("base-files", "eta-touchdrv", "eta-unattended-upgrade", "unattended-upgrades", "pardus-update")
+ETAP_PAKET_EN_COK = 60
+# Yalnız KURULU paketler (ikinci durum harfi "i"); kaldırılmış ama yapılandırması kalmış ("rc") paket sayılmaz.
+ETAP_PAKET_SORGUSU = ["dpkg-query", "-W", "-f", "${db:Status-Abbrev}\t${Package} ${Version}\n"]
 
 
 def _ilk_satir(yol: str, sinir: int = 200) -> str:
@@ -257,14 +272,39 @@ def _yol(kok: str, *parcalar: str) -> str:
     return os.path.join(kok, *parcalar)
 
 
+def kurulu_satirlar(cikti: str) -> list[str]:
+    """ETAP_PAKET_SORGUSU çıktısından kurulu paketlerin "ad sürüm" satırları. Durum öneki olmayan satır (eski biçim)
+    olduğu gibi alınır."""
+    satirlar = []
+    for satir in cikti.splitlines():
+        if "\t" in satir:
+            durum, satir = satir.split("\t", 1)
+            if durum[1:2] != "i":
+                continue
+        satir = satir.strip()
+        if satir:
+            satirlar.append(satir)
+    return satirlar
+
+
+def etap_paket_sec(cikti: str) -> list[str]:
+    """ETAP_PAKET_SORGUSU (ya da `${Package} ${Version}`) çıktısından ETAP'a özgü KURULU paketler ("ad sürüm"): önce
+    ETAP_ONCELIKLI (bu sırayla), sonra önekle seçilenler (dpkg sırası); en çok ETAP_PAKET_EN_COK."""
+    satirlar = kurulu_satirlar(cikti)
+    adlar = {s.split(" ", 1)[0]: s for s in satirlar}
+    secilen = [adlar[ad] for ad in ETAP_ONCELIKLI if ad in adlar]
+    secilen += [s for s in satirlar if s.startswith(ETAP_ONEKLERI) and s not in secilen]
+    return secilen[:ETAP_PAKET_EN_COK]
+
+
 def etap_paketleri() -> list[str]:
-    """ETAP'a özgü paketler ("ad sürüm"), en çok 30; dpkg-query yoksa boş liste."""
+    """ETAP'a özgü paketler ("ad sürüm"), en çok ETAP_PAKET_EN_COK; dpkg-query yoksa boş liste."""
     if not shutil.which("dpkg-query"):
         return []
-    kod, cikti = calistir(["dpkg-query", "-W", "-f", "${Package} ${Version}\n"], 15)
+    kod, cikti = calistir_tam(ETAP_PAKET_SORGUSU, 15)
     if kod != 0:
         return []
-    return [s.strip() for s in cikti.splitlines() if s.startswith(ETAP_ONEKLERI)][:ETAP_PAKET_EN_COK]
+    return etap_paket_sec(cikti)
 
 
 def donanim_bilgisi(kok: str = "/") -> dict:

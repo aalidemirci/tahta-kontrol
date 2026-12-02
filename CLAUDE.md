@@ -1,5 +1,16 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.23.0 (kullanıcı onayı 02.12.2026, "Evet, yaz"): **ETAP güncellemesine karşı kapatma koruması ve
+güncelleme durumu** (kural 40; `etap_guncelleme.py` iki tarafta; tasarım §9.0). Kullanıcı ajanın ETAP
+güncellemelerini indirip kurmasını sordu; fizibilite sonucunda program ETAP'ı GÜNCELLEMEZ (kural 1 ve 32 aynı).
+Yapılan: apt/dpkg kurulumu sürerken bütün güç yolları en çok 30 dk bekletilir (tahtada "Güncelleme kuruluyor",
+Vazgeç); ağsız rapor (otomatik güncelleme, son güncelleme, bekleyen sayı, yarım kurulum, base-files sürümü) tahta
+sayfasında, Envanter'de ve CSV'de; Bugün yalnız yarım kurulumu yöneticiye gösterir; envanter paket listesi
+öncelikli + 60; tanılama depo denetimi `depo.etap.org.tr:80`. Ajan DEĞİŞTİ (yetenek `etap_guncelleme`), göç YOK.
+Ayrıntılar VARSAYILDI (§17 soru 146–153). `docs/surum-0.23.0.md`. Testlerle denendi; bağımsız çok ajanlı incelemenin
+doğrulanan bulguları düzeltildi ve düzeltmeler yeniden doğrulandı; dağıtılmadı, gerçek ETAP'ta denenmedi (saha
+denemesi §4.1, E1–E9).
+
 Yerel geliştirme 0.22.0 (kullanıcı isteği 27.11.2026, "0.22.0'ı yaz"): **açılışta otomatik giriş** (kural 39;
 `otomatik_giris.py` iki tarafta; tasarım §5.2). Okulda bazı tahtalar "Ekran yardımcısı yok" görünüyordu: tahta
 açık ama giriş ekranında bekliyor, oturum yok. Ayarlar › Kilit ve güvenlik › Otomatik giriş: dokunma (varsayılan,
@@ -147,7 +158,9 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.22.0, GitHub'da yayımlandı (27.11.2026); otomatik giriş okulda bir tahtada denendi ve çalıştı.**
+- Durum: **0.23.0 yerel geliştirme (02.12.2026; ETAP güncellemesi: kapatma koruması ve durum raporu, kural 40,
+  tasarım §9.0; ajan değişti, göç yok; dağıtılmadı, gerçek ETAP'ta denenmedi). 0.22.0, GitHub'da yayımlandı
+  (27.11.2026); otomatik giriş okulda bir tahtada denendi ve çalıştı.**
   21.11.2026'da okulda 0.20.0 kuruluydu (24 ETAP tahtası); 0.22.0 denemesinin hangi sunucuyla yapıldığı
   ve okulda şu an hangi sürümün kurulu olduğu bildirilmedi. 0.22.0: açılışta otomatik giriş (kural 39, tasarım §5.2;
   ajan değişti, göç yok; bir ETAP tahtasında denendi, çalıştı; O4–O9 açık). 0.21.0: sahadan beş talep — toplu öğretmen yükleme, sınıf başkanı USB anahtarı (kural 37),
@@ -444,6 +457,11 @@ tahta_sunucu/   FastAPI + SQLite + Jinja2 (HTMX yok, az miktar düz JavaScript)
                 sayilar (Ayarlar kartı); uç web.py `otomatik_giris_kaydet` (bolum=otomatik_giris, `og_kip`); kart
                 _ayar_kilit.html `#giris`; tahta sayfası _tahta_altyapi.html "Otomatik giriş" satırı; Bugün
                 `bugun._otomatik_giris` (yalnız yönetici, uyarı)
+  etap_guncelleme.py  ETAP güncelleme durumu (0.23.0; kural 40; FastAPI'siz): tahta_durumu (ajanın `etap_guncelleme`
+                alanını süzer: tarih gg.aa.yyyy, sayılar aralıkta, bilinmeyen atılır), surum_coz (base-files →
+                "ETAP 23.4.3"), tahta_satiri, yarim_sayisi (TEK sorgu, LIKE '"yarim": true' ön süzgeci); tahta sayfası
+                _tahta_altyapi.html "ETAP güncellemesi" satırı (`#etap-guncelleme`), envanter.tablo `etap` + envanter.html
+                `etap_hucre` makrosu + CSV'nin SONUNDA beş sütun, Bugün `bugun._etap_yarim` (yalnız yönetici, uyarı)
   acilis_kilidi.py  açılışta kilit (0.9.0): yeni durum.oturum_no + oturum_yasi_sn ≤ 120 → bir kez "kilitle"
                 (program kilidinin yönettiği tahtada ders dışı saatte süreli program kilidi, derste kilit yok)
   temizlik.py   oturum temizliği (K7): ayar.oturum_temizligi (varsayılan kapalı), gün sonu anları
@@ -543,6 +561,14 @@ scripts/ekran_olcum.py  Docker/Xvfb'de her tahta sayfasının ekrana sığıp s�
                 uygula (HESAPLAR, uid ≥ 1000, atomik O_EXCL|O_NOFOLLOW yazım, yalnız imzalı kendi dosyasını siler,
                 lightdm YENİDEN BAŞLATILMAZ); servis.py `_otomatik_giris_isle` (istek değişince ya da 600 sn'de bir),
                 `_otomatik_giris_durumu` (600 sn bellek); prerm remove/purge'de imzalı dosya silinir
+  etap_guncelleme.py  ETAP güncellemesi (0.23.0; kural 40; YALNIZ OKUR, ağa çıkmaz, `kok`/`proc`/`calistir` alır):
+                suruyor (dpkg kilidi /proc/locks'ta aygıt+inode eşlemesiyle ya da comm == "dpkg" + uid 0 + salt okur
+                değil; okunamazsa False), durum (oto, eta_oto, son_guncelleme, liste_yasi_saat + liste_kaynak
+                damga|depo, bekleyen = `apt-get -s` "Inst" sayısı NoLocking ve
+                önbelleksiz, yarim, base_files; hata fırlatmaz), depo_adresleri (sources.list + deb822; yalnız
+                etap.org.tr/pardus.org.tr); servis.py `_guc_uygula` (BÜTÜN güç yolları), `_guc_ertele`,
+                `_guc_bekleyen_denetle` (bekçi; 10 sn boş → uygula, 30 dk/acil/sınav → düşür), `_etap_guncelleme_ozeti`
+                (5 dk sonra, 6 saatte bir arka planda; sürerken okunmaz); ekran.py kapatma sayfasının "guncelleme" kipi
   sistem.py     işletim sistemine dokunan HER ŞEY (yeni platform = bu dosya); ortak_oturum, temizlik
                 sürecini oturum sahibinin kimliğiyle başlatma (tarayici_temizligi, pencereleri_kapat);
                 USB (0.11.0): BaglamaIzleyici (mountinfo poll), cikarilabilir_baglamalar, anahtar_oku, udisks_calisiyor
@@ -853,7 +879,59 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    - **Rapor:** ajan durumunda yalnız hesap SINIFI (`etapadmin|ogretmen|ogrenci|kisisel`), `bizim`, `ezilmis`,
      `lightdm`, `hata`; hesap adı, dosya yolu ve içerik sunucuya gitmez.
 
+40. **Program ETAP'ı güncellemez; kurulum sürerken kapatmaz** (0.23.0, kullanıcı onayı 02.12.2026;
+   `docs/tasarim.md` §9.0).
+   - **Kurmaz, indirmez:** ajan apt/dpkg ile paket kurmaz, `apt update` çalıştırmaz, depoya istek göndermez (kural 1
+     ve 32 aynı). Tek dış temas tanılamanın TCP bağlantı denemesidir (veri gönderilmez). Kendi kurucusu kullanıcı
+     kararıdır; önkoşulları tasarım §9.0'dadır.
+   - **Bekletme:** bütün güç yolları `servis._guc_uygula`'dan geçer; kurulum sürüyorsa eylem bekletilir, 10 sn
+     kesintisiz bitmiş görülünce uygulanır, 30 dk dolarsa ya da acil/sınav başlarsa UYGULANMAZ (30 dk ilk
+     bekletmeden sayılır; kurulum sürerken acil/sınav zaten varsa komut baştan reddedilir). Sonuç iletisi söz
+     vermez. Bekleyen eylem `durum.json`'da yalnız aynı açılışta ve 30 dk içinde geri yüklenir. Vazgeç bekleyen
+     eylemi düşürür. Okunamayan durum "sürmüyor" sayılır (kapatma sonsuza dek beklemez).
+   - **Rapor:** ajan durumunda yalnız sayılar, tarih, `oto` değeri ve base-files sürüm dizesi gider; paket adı, dosya
+     yolu, hata metni gitmez. Sunucu her alanı yeniden doğrular.
+   - **Bugün:** yalnız yarım kurulum, yalnız yöneticiye, tek sorgu; tahta adı yazılmaz.
+
 ## Bilinen tuzaklar
+
+- **Yeni bir kapatma/yeniden başlatma yolu `sistem.kapat`/`sistem.yeniden_baslat`'ı doğrudan çağırmaz (0.23.0):**
+  `servis._guc_uygula(eylem, kaynak)` kullanılır; o, ETAP kurulumu sürüyorsa bekletir. `threading.Timer` ile doğrudan
+  `sistem.kapat` çağıran eski kalıbı geri getirme. Gecikmeli uygulamada da `_guc_uygula` çağrılır (araya kurulum
+  girebilir).
+- **`/proc/locks`'ta aygıt numarası onaltılık, inode onluktur (0.23.0):** `08:02:131090`. dpkg kilidi `os.stat`'ın
+  `os.major/os.minor(st_dev)` ve `st_ino`'suyla eşlenir; `fuser`/`lsof` (kurulu olmayabilir) ya da kilidi alarak
+  deneme (`fcntl.lockf`, kurulumun önüne geçebilir) kullanma. `os.major` Windows'ta yoktur: geliştirmede `suruyor`
+  False döner, testler `_kilit_kimlikleri`'ni değiştirir.
+- **`apt-get -s` benzetimi `Debug::NoLocking=1` ve boş `Dir::Cache::pkgcache=` ile çalışır (0.23.0):** yoksa root
+  olarak dpkg kilidini alır (aynı anda başlayan unattended-upgrades'i bekletir) ve `/var/cache/apt/*.bin` yazar.
+  Rapor kurulum sürerken okunmaz; servis açıldıktan 5 dk sonra ilk kez okunur (`ETAP_DURUM_ILK_SN`; testler bu
+  yüzden gerçek apt çağırmaz).
+- **ETAP sayımları `sistem.calistir_tam` ile çalışır (0.23.0):** `sistem.calistir` çıktıyı 6000 karakterde keser;
+  `apt-get -s`, `dpkg-query` ve `apt-config` onunla çalışırsa birikmiş tahtada bekleyen sayısı ~30'da kalır, paket ve
+  ayar satırları kaybolur. Servisin varsayılanı (`etap_calistir`) ve tanılama da `calistir_tam`'dır.
+- **"Kuruluyor" sayımı `dpkg` adına güvenmez (0.23.0):** süreç ancak uid 0, Z/X değil ve komut satırı salt okur değilse
+  sayılır (`etap_guncelleme.salt_okur_mu`; apt'nin eklediği `DPkg::Options` değiştiricileri — `--force-*`, `--root`
+  … — eylem sayılmaz, eylemsiz çağrı kurulum sayılır). Ad tek başına yetseydi herhangi bir kullanıcı `dpkg` adlı bir süreçle
+  bütün kapatmaları engellerdi. Yarım kurulum için `dpkg --audit` çağırma: kendisi dpkg sürecidir ve ajanın kendi
+  okumasını "kuruluyor" saydırır; `dpkg-query` `db:Status-Abbrev` kullanılır (kurulu = İKİNCİ karakter).
+- **Paket listesi yaşının iki kaynağı vardır (0.23.0):** apt damgası (`update-success-stamp`, "damga") gerçek tazeleme
+  anıdır; `update-stamp` KULLANILMAZ (ağsız, başarısız tazelemede de yazılır); `lists/*Release` zamanı sunucunun
+  Last-Modified'ıdır ("depo"), yalnız üst sınır. "Liste eski" uyarısı yalnız
+  damgadan verilir; ikisini tek "tazelendi" metnine indirgeme. Gerçek ETAP'ta hangi damganın bulunduğu doğrulanmadı
+  (saha denemesi E8).
+- **ETAP raporunun okuması nesil sayacıyla korunur (0.23.0):** özet kurulumu "sürüyor" görünce `_etap_nesil` artar;
+  okuma başlarken alınan nesil değiştiyse sonuç atılır (okuma sürerken başlayıp BİTEN kurulum, okuma sonundaki
+  "sürüyor mu" denetimini atlatır). Yarım kurulumda 10 dk'lık yenileme yalnız `yarim_mi`'dir; tam raporu (apt
+  benzetimi, 13 geçmiş dosyası) kısa aralığa alma.
+- **Bekleyen güç eylemi `durum.json`'dadır (0.23.0):** `{eylem, duvar, acilis}`; açılış kimliği boşsa ya da farklıysa,
+  30 dk dolmuşsa geri yüklenmez (yeniden açılan tahta eski kapatmayla kapanmasın). Bekçi turu `_bekci_turu`'dur ve
+  `try/except` içinde çalışır: bekçi dururken bekletilen kapatma da, çevrimdışı kilit açma da durur.
+- **Envanterin ETAP paket sınırı üç yerdedir (0.23.0):** `sistem.ETAP_PAKET_EN_COK`, ajan `envanter.ETAP_PAKET_EN_COK`,
+  sunucu `envanter.ETAP_PAKET_EN_COK` (60; test eşler). Birini değiştirince üçünü de değiştir; liste öncelikli
+  adlarla başlar (`sistem.ETAP_ONCELIKLI`), alfabetik kesilmez.
+- **Envanter CSV'sinin ETAP sütunları SONDADIR (0.23.0):** eski sütunların yeri değişmesin (okulun tablo formülleri).
+  Yeni sütun eklerken de sona ekle.
 
 - **Otomatik giriş "dokunma"da alan GÖNDERİLMEZ (0.22.0):** ajan alanın yokluğunu "dokunma" sayar. `ajan_ayari`'na
   `"otomatik_giris": None` yazılırsa eski sözleşme bozulmaz ama ajan `None`'ı dict değil diye yok sayar; "kaldır"

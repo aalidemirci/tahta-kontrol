@@ -24,7 +24,17 @@ import unicodedata
 from collections import deque
 from urllib.parse import urlsplit
 
-from . import __version__, ayar, envanter, gun_programi, otomatik_giris, sistem, tani, usb_anahtar
+from . import (
+    __version__,
+    ayar,
+    envanter,
+    etap_guncelleme,
+    gun_programi,
+    otomatik_giris,
+    sistem,
+    tani,
+    usb_anahtar,
+)
 from .baglanti import BaglantiHatasi, Istemci
 from .yoklama import sayfa_sayisi, sonraki_durum
 
@@ -37,12 +47,31 @@ LOGO_YENIDEN_DENEME_SN = 60
 # Sunucunun bu ajana uygulayabileceği yetenekler (sürüm karşılaştırması yerine).
 YETENEKLER = [
     "acil", "duyuru_id", "program_kilidi", "sinav", "yoklama", "adres_listesi", "envanter", "ariza", "temizlik",
-    "dugme", "acilis_kilidi", "usb_anahtar", "gun_programi", "yoklama_gec", "otomatik_giris",
+    "dugme", "acilis_kilidi", "usb_anahtar", "gun_programi", "yoklama_gec", "otomatik_giris", "etap_guncelleme",
 ]  # fmt: skip
 # Otomatik giriş (0.22.0, kural 39): sunucu `ayar.otomatik_giris = {"hesap": "ogretmen" | None}` gönderir; alan yoksa
 # tahtadaki ayara dokunulmaz. İstek değişince hemen, değişmese de en geç bu kadar saniyede bir yeniden uygulanır
 # (elle silinen dosya geri gelsin); durum özeti de bu kadar süre bellekte tutulur.
 OTOMATIK_GIRIS_YENILE_SN = 600
+# ETAP güncellemesi (0.23.0, kural 40). Ajan ETAP'ı GÜNCELLEMEZ; yalnız (1) apt/dpkg sürerken kapatmayı ve yeniden
+# başlatmayı bekletir (yarıda kesilen kurulum tahtayı açılmaz bırakabilir), (2) ağsız durum raporu verir.
+ETAP_DURUM_YENILE_SN = 6 * 3600  # rapor (apt benzetimi dahil) en çok bu sıklıkta yeniden okunur
+# Son rapor "yarım kurulum" diyorsa: onarım panelde çabuk görünsün. Bu aralıkta YALNIZ yarım denetimi (updates/ +
+# dpkg-query) okunur; apt benzetimi ve geçmiş 6 saatte birde kalır (yarım günlerce sürebilir, tahta zayıftır).
+ETAP_DURUM_YARIM_YENILE_SN = 600
+ETAP_DURUM_ILK_SN = 300  # servis başladıktan bu kadar sonra ilk okuma (açılışta tahta zaten meşgul)
+GUC_ERTELEME_EN_UZUN_SN = 1800  # bekletilen kapatma bu kadar sürede uygulanamazsa düşer (uygulanmaz)
+GUC_ERTELEME_BOS_SN = 10  # kurulum bittikten sonra bu kadar kesintisiz "sürmüyor" görülünce uygulanır
+GUC_ADLARI = {"kapat": "kapatma", "yeniden_baslat": "yeniden başlatma"}
+# Söz verilmez: bekletilen eylem 30 dk dolarsa, acil yayın ya da sınav başlarsa, tahtadan Vazgeç'e basılırsa
+# uygulanmaz (sonuç bir "Tahta olayı" olarak işlem kaydına düşer).
+ILETI_GUC_ERTELENDI = {
+    "kapat": "Tahtada paket kuruluyor (ETAP güncellemesi); kapatma kurulum bitince uygulanacak. 30 dk içinde "
+             "bitmezse ya da acil yayın/sınav başlarsa uygulanmaz.",
+    "yeniden_baslat": "Tahtada paket kuruluyor (ETAP güncellemesi); yeniden başlatma kurulum bitince uygulanacak. "
+                      "30 dk içinde bitmezse ya da acil yayın/sınav başlarsa uygulanmaz.",
+}  # fmt: skip
+ILETI_GUNCELLEME_SURUYOR = "ETAP güncellemesi kuruluyor; ajan güncellemesi kurulmadı. Güncelleme bitince yeniden deneyin."
 # Yüzer düğme (0.9.0, G3). Ayar sunucudan (`ayar.dugme`) gelir ve durum.json'da saklanır (sır değil): sunucu
 # kapalıyken servis yeniden başlasa da düğme görünür ve tahtadan kilitlenebilir. Ekrandan gelen her işlem
 # burada ayara göre yeniden doğrulanır (yerel soketi herhangi bir yerel süreç açabilir).
@@ -204,18 +233,40 @@ class Servis:
         self._og_hata = ""
         self._og_durum = None
         self._og_durum_zaman = None
+        # ETAP güncellemesi (0.23.0): kök ve /proc (testler geçici klasör verir), komut çalıştırıcı, rapor önbelleği
+        # (bellekte; diske yazılmaz), bekletilen kapatma {"eylem","baslangic","bos"} (time.monotonic()).
+        self.etap_kok = "/"
+        self.etap_proc = "/proc"
+        self.etap_calistir = sistem.calistir_tam
+        self._etap_durum = None
+        self._etap_durum_zaman = None
+        self._etap_okunuyor = False
+        self._baslangic_mono = time.monotonic()
+        self._etap_son_suruyor = False
+        # Okuma nesli: özet kurulumu "sürüyor" görünce artar; okuma başlarken alınan nesil değiştiyse sonuç atılır
+        # (okuma sürerken başlayıp BİTEN kurulum, okunan bekleyen sayısını bayatlatır).
+        self._etap_nesil = 0
+        self._etap_yarim_zaman = None  # son hafif (yalnız yarım) denetim
+        self.guc_bekleyen = None  # aşağıda, açılış kimliği okunduktan sonra durum.json'dan geri yüklenir
         # Açılışta kilit (0.9.0): oturumun kimliği ve başlangıcı (açılıştan saniye). Kararı SUNUCU verir:
         # yeni oturum_no görünce ve oturum genç ise "kilitle" komutu iner; sunucuya ulaşılamazsa tahta açık
         # kalır (kural 3). Hesap adı değil, rastgele kimlik. Aynı açılışta servis yeniden başlarsa korunur.
         self.acilis = sistem.acilis_kimligi()
         self.oturum = _oturum_coz(kayitli.get("oturum"), self.acilis)
+        # 0.23.0: bekletilen kapatma servis yeniden başlasa da (ör. ajanın kendi güncellemesi dpkg ile kurulurken
+        # postinst servisi yeniden başlatır) aynı açılışta ve 30 dk dolmadıysa sürer.
+        self.guc_bekleyen = _guc_bekleyen_coz(kayitli.get("guc_bekleyen"), self.acilis)
+        if self.guc_bekleyen is not None:
+            ilk_olaylar = [f"Servis yeniden başladı; bekletilen {GUC_ADLARI[self.guc_bekleyen['eylem']]} sürüyor."]
+        else:
+            ilk_olaylar = []
         self.okul_adi = kayitli.get("okul_adi", "")
         self.kilit_kodu = kayitli.get("kilit_kodu")  # {"tuz","ozet","tur"} ya da None
         # Açılışta sunucuya ulaşmak için süre tanınır; yoksa kilit ilk saniyede kodsuz açılabilirdi.
         self.son_temas = time.time()
         self.sunucu_saat = None
         self.sonuclar: list[dict] = []
-        self.olaylar: list[str] = []
+        self.olaylar: list[str] = ilk_olaylar
         self.ekranlar: dict[int, dict] = {}  # istemci no -> {"gonder": işlev, "bilgi": {...}}
         self._ekran_no = 0
         self.hatali_deneme = 0
@@ -277,6 +328,7 @@ class Servis:
                 "ariza_kuyrugu": self.ariza_kuyrugu,
                 "dugme": self.dugme,
                 "oturum": dict(self.oturum, acilis=self.acilis) if self.oturum else None,
+                "guc_bekleyen": _guc_bekleyen_kaydi(self.guc_bekleyen, self.acilis),
             }
         )
 
@@ -1626,6 +1678,8 @@ class Servis:
                     if self.kapatma
                     else None
                 ),
+                # 0.23.0: ETAP güncellemesi bitince uygulanacak kapatma ("kapat" | "yeniden_baslat").
+                "guncelleme_bekliyor": {"eylem": self.guc_bekleyen["eylem"]} if self.guc_bekleyen else None,
                 # Oturum temizliği geri sayımı (K7): yalnız kalan süre; hesap ve dosya bilgisi yok.
                 "temizlik": (
                     {"kalan": max(0, int(self.temizlik["bitis"] - time.time()))} if self.temizlik else None
@@ -1796,8 +1850,13 @@ class Servis:
         self.bildir()
         if islem == "kilitle":
             return True, "Kilitlendi."
-        islev = sistem.kapat if islem == "kapat" else sistem.yeniden_baslat
-        self.zamanla(DUGME_GUC_GECIKME_SN, lambda: gunluk.info("%s (tahtadan): %s", islem, islev()))
+        if self.etap_suruyor():
+            engel = self._guc_engeli()
+            if engel:
+                return False, f"Tahtada paket kuruluyor ve {engel}; {GUC_ADLARI[islem]} uygulanmadı."
+            self._guc_ertele(islem)
+            return True, ILETI_GUC_ERTELENDI[islem]
+        self.zamanla(DUGME_GUC_GECIKME_SN, lambda: self._guc_uygula(islem, "tahtadan"))
         return True, "Komut alındı; üç saniye içinde uygulanacak."
 
     def marka_mesaji(self) -> dict:
@@ -1855,6 +1914,8 @@ class Servis:
             "usb_izleme": self._usb_izleme_durumu,
             # 0.22.0: LightDM otomatik giriş özeti (hesap SINIFI; hesap adı, dosya yolu, içerik yok).
             "otomatik_giris": self._otomatik_giris_durumu(),
+            # 0.23.0: ETAP güncellemesinin durumu (sayılar ve tarih; paket adı, yol, hata metni yok).
+            "etap_guncelleme": self._etap_guncelleme_ozeti(),
             "ekranlar": ekranlar,
             "oturum": oturum,
             "acik_sure": sistem.acik_sure(),
@@ -1924,6 +1985,12 @@ class Servis:
                 self.kapatma = None
                 if iptal:
                     self.olaylar.append("Otomatik kapatma tahtadan iptal edildi (tahta kullanılıyor).")
+                guc, self.guc_bekleyen = self.guc_bekleyen, None
+                if guc is not None:
+                    self.olaylar.append(
+                        f"Güncelleme sonrası {GUC_ADLARI[guc['eylem']]} tahtadan iptal edildi (tahta kullanılıyor)."
+                    )
+                    self._kaydet()
                 # Kapatma uyarısı bekleyen temizliğin geri sayımını örtüyordu: "tahta kullanılıyor" kararı onu da
                 # kapsar (temizlik uyarısı hiç görülmeden çalışmasın).
                 bekleyen, self.temizlik = self.temizlik, None
@@ -2235,7 +2302,7 @@ class Servis:
             rapor = tani.topla(
                 parca.hostname or "", parca.port or 443, self.sunucu_saat, ekranlar, self.sinav_tani_metni(),
                 sunucular=ayar.adres_sirasi(self.yapi), kilit=self.kilit_tani_metni(), dugme=self.dugme_tani_metni(),
-                usb=self.usb_tani_bilgisi(),
+                usb=self.usb_tani_bilgisi(), etap=self._etap_guncelleme_ozeti(),
             )
             return True, json.dumps(rapor, ensure_ascii=False)
         if tur == "guncelle":
@@ -2251,7 +2318,8 @@ class Servis:
             return self._temizlik_baslat(komut.get("id"), veri)
         if tur == "kapat" and int(veri.get("uyari_sn", 0) or 0) > 0:
             # Uyarılı (otomatik) kapatma acil yayın sürerken uygulanmaz: bilinçli atlama,
-            # hata değildir. Panelden verilen uyarısız kapatma ise her durumda uygulanır.
+            # hata değildir. Panelden verilen uyarısız kapatma ise her durumda uygulanır; yalnız tahtada paket
+            # kuruluyorsa kural 40 geçerlidir (aşağıda).
             if self.acil is not None and self.acil["bitis"] > time.time():
                 return True, "Acil yayın sürüyor; otomatik kapatma uygulanmadı."
             if self.sinav_ekrani_acik():
@@ -2271,9 +2339,19 @@ class Servis:
                 self.yayinla()
                 return True, "Kapatma uyarısı gösterildi; vazgeçilmezse süre sonunda kapanacak."
         if tur in ("kapat", "yeniden_baslat"):
-            # Sonuç önce bildirilir; makine kapanınca bildirecek kimse kalmaz.
-            islev = sistem.kapat if tur == "kapat" else sistem.yeniden_baslat
-            threading.Timer(3.0, lambda: gunluk.info("%s: %s", tur, islev())).start()
+            # 0.23.0 (kural 40): ETAP güncellemesi kuruluyorsa beklenir; kurulum yarıda kesilmez. Acil yayın ya da
+            # sınav sürüyorsa bekletilen eylem zaten düşeceği için baştan "uygulanmadı" denir (panel yanılmasın).
+            if self.etap_suruyor():
+                engel = self._guc_engeli()
+                if engel:
+                    metin = f"Tahtada paket kuruluyor ve {engel}; {GUC_ADLARI[tur]} uygulanmadı."
+                    with self.kilit:
+                        self.olaylar.append(metin)
+                    return True, metin
+                self._guc_ertele(tur)
+                return True, ILETI_GUC_ERTELENDI[tur]
+            # Sonuç önce bildirilir; makine kapanınca bildirecek kimse kalmaz. Uygulanırken yeniden denetlenir.
+            self.zamanla(3.0, lambda: self._guc_uygula(tur, "sunucu"))
             return True, "Komut alındı; üç saniye içinde uygulanacak."
         return False, f"Bilinmeyen komut: {tur}"
 
@@ -2417,6 +2495,8 @@ class Servis:
         beklenen = str(veri.get("sha256", ""))
         if veri.get("surum") == __version__:
             return True, "Zaten güncel."
+        if self.etap_suruyor():
+            return False, ILETI_GUNCELLEME_SURUYOR
         try:
             kod, icerik, _ = self.istemci.istek("GET", "/ajan/paket", zaman_asimi=60, ham=True)
         except BaglantiHatasi as hata:
@@ -2614,6 +2694,151 @@ class Servis:
             self._og_durum_zaman = simdi
         return self._og_durum
 
+    # ---- ETAP güncellemesi (0.23.0, kural 40) -------------------------------------------------------------
+    def etap_suruyor(self) -> bool:
+        """Tahtada şu an paket kuruluyor mu (dpkg kilidi ya da dpkg süreci)? Okunamazsa False."""
+        return etap_guncelleme.suruyor(self.etap_kok, self.etap_proc)
+
+    def _guc_engeli(self) -> str | None:
+        """Bekletilen güç eylemini düşüren durum: acil yayın ya da sınav sürüyorsa nedeni, yoksa None."""
+        with self.kilit:
+            acil = self.acil
+        if acil is not None and acil["bitis"] > time.time():
+            return "acil yayın sürüyor"
+        if self.sinav_ekrani_acik():
+            return "sınav sürüyor"
+        return None
+
+    def _guc_uygula(self, eylem: str, kaynak: str, baslangic: float | None = None):
+        """Kapatır ya da yeniden başlatır; o an ETAP güncellemesi kuruluyorsa bekletir. Bütün güç yolları buradan
+        geçer (panel, yüzer düğme, uyarı süresi, güncelleme sonrası): kurulum yarıda kesilmesin. `baslangic`: daha
+        önce bekletilmiş eylemin ilk bekletilme anı (yeniden bekletilirse 30 dk sınırı baştan başlamasın)."""
+        if self.etap_suruyor():
+            self._guc_ertele(eylem, baslangic)
+            return
+        islev = sistem.kapat if eylem == "kapat" else sistem.yeniden_baslat
+        gunluk.info("%s (%s): %s", eylem, kaynak, islev())
+
+    def _guc_ertele(self, eylem: str, baslangic: float | None = None):
+        """Kapatmayı güncelleme bitene dek bekletir. Bekleyen varsa kapatma yeniden başlatmayı ezer; süre uzamaz.
+        Bekleyen durum.json'a da yazılır (servis yeniden başlarsa aynı açılışta sürer)."""
+        with self.kilit:
+            eski = self.guc_bekleyen
+            if eski is None:
+                self.guc_bekleyen = {
+                    "eylem": eylem, "baslangic": time.monotonic() if baslangic is None else baslangic, "bos": None,
+                }  # fmt: skip
+                self.olaylar.append(f"ETAP güncellemesi kuruluyor; {GUC_ADLARI[eylem]} güncelleme bitince uygulanacak.")
+            elif eylem == "kapat" and eski["eylem"] != "kapat":
+                eski["eylem"] = "kapat"
+            self._kaydet()
+        gunluk.info("ETAP güncellemesi kuruluyor; %s bekletiliyor.", GUC_ADLARI[eylem])
+        self.yayinla()
+        self.bildir()
+
+    def _guc_bekleyen_denetle(self):
+        """Bekçi her saniye çağırır. Güncelleme GUC_ERTELEME_BOS_SN boyunca kesintisiz sürmüyorsa bekletilen eylemi
+        uygular; acil yayın, sınav ya da GUC_ERTELEME_EN_UZUN_SN dolarsa eylemi düşürür (uygulamaz)."""
+        with self.kilit:
+            bekleyen = self.guc_bekleyen
+        if bekleyen is None:
+            return
+        simdi = time.monotonic()
+        neden = self._guc_engeli()
+        if neden is None and simdi - bekleyen["baslangic"] >= GUC_ERTELEME_EN_UZUN_SN:
+            neden = "ETAP güncellemesi 30 dakikada bitmedi"
+        uygula = False
+        if neden is None:
+            if self.etap_suruyor():
+                bekleyen["bos"] = None
+                return
+            if bekleyen["bos"] is None:
+                bekleyen["bos"] = simdi
+                return
+            if simdi - bekleyen["bos"] < GUC_ERTELEME_BOS_SN:
+                return
+            uygula = True
+        with self.kilit:
+            if self.guc_bekleyen is not bekleyen:
+                return  # bu arada iptal edildi
+            self.guc_bekleyen = None
+            eylem, baslangic = bekleyen["eylem"], bekleyen["baslangic"]
+            if uygula:
+                self.olaylar.append(f"ETAP güncellemesi bitti; {GUC_ADLARI[eylem]} uygulanıyor.")
+            else:
+                self.olaylar.append(f"Güncelleme sonrası {GUC_ADLARI[eylem]} uygulanmadı: {neden}.")
+            self._kaydet()
+        self.yayinla()
+        self.bildir()
+        if uygula:
+            # Olay sunucuya gitsin diye kısa bekleme; uygulanırken yeniden denetlenir (yeni kurulum başladıysa ÖZGÜN
+            # başlangıçla yeniden bekler: toplam bekleme 30 dakikayı aşmaz).
+            self.zamanla(DUGME_GUC_GECIKME_SN, lambda: self._guc_uygula(eylem, "güncelleme sonrası", baslangic))
+
+    def _etap_guncelleme_ozeti(self) -> dict:
+        """Sunucuya giden özet. Rapor arka planda en çok ETAP_DURUM_YENILE_SN'de bir okunur (kurulum sürerken okunmaz:
+        sayılar geçiş halindedir). Okunmadıysa yalnız `suruyor` ve `guc_bekliyor` gider."""
+        suruyor = self.etap_suruyor()
+        simdi = time.monotonic()
+        with self.kilit:
+            if suruyor:
+                self._etap_nesil += 1
+            if self._etap_son_suruyor and not suruyor:
+                # Kurulum (ya da `dpkg --configure -a` onarımı) bitti: sayılar ve "yarım" bayatladı, yeniden okunsun.
+                self._etap_durum_zaman = None
+            self._etap_son_suruyor = suruyor
+            bekleyen = self.guc_bekleyen
+            durum = self._etap_durum
+            zaman = self._etap_durum_zaman
+            tam = zaman is None or simdi - zaman >= ETAP_DURUM_YENILE_SN
+            son_hafif = max(zaman, self._etap_yarim_zaman or zaman) if zaman is not None else None
+            hafif = (not tam and durum is not None and durum.get("yarim") is True
+                     and simdi - son_hafif >= ETAP_DURUM_YARIM_YENILE_SN)  # fmt: skip
+            oku = (not suruyor and not self._etap_okunuyor and simdi - self._baslangic_mono >= ETAP_DURUM_ILK_SN
+                   and (tam or hafif))  # fmt: skip
+            nesil = self._etap_nesil
+            if oku:
+                self._etap_okunuyor = True
+        if oku:
+            self.arka_plan(lambda: self._etap_durum_oku(nesil, tam))
+        ozet = {"suruyor": suruyor, "guc_bekliyor": bekleyen["eylem"] if bekleyen else None, "okundu": durum is not None}
+        if durum is not None:
+            ozet.update(durum)
+            # Kurulum bitince zaman sıfırlanır ama eski rapor yeni okuma gelene dek gösterilir.
+            ozet["okuma_yasi_sn"] = max(0, int(simdi - zaman)) if zaman is not None else None
+        return ozet
+
+    def _etap_durum_oku(self, nesil: int | None = None, tam: bool = True):
+        """Raporu okur (arka planda). `tam` değilse yalnız yarım denetimi yapılır (son rapor "yarım" iken); yarım
+        kalkmışsa (onarıldı) hemen tam okumaya geçilir. `nesil` değiştiyse (okuma sırasında kurulum görüldü) sonuç
+        atılır, zaman tazelenmez: sonraki turda yeniden okunur."""
+        durum = yarim = None
+        try:
+            if not tam:
+                yarim = etap_guncelleme.yarim_mi(self.etap_kok, self.etap_calistir)
+                tam = yarim is False
+            if tam:
+                durum = etap_guncelleme.durum(self.etap_kok, self.etap_calistir)
+            # Okuma (apt benzetimi onlarca saniye sürebilir) sırasında kurulum başladıysa sonuç geçiş halindedir:
+            # çalışan dpkg'nin updates/ dosyaları "yarım kurulum" sayılırdı. Atılır; kurulum bitince yeniden okunur.
+            if self.etap_suruyor():
+                durum = yarim = None
+                tam = True
+        except Exception:  # rapor hiçbir koşulda ajanı düşürmez
+            gunluk.exception("ETAP güncelleme durumu okunamadı")
+            durum = None
+            tam = True
+        with self.kilit:
+            self._etap_okunuyor = False
+            if nesil is not None and nesil != self._etap_nesil:
+                return  # okuma sürerken kurulum görüldü
+            if durum is not None:
+                self._etap_durum, self._etap_durum_zaman = durum, time.monotonic()
+                self._etap_yarim_zaman = None
+            elif not tam:
+                # Hafif denetim: yarım sürüyor (ya da okunamadı); 10 dk sonra yeniden bakılır.
+                self._etap_yarim_zaman = time.monotonic()
+
     def _acil_isle(self, deger) -> bool:
         """Sunucunun verdiği acil durumunu uygular; ekrana yansıyan bir değişiklik olduysa True."""
         yeni = _acil_coz(deger)
@@ -2636,6 +2861,10 @@ class Servis:
             if self.kapatma is not None:
                 self.kapatma = None
                 self.olaylar.append("Kapatma geri sayımı acil yayın nedeniyle iptal edildi.")
+            if self.guc_bekleyen is not None:
+                self.guc_bekleyen = None
+                self.olaylar.append("Güncelleme sonrası kapatma acil yayın nedeniyle iptal edildi.")
+                self._kaydet()
             if self.temizlik is not None:
                 self.sonuclar.append({"komut_id": self.temizlik["komut_id"], "basarili": True,
                                       "cikti": "Atlandı: acil yayın başladı; temizlik geri sayımı iptal edildi."})  # fmt: skip
@@ -2756,31 +2985,40 @@ class Servis:
         return doldu
 
     def _bekci(self):
-        """Çevrimdışı geçişini ve duyuru süresinin dolmasını ekranlara yansıtır."""
+        """Çevrimdışı geçişini ve duyuru süresinin dolmasını ekranlara yansıtır. Bir turun hatası bekçiyi düşürmez
+        (0.23.0): uyarı süresi, program kilidinin süreyle açılması (kural 12) ve acil süresi buna bağlıdır."""
         while not self.dur.wait(1):
-            with self.kilit:
-                suresi_doldu = self.kapatma is not None and self.kapatma["bitis"] <= time.time()
-                if suresi_doldu:
-                    self.kapatma = None
+            try:
+                self._bekci_turu()
+            except Exception:
+                gunluk.exception("Bekçi turu hata verdi")
+
+    def _bekci_turu(self):
+        with self.kilit:
+            suresi_doldu = self.kapatma is not None and self.kapatma["bitis"] <= time.time()
             if suresi_doldu:
-                gunluk.info("Uyarı süresi doldu, kapatılıyor: %s", sistem.kapat())
-                self.yayinla()
-            self._temizlik_suresi_denetle()
-            self._program_suresi_denetle()
-            with self.kilit:
-                # Acil yayın süresi dolunca (sunucuya ulaşılamasa da) tahta kendiliğinden bırakır.
-                acil_bitti = self.acil is not None and self.acil["bitis"] <= time.time()
-                if acil_bitti:
-                    self.acil = None
-                    self.olaylar.append("Acil yayının süresi doldu.")
-            self._sinav_denetle()
-            self._yoklama_denetle()
-            self._usb_denetle()
-            program_bitti = self._gun_programi_suresi_denetle()
-            durum =(self.cevrimdisi(), self.duyuru is not None and self.duyuru["bitis"] <= time.time())
-            if durum != self._son_cevrimdisi or durum[1] or acil_bitti or program_bitti:
-                self._son_cevrimdisi = durum
-                self.yayinla()
+                self.kapatma = None
+        if suresi_doldu:
+            gunluk.info("Uyarı süresi doldu, kapatılıyor.")
+            self._guc_uygula("kapat", "uyarı süresi doldu")
+            self.yayinla()
+        self._guc_bekleyen_denetle()
+        self._temizlik_suresi_denetle()
+        self._program_suresi_denetle()
+        with self.kilit:
+            # Acil yayın süresi dolunca (sunucuya ulaşılamasa da) tahta kendiliğinden bırakır.
+            acil_bitti = self.acil is not None and self.acil["bitis"] <= time.time()
+            if acil_bitti:
+                self.acil = None
+                self.olaylar.append("Acil yayının süresi doldu.")
+        self._sinav_denetle()
+        self._yoklama_denetle()
+        self._usb_denetle()
+        program_bitti = self._gun_programi_suresi_denetle()
+        durum =(self.cevrimdisi(), self.duyuru is not None and self.duyuru["bitis"] <= time.time())
+        if durum != self._son_cevrimdisi or durum[1] or acil_bitti or program_bitti:
+            self._son_cevrimdisi = durum
+            self.yayinla()
 
     # ---- yerel soket ----------------------------------------------------------
     def _yerel_sunucu(self):
@@ -2899,6 +3137,28 @@ def _ariza_kuyrugu_coz(deger) -> list[dict]:
             "tahta_zamani": _sayi(oge.get("tahta_zamani")),
         })  # fmt: skip
     return sonuc[:ARIZA_KUYRUK_EN_COK]
+
+
+def _guc_bekleyen_kaydi(bekleyen, acilis: str):
+    """Bekletilen güç eyleminin durum.json kaydı: eylem, ilk bekletilme anı (duvar saati) ve açılış kimliği."""
+    if bekleyen is None or not acilis:
+        return None
+    return {"eylem": bekleyen["eylem"], "duvar": time.time() - (time.monotonic() - bekleyen["baslangic"]),
+            "acilis": acilis}  # fmt: skip
+
+
+def _guc_bekleyen_coz(deger, acilis: str):
+    """durum.json'daki bekletilen güç eylemi yalnız AYNI açılışta ve GUC_ERTELEME_EN_UZUN_SN dolmadıysa geçerlidir
+    (yeniden açılmış tahta eski kapatmayla kapanmasın); monotonik başlangıç kalan süreden yeniden kurulur."""
+    if not isinstance(deger, dict) or not acilis or deger.get("acilis") != acilis:
+        return None
+    eylem, duvar = deger.get("eylem"), deger.get("duvar")
+    if eylem not in GUC_ADLARI or isinstance(duvar, bool) or not isinstance(duvar, (int, float)):
+        return None
+    gecen = time.time() - duvar
+    if not 0 <= gecen < GUC_ERTELEME_EN_UZUN_SN:
+        return None
+    return {"eylem": eylem, "baslangic": time.monotonic() - gecen, "bos": None}
 
 
 def _oturum_coz(deger, acilis: str) -> dict | None:

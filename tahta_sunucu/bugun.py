@@ -20,6 +20,7 @@ from . import (
     adresler,
     ariza,
     ayar_bolumleri,
+    etap_guncelleme,
     guncelleme,
     guvenlik,
     otomatik_giris,
@@ -187,6 +188,19 @@ def _otomatik_giris(b, yonetici: bool) -> list[dict]:
                    sayi=risk["sayi"] or 1, simge="s-kilit")]  # fmt: skip
 
 
+def _etap_yarim(b, yonetici: bool) -> list[dict]:
+    """0.23.0 (kural 40): yarıda kesilmiş ETAP güncellemesi (dpkg) olan tahtalar; açılışı ya da sonraki güncellemeyi
+    bozabilir. Yalnız yönetici (onarım etapadmin işidir); tek sorgu. Tahtanın adı Bugün'e yazılmaz, Envanter'dedir."""
+    if not yonetici:
+        return []
+    n = etap_guncelleme.yarim_sayisi(b)
+    if not n:
+        return []
+    return [_satir("etap_yarim", "uyari", f"{n} tahtada ETAP güncellemesi yarım kalmış.",
+                   alt="Tahtada etapadmin oturumunda onarılır; ayrıntı tahta sayfasında.", yol="/envanter",
+                   eylem="Envanter", sayi=n, simge="s-sorun")]  # fmt: skip
+
+
 def guncel_olmayan_sayisi(b) -> int:
     """Ajanı güncel olmayan onaylı tahta sayısı; `tahta_liste.sayilar(...)["guncelleme"]` ile aynı kural, tek COUNT."""
     return b.execute(
@@ -266,6 +280,7 @@ def bekleyenler(b, kullanici, *, an: int | None = None, ipler: list[str] | None 
         + _kacirilan(b, an)
         + _kilit_kodu(b, yonetici)
         + _otomatik_giris(b, yonetici)
+        + _etap_yarim(b, yonetici)
         + _guncelleme_tahta(b, tahta_sayilari)
         + _yeni_surum(b, yonetici)
         + (_kurulum(b, yonetici, an, ipler) if kurulum is None else list(kurulum))

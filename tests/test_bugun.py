@@ -649,7 +649,8 @@ def test_bugun_sorgu_sayisi_tahta_ve_ogrenci_sayisindan_bagimsiz(yoklamali, pane
         kayit(18, f"9/{chr(65 + i)}", 1, yok=[str(6000 + i)])
     cok = (_select_sayisi(uretimler), _select_sayisi(sayfa), _select_sayisi(api))
     assert cok == az, (az, cok)
-    assert az[0] <= 40 and az[1] <= 75 and az[2] <= 50, az
+    # 0.23.0: +1 (ETAP yarım kurulum sayısı, tek sorgu). Asıl koşul yukarıdaki eşitliktir (tahta/öğrenci sayısından bağımsız).
+    assert az[0] <= 41 and az[1] <= 75 and az[2] <= 50, az
 
 
 def test_acik_satir_sayisi_uyariyi_katlamaz():

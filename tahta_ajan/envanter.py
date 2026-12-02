@@ -14,6 +14,7 @@ import json
 from . import __version__
 
 BICIM = 1
+ETAP_PAKET_EN_COK = 60  # sistem.ETAP_PAKET_EN_COK ve sunucunun envanter.ETAP_PAKET_EN_COK ile aynı (0.23.0; test eşler)
 # Üreticilerin doldurmadığı seri numarası alanlarında görülen yer tutucular (büyük-küçük harf duyarsız).
 YER_TUTUCULAR = {
     "to be filled by o.e.m.", "default string", "system serial number", "none", "0",
@@ -65,7 +66,7 @@ def topla(ham: dict, ekran: str = "") -> dict:
         ag=[a for a in (ham.get("ag") or []) if isinstance(a, dict)][:8],
         isletim_sistemi=_birlestir(ham.get("isletim_sistemi")),
         cekirdek=_birlestir(ham.get("cekirdek"))[:60],
-        etap_paketleri=[str(p)[:80] for p in (ham.get("etap_paketleri") or [])][:30],
+        etap_paketleri=[str(p)[:80] for p in (ham.get("etap_paketleri") or [])][:ETAP_PAKET_EN_COK],
         python=str(ham.get("python") or "")[:20],
         ajan_surumu=__version__,
     )

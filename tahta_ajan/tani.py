@@ -14,10 +14,11 @@ import os
 import shutil
 import socket
 import sys
+import threading
 import time
 from urllib.parse import urlsplit
 
-from . import __version__, otomatik_giris, sistem
+from . import __version__, etap_guncelleme, otomatik_giris, sistem
 
 TAMAM, UYARI, SORUN, BILGI = "tamam", "uyari", "sorun", "bilgi"
 
@@ -31,11 +32,31 @@ def _oku(yol: str, sinir: int = 3000) -> str:
 
 
 def _erisim(makine: str, port: int, zaman_asimi: float = 3) -> bool:
-    try:
-        with socket.create_connection((makine, port), timeout=zaman_asimi):
-            return True
-    except OSError:
+    """TCP bağlantısı açılabiliyor mu (veri gönderilmez). Ad çözümlemesi de süreyle sınırlıdır: soket zaman aşımı
+    getaddrinfo'ya uygulanmaz, yanıtsız DNS'te ad başına 10-20 sn beklenirdi (tanılama sunucu döngüsünde çalışır,
+    kural 3). Çözümleme kısa ömürlü daemon iş parçacığındadır; süre dolarsa sonucu beklenmez."""
+    sonuc: list = []
+
+    def coz():
+        try:
+            sonuc.append(socket.getaddrinfo(makine, port, type=socket.SOCK_STREAM))
+        except OSError:
+            pass
+
+    is_ = threading.Thread(target=coz, daemon=True)
+    is_.start()
+    is_.join(zaman_asimi)
+    if not sonuc:
         return False
+    for aile, tur, protokol, _, adres in sonuc[0][:2]:
+        try:
+            with socket.socket(aile, tur, protokol) as soket:
+                soket.settimeout(zaman_asimi)
+                soket.connect(adres)
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def _isletim_sistemi():
@@ -45,15 +66,13 @@ def _isletim_sistemi():
 def _etap_paketleri():
     if not shutil.which("dpkg-query"):
         return BILGI, "dpkg-query yok"
-    kod, cikti = sistem.calistir(["dpkg-query", "-W", "-f", "${Package} ${Version}\n"], 15)
+    kod, cikti = sistem.calistir_tam(sistem.ETAP_PAKET_SORGUSU, 15)
     if kod != 0:
         return UYARI, cikti[:300]
-    secilen = [
-        s for s in cikti.splitlines() if s.startswith(("eta-", "etap", "pardus-lightdm", "pardus-eta", "ahenk"))
-    ]
-    if not secilen:
+    secilen = sistem.etap_paket_sec(cikti)
+    if not any(s.startswith(sistem.ETAP_ONEKLERI) for s in secilen):
         return BILGI, "eta-/etap/ahenk adlı paket bulunamadı (ETAP olmayabilir)."
-    return BILGI, f"{len(secilen)} paket: " + "; ".join(secilen[:60])
+    return BILGI, f"{len(secilen)} paket: " + "; ".join(secilen)
 
 
 def _python():
@@ -199,10 +218,53 @@ def _saat(sunucu_saat):
     return (TAMAM if abs(fark) < 60 else UYARI), ayrinti
 
 
+# 0.23.0: ETAP 23 deposu depo.etap.org.tr'dir ve yalnız HTTP'den (80) çalışır (paketler imzalı); 0.22.0'a kadar
+# sabit depo.pardus.org.tr:443'e bakılıyordu. Önce tahtanın kendi apt kaynakları denenir. Yalnız TCP bağlantısı
+# açılıp kapanır; istek ve veri gönderilmez.
+VARSAYILAN_DEPO = ("depo.etap.org.tr", 80)
+
+
+def _liste_metni(yas, kaynak) -> str:
+    if yas is None:
+        return "paket listesi okunamadı"
+    if kaynak == "damga":
+        return f"paket listesi {yas} saat önce tazelendi"
+    return f"listedeki en yeni depo yayını {yas} saat önce"
+
+
+def _etap_guncellemesi(etap=None):
+    """0.23.0 (kural 40): ağsız durum; panelin tahta sayfasındaki satırla aynı kaynak. Servisten çağrılınca servisin
+    ÖNBELLEKTEKİ raporu (`etap`) kullanılır: apt benzetimi tanılamada yeniden çalıştırılmaz (tanılama uzun bekleme
+    döngüsünde çalışır; döngü CEVRIMDISI_SN'yi aşmasın). Komut satırından (etap None) rapor burada okunur."""
+    if etap is not None:
+        if etap.get("suruyor"):
+            return BILGI, "şu an paket kuruluyor (kapatma ve yeniden başlatma bitene dek bekletilir)"
+        if not etap.get("okundu"):
+            return BILGI, "henüz okunmadı (servis açıldıktan 5 dk sonra, sonra 6 saatte bir okur)"
+        d = etap
+    else:
+        if etap_guncelleme.suruyor():
+            return BILGI, "şu an paket kuruluyor (kapatma ve yeniden başlatma bitene dek bekletilir)"
+        d = etap_guncelleme.durum()
+    oto = {"acik": "açık", "kapali": "kapalı", "yok": "kurulu değil"}.get(d.get("oto"), "okunamadı")
+    parcalar = [
+        f"otomatik güncelleme {oto}" + (" (eta-unattended-upgrade kurulu)" if d.get("eta_oto") else ""),
+        f"son güncelleme {d.get('son_guncelleme') or 'kayıt yok'}",
+        _liste_metni(d.get("liste_yasi_saat"), d.get("liste_kaynak")),
+        "bekleyen " + ("okunamadı" if d.get("bekleyen") is None else str(d.get("bekleyen"))),
+    ]
+    if d.get("base_files"):
+        parcalar.insert(0, f"base-files {d['base_files']}")
+    if d.get("yarim"):
+        parcalar.append("YARIM KALMIŞ KURULUM VAR (etapadmin oturumunda uçbirimde: sudo dpkg --configure -a)")
+    return (UYARI if d.get("yarim") else BILGI), " · ".join(parcalar)
+
+
 def _depo():
-    depo = _erisim("depo.pardus.org.tr", 443)
+    adresler = etap_guncelleme.depo_adresleri() or [VARSAYILAN_DEPO]
+    parcalar = [f"{m}:{k} {'erişilebilir' if _erisim(m, k) else 'erişilemiyor'}" for m, k in adresler]
     genel = _erisim("1.1.1.1", 443)
-    return BILGI, f"Pardus deposu: {'erişilebilir' if depo else 'erişilemiyor'} · genel internet: {'var' if genel else 'yok'}"
+    return BILGI, "Paket deposu: " + ", ".join(parcalar) + f" · genel internet: {'var' if genel else 'yok'}"
 
 
 def _merkezi_yonetim():
@@ -406,12 +468,13 @@ def _servis():
 
 def topla(
     sunucu_makine: str = "", sunucu_port: int = 0, sunucu_saat=None, ekranlar=None, sinav_kipi=None, sunucular=None,
-    kilit=None, dugme=None, usb=None,
+    kilit=None, dugme=None, usb=None, etap=None,
 ) -> dict:  # fmt: skip
     """sinav_kipi: servisin "yok" / "giris (kimlik)" / "suruyor (kimlik)" satırı (A4). Liste, ad, kod girmez.
     sunucular: ajanın deneme sırasındaki adresler (A6); rapora yalnız sayıları girer.
     kilit / dugme (0.9.0): servisin kilit ve yüzer düğme satırları; servis dışından çalıştırılınca None.
-    usb (0.11.0): servisin `usb_tani_bilgisi()` sözlüğü (yalnız sayılar); servis dışından None."""
+    usb (0.11.0): servisin `usb_tani_bilgisi()` sözlüğü (yalnız sayılar); servis dışından None.
+    etap (0.23.0): servisin ETAP güncelleme özeti (önbellekten); servis dışından None (rapor burada okunur)."""
     ekranlar = ekranlar or []
     ag = sistem.ag_bilgisi(sunucu_makine, sunucu_port) if sunucu_makine else {}
     if not sistem.LINUX:
@@ -440,6 +503,7 @@ def topla(
         ("Sunucu adresleri", lambda: _sunucu_adresleri(sunucular or [])),
         ("Uzaktan açma (Wake-on-LAN)", lambda: _wol(ag.get("arayuz"))),
         ("Saat", lambda: _saat(sunucu_saat)),
+        ("ETAP güncellemesi", lambda: _etap_guncellemesi(etap)),
         ("İnternet ve paket deposu", _depo),
         ("Merkezî yönetim (LiderAhenk)", _merkezi_yonetim),
         ("Disk", _disk),

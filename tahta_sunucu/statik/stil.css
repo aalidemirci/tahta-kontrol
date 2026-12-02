@@ -789,7 +789,7 @@
   th[aria-sort] .sirala-ok { opacity: 1; }
   th[aria-sort="ascending"] .sirala-ok { transform: rotate(180deg); }
   .envanter-tablo td, .envanter-tablo th[scope="row"] { font-size: .8125rem; }
-  /* 13 sütun: geniş ekranda sıkışıp harf harf kırılmasın, kap yatay kaysın. */
+  /* 14 sütun (0.23.0: ETAP güncellemesi): geniş ekranda sıkışıp harf harf kırılmasın, kap yatay kaysın. */
   @container (inline-size >= 36rem) {
     .envanter-tablo { min-inline-size: 84rem; }
     .envanter-tablo :is(td, th)[data-etiket="Üretici / model"], .envanter-tablo td[data-etiket="İşlemci"] { inline-size: 12rem; }
@@ -804,6 +804,7 @@
   details.ek-bilgi { margin-block: .75rem; font-size: .875rem; }
   details.ek-bilgi > summary { cursor: pointer; color: var(--ana-yazi); }
   .kod-liste { columns: 14rem; padding-inline-start: 1.1rem; margin-block: .5rem 0; }
+  .duz-liste { list-style: none; padding: 0; margin: .25rem 0 0; display: grid; gap: .15rem; }
   .bant > div > p + .dugme-satiri { margin-block-start: .5rem; }
   .giris-kart.genis { inline-size: min(100%, 34rem); }
   .form-genis { max-inline-size: 46rem; }

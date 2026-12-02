@@ -22,7 +22,10 @@ CSV_SUTUNLARI = [
     "Tahta", "Derslik", "Demirbaş no", "Üretici", "Model", "Seri no", "Anakart seri no", "BIOS", "İşlemci",
     "Çekirdek", "Bellek (GB)", "Disk (GB)", "Disk türü", "Ekran", "Dokunmatik", "İşletim sistemi",
     "Çekirdek sürümü", "Ajan sürümü", "MAC", "IP", "Son görülme", "Envanter tarihi", "Açık arıza", "Not",
+    # 0.23.0 (kural 40): ajanın bildirdiği ETAP güncelleme durumu; eski sütunların yeri değişmesin diye sonda.
+    "ETAP sürümü", "Otomatik güncelleme", "Son ETAP güncellemesi", "Bekleyen güncelleme", "Yarım kurulum",
 ]  # fmt: skip
+ETAP_PAKET_EN_COK = 60  # ajanın envanter.ETAP_PAKET_EN_COK'u ile aynı (0.23.0; test eşler)
 DEMIRBAS_EN_UZUN = 40
 NOT_EN_UZUN = 300
 
@@ -156,7 +159,7 @@ def gorunum(env_json: str | None) -> dict | None:
         "ag": ag,
         "isletim_sistemi": _yazi(env.get("isletim_sistemi")),
         "cekirdek": _yazi(env.get("cekirdek"), 60),
-        "etap_paketleri": [_yazi(x, 80) for x in (env.get("etap_paketleri") or [])[:30] if _yazi(x, 80)],
+        "etap_paketleri": [_yazi(x, 80) for x in (env.get("etap_paketleri") or [])[:ETAP_PAKET_EN_COK] if _yazi(x, 80)],
         "python": _yazi(env.get("python"), 20),
         "ajan_surumu": _yazi(env.get("ajan_surumu"), 20),
     }
@@ -164,7 +167,7 @@ def gorunum(env_json: str | None) -> dict | None:
 
 def tablo(b) -> list[dict]:
     """Envanter sayfası satırları (kaldırılmış tahtalar hariç), derslik/ad sırasıyla."""
-    from . import acil
+    from . import acil, etap_guncelleme
 
     suren = ariza.suren_sayilari(b)
     satirlar = []
@@ -180,6 +183,7 @@ def tablo(b) -> list[dict]:
             "env": g, "acik_ariza": suren.get(t["id"], 0),
             # Envanter yoksa satır sonunda: ajan yeteneği bildirmiyorsa "Ajan güncellenmeli", bildiriyorsa "Bekleniyor".
             "eksik_neden": "" if g else ("Bekleniyor" if yetenekli else "Ajan güncellenmeli"),
+            "etap": etap_guncelleme.tahta_satiri(t),
             "seri_tekrar": False,
         })  # fmt: skip
     # K-E3: aynı seri numarası iki tahtada → kopyalanmış disk belirtisi.
@@ -191,6 +195,16 @@ def tablo(b) -> list[dict]:
         if s["env"] and s["env"]["seri"] and sayac[s["env"]["seri"]] > 1:
             s["seri_tekrar"] = True
     return satirlar
+
+
+def _etap_hucreleri(d: dict | None) -> list:
+    """CSV'nin ETAP sütunları; ajan bildirmediyse ya da henüz okunmadıysa boş."""
+    if not d or not d["okundu"]:
+        return ["", "", "", "", ""]
+    return [
+        d["surum"], d["oto"], d["son_guncelleme"], "" if d["bekleyen"] is None else d["bekleyen"],
+        "evet" if d["yarim"] else "hayır",
+    ]  # fmt: skip
 
 
 def csv_uret(b, tarih_yaz) -> bytes:
@@ -212,5 +226,6 @@ def csv_uret(b, tarih_yaz) -> bytes:
             tarih_yaz(s["son_gorulme"]) if s["son_gorulme"] else "",
             tarih_yaz(s["envanter_zamani"]) if s["envanter_zamani"] else "",
             s["acik_ariza"], s["envanter_notu"],
+            *_etap_hucreleri(s["etap"]),
         ])  # fmt: skip
     return metin.csv_yaz(CSV_SUTUNLARI, satirlar)

@@ -572,6 +572,27 @@ var olan otomatik giriş satırlarını gösterir.
 Geri dönüş: ayarı "Otomatik girişi kaldır" yapın. Tahta çevrimdışıysa `etapadmin` ile
 `sudo rm /etc/lightdm/lightdm.conf.d/50-tahta-otomatik-giris.conf` çalıştırın (ya da `sh otomatik-giris.sh kaldir`).
 
+### 4.1 ETAP güncellemesi: kapatma koruması ve durum (0.23.0)
+
+Program ETAP'ı güncellemez (tasarım §9.0). 0.23.0 ajanını önce bir tahtaya kurun. Rapor ajan açıldıktan 5 dk
+sonra gelir; tahta sayfası › Bakım › Bağlantı ve ajan › "ETAP güncellemesi" satırına ve tanılamanın aynı adlı
+satırına bakın.
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| E1 | 5 dk sonra tahta sayfası | Sürüm "ETAP 23.x" görünür; otomatik güncelleme açık/kapalı/kurulu değil; son güncelleme tarihi Pardus Güncelleyici'nin geçmişiyle uyumlu | |
+| E2 | etapadmin: `apt list --upgradable 2>/dev/null \| wc -l` (bir eksiği) ile karşılaştır | "Bekleyen güncelleme" aynı ya da yakın (full-upgrade sayar) | |
+| E3 | etapadmin: Pardus Güncelleyici'de güncellemeyi başlat; o sırada panelden "Kapat" | Komut sonucu "ETAP güncellemesi kuruluyor…"; tahtada "Güncelleme kuruluyor" sayfası; güncelleme bitince ~15 sn sonra tahta kapanır | |
+| E4 | E3'ü yüzer düğmenin "Kapat"ıyla ve otomatik kapatma saatiyle tekrarla | Aynı | |
+| E5 | E3 sırasında tahtada Vazgeç | Bekleyen kapatma düşer; güncelleme sürer; işlem kaydında "tahtadan iptal edildi" | |
+| E6 | Tanılama › "İnternet ve paket deposu" | `depo.etap.org.tr:80` (ya da tahtanın kaynağı) erişilebilir/erişilemiyor | |
+| E7 | Envanter › ETAP paketleri | `base-files`, `eta-touchdrv`, varsa `eta-unattended-upgrade` ilk sıralarda | |
+| E8 | etapadmin: `ls -l --time-style=full-iso /var/lib/apt/periodic/ /var/lib/apt/lists/*Release`; Pardus Güncelleyici'de "Denetle" (ya da `sudo apt update`); aynı komutu yeniden çalıştır | Hangi dosyanın zamanı değişti? `update-success-stamp` varsa ve değiştiyse tahta sayfası "paket listesi … önce tazelendi" der; yoksa "listedeki en yeni depo yayını" der (sonucu buraya yazın: hangi damga var) | |
+| E9 | Kurulum sürerken başka bir uçbirimde (öğretmen hesabı) `dpkg -l > /dev/null` ve `cp /bin/sleep /tmp/dpkg; /tmp/dpkg 60` | İkisi de "kuruluyor" saydırmaz: kurulum bitince kapatma uygulanır; kurulum yokken panel kapatması hemen uygulanır | |
+
+Yarım kurulum görülürse onarım: tahtada etapadmin oturumunda uçbirim → `sudo dpkg --configure -a` (ya da Pardus
+Güncelleyici'yi açın). Program bunu kendisi yapmaz.
+
 ## 5. Doğrulanmamış varsayımlar
 
 - ETAP'ta PyGObject/GTK3 kurulu ve oturum X11.
