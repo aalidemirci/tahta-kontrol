@@ -1,6 +1,7 @@
 # 0.23.0 — ETAP güncellemesine karşı kapatma koruması ve güncelleme durumu
 
-2 Aralık 2026. Geliştirme kopyası; okuldaki kurulu sunucu ve tahtalar değiştirilmedi, dağıtılmadı. Denemeler
+2 Aralık 2026. Ayrı sürüm olarak yayımlanmadı; 04.12.2026'da GitHub'daki v0.24.0'ın içinde çıktı. Okuldaki kurulu
+sunucu ve tahtalar değiştirilmedi. Denemeler
 uydurma veriyle ve geçici klasörde yapıldı; gerçek bir ETAP tahtasında denenmedi.
 
 ## Neden

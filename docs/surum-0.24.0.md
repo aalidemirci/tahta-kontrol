@@ -1,6 +1,7 @@
 # 0.24.0 — Kilit ekranında şimdiki ve sıradaki ders, öğretmen adı, aSc'de "kendi dersliğinde de say"
 
-4 Aralık 2026. Geliştirme kopyası; okuldaki kurulu sunucu ve tahtalar değiştirilmedi, dağıtılmadı. Denemeler
+4 Aralık 2026. GitHub'da v0.24.0 olarak yayımlandı (0.23.0'ı da içerir); okuldaki kurulu sunucu ve tahtalar
+değiştirilmedi. Denemeler
 uydurma veriyle yapıldı. **Kilit ekranının yeni düzeni hiçbir ekranda ölçülmedi** (aşağıda "Bilinen sınırlar");
 gerçek bir ETAP tahtasında denenmedi.
 
@@ -140,7 +141,7 @@ Veritabanına göç eklenmedi (ayar `ayar` tablosunda, seçenek `program_eslesme
 
 ## Varsayılan kararlar
 
-Kullanıcı ayrıca yanıtlamadı; `docs/tasarim.md` §17 soru 154–172. Başlıcaları:
+Kullanıcı ayrıca yanıtlamadı; `docs/tasarim.md` §17 soru 154–176. Başlıcaları:
 
 - öğretmen adı bir AYARDIR ve varsayılanı kapalıdır; biçim "ad ve soyad" ya da "baş harf ve soyad";
 - özet sol sütunda, saatin altındadır; teneffüste "N dk sonra" sayacı yoktur;

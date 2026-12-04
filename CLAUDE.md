@@ -14,7 +14,8 @@ uyarısı, yoklama önerisi ve sınıf başkanı anahtarının oda kısıtı (ku
 Ajan DEĞİŞTİ (yetenek `gun_programi_ogretmen`, yeni ekran), göç YOK. Ayrıntılar VARSAYILDI (§17 soru 154–176).
 `docs/surum-0.24.0.md`. Testlerle denendi; bağımsız çok ajanlı incelemenin doğrulanan bulguları düzeltildi.
 **Kilit ekranının yeni düzeni ÖLÇÜLMEDİ** (Docker açılmadı; `scripts/ekran_olcum.py` senaryoları yazıldı,
-çalıştırılmadı); dağıtılmadı, gerçek ETAP'ta ve gerçek aSc dosyasıyla denenmedi (saha denemesi §4.2, D1–D15).
+çalıştırılmadı); gerçek ETAP'ta ve gerçek aSc dosyasıyla denenmedi (saha denemesi §4.2, D1–D15). GitHub'da v0.24.0
+olarak yayımlandı (04.12.2026, kullanıcı "Githuba gönder ve yayınla"; 0.23.0'ı da içerir, 0.23.0 ayrıca yayımlanmadı).
 
 Yerel geliştirme 0.23.0 (kullanıcı onayı 02.12.2026, "Evet, yaz"): **ETAP güncellemesine karşı kapatma koruması ve
 güncelleme durumu** (kural 40; `etap_guncelleme.py` iki tarafta; tasarım §9.0). Kullanıcı ajanın ETAP
@@ -24,8 +25,8 @@ Vazgeç); ağsız rapor (otomatik güncelleme, son güncelleme, bekleyen sayı, 
 sayfasında, Envanter'de ve CSV'de; Bugün yalnız yarım kurulumu yöneticiye gösterir; envanter paket listesi
 öncelikli + 60; tanılama depo denetimi `depo.etap.org.tr:80`. Ajan DEĞİŞTİ (yetenek `etap_guncelleme`), göç YOK.
 Ayrıntılar VARSAYILDI (§17 soru 146–153). `docs/surum-0.23.0.md`. Testlerle denendi; bağımsız çok ajanlı incelemenin
-doğrulanan bulguları düzeltildi ve düzeltmeler yeniden doğrulandı; dağıtılmadı, gerçek ETAP'ta denenmedi (saha
-denemesi §4.1, E1–E9).
+doğrulanan bulguları düzeltildi ve düzeltmeler yeniden doğrulandı; gerçek ETAP'ta denenmedi (saha denemesi §4.1,
+E1–E9). Ayrı sürüm olarak yayımlanmadı; v0.24.0'ın içindedir.
 
 Yerel geliştirme 0.22.0 (kullanıcı isteği 27.11.2026, "0.22.0'ı yaz"): **açılışta otomatik giriş** (kural 39;
 `otomatik_giris.py` iki tarafta; tasarım §5.2). Okulda bazı tahtalar "Ekran yardımcısı yok" görünüyordu: tahta
@@ -174,10 +175,10 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.24.0 yerel geliştirme (04.12.2026; kilit ekranında şimdiki/sıradaki ders ve öğretmen adı — kural 41,
+- Durum: **0.24.0, GitHub'da yayımlandı (04.12.2026; kilit ekranında şimdiki/sıradaki ders ve öğretmen adı — kural 41,
   tasarım §12.5; aSc "kendi dersliğinde de say" — §12.3; ajan değişti, göç yok; kilit ekranı düzeni ÖLÇÜLMEDİ,
-  dağıtılmadı, gerçek ETAP'ta denenmedi). 0.23.0 yerel geliştirme (02.12.2026; ETAP güncellemesi: kapatma koruması ve durum raporu, kural 40,
-  tasarım §9.0; ajan değişti, göç yok; dağıtılmadı, gerçek ETAP'ta denenmedi). 0.22.0, GitHub'da yayımlandı
+  gerçek ETAP'ta denenmedi). 0.23.0 (02.12.2026; ayrı yayımlanmadı, v0.24.0'ın içinde; ETAP güncellemesi: kapatma koruması ve durum raporu, kural 40,
+  tasarım §9.0; ajan değişti, göç yok; gerçek ETAP'ta denenmedi). 0.22.0, GitHub'da yayımlandı
   (27.11.2026); otomatik giriş okulda bir tahtada denendi ve çalıştı.**
   21.11.2026'da okulda 0.20.0 kuruluydu (24 ETAP tahtası); 0.22.0 denemesinin hangi sunucuyla yapıldığı
   ve okulda şu an hangi sürümün kurulu olduğu bildirilmedi. 0.22.0: açılışta otomatik giriş (kural 39, tasarım §5.2;
