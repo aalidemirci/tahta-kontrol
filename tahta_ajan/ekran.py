@@ -139,6 +139,9 @@ STIL_OLCU = b"""
 #program-bilgi { font-size: 32px; font-weight: 600; }
 #gunluk-program-baslik { font-size: 26px; font-weight: 600; }
 #gunluk-program-satir, #gunluk-program-sayfa { font-size: 24px; }
+#gunluk-program-satir.simdi { border-radius: 6px; }
+#ders-ozet-baslik { font-size: 30px; font-weight: 700; }
+#ders-ozet-ayrinti { font-size: 26px; }
 #gunluk-program-gezgin button { font-size: 22px; padding: 4px 14px; }
 #usb-bilgi { font-size: 26px; font-weight: 600; }
 #bilgi { font-size: 24px; }
@@ -710,6 +713,11 @@ def renk_stili(palet: dict) -> str:
         f"#bant-sag, #tarih, #kapatma-neden {{ color: {p['soluk']}; }}\n"
         f"#bilgi {{ color: {p['bilgi']}; }}\n"
         f"#program-bilgi {{ color: {p['metin']}; }}\n"
+        # Şimdiki/sıradaki ders (0.24.0): şimdiki dersin başlığı vurgu renginde, sıradakinin ayrıntısı soluk;
+        # listede şimdiki dersin satırı ana renkli şerittir (kalınlık DEĞİŞMEZ: satırın doğal eni sayfadan sayfaya oynamasın).
+        f"#ders-ozet-baslik.simdi {{ color: {p['vurgu']}; }}\n"
+        f"#ders-ozet-ayrinti.sonra {{ color: {p['soluk']}; }}\n"
+        f"#gunluk-program-satir.simdi {{ background-color: {p['ana']}; color: {p['ana_metin']}; }}\n"
         f"#duyuru-baslik {{ color: {p['vurgu']}; }}\n"
         "#kapatma-baslik { color: #fca5a5; }\n"
         f"button {{ background-color: {p['dugme']}; border-color: {p['dugme_kenar']}; }}\n"
@@ -770,26 +778,145 @@ def program_bilgisi(durum: dict) -> str:
     return f"{neden} · Tahta {saat_eki(acilis)} açılır."
 
 
+# Sınırlar ajanın gun_programi.coz'u (SATIR_EN_COK, SUBE_EN_UZUN, DERS_ADI_EN_UZUN, ILETI_EN_UZUN, DERS_NO_EN_COK) ve
+# sunucunun kilit_program.EN_COK_SATIR'ı ile aynıdır (test karşılaştırır).
 KILIT_PROGRAM_SATIR_SINIRI = 24
 KILIT_PROGRAM_SAYFA_SATIRI = 4
+KILIT_PROGRAM_SUBE_SINIRI = 16
+KILIT_PROGRAM_DERS_ADI_SINIRI = 80
+KILIT_PROGRAM_DERS_NO_SINIRI = 20
 KILIT_PROGRAM_ILETI_SINIRI = 160  # gun_programi.coz ile aynı
+KILIT_PROGRAM_OGRETMEN_SINIRI = 60  # gun_programi.OGRETMEN_EN_UZUN ile aynı (test karşılaştırır)
+KILIT_PROGRAM_SATIR_ENI = 44  # liste satırının karakter eni (etiketin sabit doğal eni)
+# Etiketin eni "ortalama karakter"le ölçülür; gerçek satırda dar karakterler (nokta, iki nokta, boşluk, "·") çoktur:
+# 44 karakterlik ene bundan biraz uzun metin sığar. Ders adı ancak satır bu sayıyı aşınca kısaltılır.
+KILIT_PROGRAM_SATIR_HARF = 48
 KILIT_PROGRAM_ELLE_SN = 60  # Önceki/Sonraki ile seçilen sayfa bu kadar kalır, sonra şimdiki derse döner
 KILIT_PROGRAM_BASLIK = "Bugünün ders programı"
+KILIT_DERSLER_BITTI = "Bugünün dersleri bitti."
+KILIT_OZET_BASLIK_ENI = 38  # şimdiki/sıradaki ders bloğunun başlık ve ayrıntı satırlarının karakter eni
+KILIT_OZET_AYRINTI_ENI = 46
+_YARIM_GUN_SN = 43200
+
+
+def kilit_saat_farki(veri) -> int:
+    """Servisin `gun_programi.saat_farki` alanı (sunucunun saati − tahtanın saati, sn); yoksa ya da bozuksa 0."""
+    fark = veri.get("saat_farki") if isinstance(veri, dict) else 0
+    if isinstance(fark, bool) or not isinstance(fark, int) or not -_YARIM_GUN_SN <= fark <= _YARIM_GUN_SN:
+        return 0
+    return fark
+
+
+def duzeltilmis_an(saat_farki: int = 0, tahta_an: float | None = None) -> tuple[str, str]:
+    """(tarih "YYYY-AA-GG", saat "SS:DD"): tahtanın saati + sunucudan ölçülen fark.
+
+    Tahtanın saati ya da saat dilimi yanlışsa "şimdiki ders" ve tarih karşılaştırması bununla doğru yapılır.
+    Büyük saat (üstteki `#saat`) tahtanın kendi saatini göstermeyi sürdürür; yalnız program hesabı düzeltilir.
+    """
+    yerel = time.localtime((time.time() if tahta_an is None else tahta_an) + saat_farki)
+    return time.strftime("%Y-%m-%d", yerel), time.strftime("%H:%M", yerel)
+
+
+def _dakika(saat: str) -> int:
+    return int(saat[:2]) * 60 + int(saat[3:5])
+
+
+def ders_ozeti(satirlar: list[dict], an: str | None, eksik: bool = False) -> dict:
+    """Şimdiki ve sıradaki ders (saf). `satirlar`: `gunluk_program_gorunumu`nun doğruladığı, saate göre sıralı
+    BÜTÜN satırlar; `an`: düzeltilmiş "SS:DD" (None: tarih sunucununkinden farklı → özet yok).
+
+    durum: "ders" (baslangic ≤ an < bitis olan ders var) · "teneffus" (önce ders bitti, sırada ders var) ·
+    "once" (ilk dersten önce) · "bitti" (son ders de bitti) · "" (özet gösterilmez).
+    `kalan_dk`: şimdiki dersin bitişine kalan dakika (son dakikada 1). `ek`: aynı anda süren öbür satır sayısı
+    (birden çok şubesi olan tahta).
+
+    `eksik`: tahtaya inen liste günün tamamı değil (sunucu kesti ya da bir şubenin satırlarını atladı). Bu durumda
+    elde ders kalmaması "dersler bitti" demek DEĞİLDİR: durum "" kalır (blok üretilmez). Süren ders varsa "ders"
+    durumu ve ŞİMDİ bloğu kalır; sıradaki bilinmiyorsa yazılmaz.
+    """
+    ozet = {"durum": "", "simdi": None, "siradaki": None, "kalan_dk": None, "ek": 0}
+    if not satirlar or not isinstance(an, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", an):
+        return ozet
+    suren = [s for s in satirlar if s["baslangic"] <= an < s["bitis"]]
+    ozet["siradaki"] = next((s for s in satirlar if s["baslangic"] > an), None)
+    if suren:
+        ozet.update(durum="ders", simdi=suren[0], ek=len(suren) - 1,
+                    kalan_dk=max(1, _dakika(suren[0]["bitis"]) - _dakika(an)))
+    elif ozet["siradaki"] is None:
+        ozet["durum"] = "" if eksik else "bitti"
+    else:
+        ozet["durum"] = "teneffus" if any(s["bitis"] <= an for s in satirlar) else "once"
+    return ozet
+
+
+def ders_ozeti_bloklari(ozet: dict, tek_sube: bool = True) -> list[dict]:
+    """Özetin ekrandaki blokları (saf): [{"tur": "simdi"|"sonra"|"bitti", "baslik", "ayrinti"}], en çok iki blok.
+
+    "ŞİMDİ · 3. ders · Matematik" / "10:40–11:20 · 12 dk kaldı · Ayşe Yılmaz";
+    "SIRADAKİ · 4. ders · Fizik" / "11:30'da · Ali Demir". Öğretmen yoksa o parça yazılmaz; tahtanın birden çok
+    şubesi varsa şube başlığa girer ("ŞİMDİ · 9/A · 3. ders · …"). Son dersten sonra tek satır: KILIT_DERSLER_BITTI.
+    """
+
+    def baslik(etiket, satir):
+        return " · ".join([etiket, *([] if tek_sube else [satir["sube"]]), f"{satir['ders_no']}. ders", satir["ders"]])
+
+    bloklar = []
+    simdi, siradaki = ozet.get("simdi"), ozet.get("siradaki")
+    if simdi:
+        ayrinti = [f"{simdi['baslangic']}–{simdi['bitis']}", f"{ozet.get('kalan_dk') or 1} dk kaldı"]
+        if simdi.get("ogretmen"):
+            ayrinti.append(simdi["ogretmen"])
+        if ozet.get("ek"):
+            ayrinti.append(f"+{ozet['ek']} ders")
+        bloklar.append({"tur": "simdi", "baslik": baslik("ŞİMDİ", simdi), "ayrinti": " · ".join(ayrinti)})
+    if siradaki:
+        ayrinti = [saat_eki(siradaki["baslangic"]), *([siradaki["ogretmen"]] if siradaki.get("ogretmen") else [])]
+        bloklar.append({"tur": "sonra", "baslik": baslik("SIRADAKİ", siradaki), "ayrinti": " · ".join(ayrinti)})
+    if ozet.get("durum") == "bitti":
+        bloklar.append({"tur": "bitti", "baslik": KILIT_DERSLER_BITTI, "ayrinti": ""})
+    return bloklar
+
+
+def kilit_program_satir_metni(satir: dict, tek_sube: bool, en: int = KILIT_PROGRAM_SATIR_HARF) -> str:
+    """Liste satırı (saf): "3. 10:40–11:20 · Matematik · Ayşe Yılmaz"; birden çok şube varsa şube satırda kalır
+    ("3. 10:40–11:20 · 9/A · Matematik · Ayşe Yılmaz"). Öğretmen yoksa o parça yazılmaz.
+
+    Satır `en` karakteri aşıyorsa öğretmen görünür kalsın diye DERS ADI "…" ile kısaltılır (en az 8 karakter kalır);
+    yine de sığmazsa etiket sondan kesilir (Pango).
+    """
+    on = [f"{satir['ders_no']}. {satir['baslangic']}–{satir['bitis']}", *([] if tek_sube else [satir["sube"]])]
+    ders, ogretmen = satir["ders"], satir.get("ogretmen") or ""
+    son = [ogretmen] if ogretmen else []
+    yazi = " · ".join([*on, ders, *son])
+    if ogretmen and len(yazi) > en:
+        kalan = en - (len(yazi) - len(ders))
+        if kalan >= 8:
+            yazi = " · ".join([*on, ders[: kalan - 1].rstrip() + "…", *son])
+    return yazi
 
 
 def gunluk_program_gorunumu(durum: dict, sayfa: int | None = 0, bugun: str | None = None,
-                            simdi: str | None = None) -> dict:  # fmt: skip
-    """Kilit için yalnız ders/sınıf/saat alanlarından oluşan, sınırlı ve sayfalı görünüm.
+                            simdi: str | None = None, tahta_an: float | None = None) -> dict:  # fmt: skip
+    """Kilit için ders/sınıf/saat (ve varsa dersin öğretmeni) alanlarından oluşan, sınırlı ve sayfalı görünüm.
 
-    Öğretmen/öğrenci alanları kopyalanmaz. Sunucu programı göndermezse (anahtar yok: eski sunucu;
+    Yalnız izinli alanlar kopyalanır (öğrenci, liste, kimlik… geçmez); `ogretmen` 0.24.0'dan beri izinlidir ve
+    sunucu onu yalnız ayar açıkken gönderir. Sunucu programı göndermezse (anahtar yok: eski sunucu;
     `null`: program ya da şube yok) kutu hiç gösterilmez. Esas alınan tarih SUNUCUNUN gönderdiğidir:
     tahtanın saati yanlışsa program kaybolmaz, başlık "Bugünün" yerine o tarihi taşır. Eskimiş
     programı servis kaldırır (`gecerli_sn`, gece yarısı); burada tahtanın saatine göre gizlenmez.
 
-    `sayfa=None`: şimdiki ya da sıradaki dersin sayfası (`simdi` "SS:DD", verilmezse tahtanın saati);
-    bütün dersler bittiyse son sayfa, tarih tahtanınkinden farklıysa ilk sayfa.
+    "Şimdi" tahtanın saati + `saat_farki`'dır (`duzeltilmis_an`; `bugun`/`simdi` verilirse onlar — test). Tarih
+    sunucununkinden farklıysa şimdiki/sıradaki ders özeti (`ozet`, `bloklar`) ve satır vurgusu (`simdiki`) boştur.
+
+    Program eksikse (`eksik`: sunucunun bayrağı tam `True` ise ya da gelen satır sayısı KILIT_PROGRAM_SATIR_SINIRI'na
+    ulaştıysa — bayrağı bilmeyen eski sunucu da listeyi orada keser) "Bugünün dersleri bitti." bloğu ÜRETİLMEZ:
+    kesilen dersler sürüyor olabilir. Tam sınır kadar dersi olan günde de yazılmaz (zararsız yöndeki hata).
+
+    `sayfa=None`: şimdiki ya da sıradaki dersin sayfası; bütün dersler bittiyse son sayfa, tarih farklıysa ilk sayfa.
+    Bütün satırlar tek şubedeyse şube başlığa taşınır (`tek_sube`) ve satır metninden çıkar.
     """
-    bos = {"gorunur": False, "baslik": KILIT_PROGRAM_BASLIK, "satirlar": [],
+    bos = {"gorunur": False, "baslik": KILIT_PROGRAM_BASLIK, "satirlar": [], "satir_metinleri": [], "simdiki": [],
+           "tek_sube": "", "ozet": ders_ozeti([], None), "bloklar": [], "eksik": False,
            "ileti": "", "sayfa": 0, "sayfa_sayisi": 1, "sayfa_metni": ""}
     veri = durum.get("gun_programi") if isinstance(durum, dict) else None
     if not isinstance(veri, dict):
@@ -801,7 +928,8 @@ def gunluk_program_gorunumu(durum: dict, sayfa: int | None = 0, bugun: str | Non
         gun = date.fromisoformat(tarih)
     except ValueError:
         return bos
-    bugun_mu = gun.isoformat() == (bugun or time.strftime("%Y-%m-%d"))
+    duzeltilmis_tarih, duzeltilmis_saat = duzeltilmis_an(kilit_saat_farki(veri), tahta_an)
+    bugun_mu = gun.isoformat() == (bugun or duzeltilmis_tarih)
     baslik = KILIT_PROGRAM_BASLIK if bugun_mu else f"{gun.day} {AYLAR[gun.month - 1]} {GUNLER[gun.weekday()]} ders programı"
 
     def metin(deger, en_cok):
@@ -814,15 +942,17 @@ def gunluk_program_gorunumu(durum: dict, sayfa: int | None = 0, bugun: str | Non
 
     satirlar, gorulen = [], set()
     kaynak = veri.get("dersler")
+    eksik = veri.get("eksik") is True or (isinstance(kaynak, list) and len(kaynak) >= KILIT_PROGRAM_SATIR_SINIRI)
     if isinstance(kaynak, list):
         for satir in kaynak[:KILIT_PROGRAM_SATIR_SINIRI]:
             if not isinstance(satir, dict):
                 continue
             no = satir.get("ders_no")
             bas, bit = satir.get("baslangic"), satir.get("bitis")
-            sube, ders = metin(satir.get("sube"), 16), metin(satir.get("ders_adi"), 80)
+            sube = metin(satir.get("sube"), KILIT_PROGRAM_SUBE_SINIRI)
+            ders = metin(satir.get("ders_adi"), KILIT_PROGRAM_DERS_ADI_SINIRI)
             saat_deseni = r"(?:[01]\d|2[0-3]):[0-5]\d"
-            if (isinstance(no, bool) or not isinstance(no, int) or not 1 <= no <= 20
+            if (isinstance(no, bool) or not isinstance(no, int) or not 1 <= no <= KILIT_PROGRAM_DERS_NO_SINIRI
                     or not isinstance(bas, str) or not re.fullmatch(saat_deseni, bas)
                     or not isinstance(bit, str) or not re.fullmatch(saat_deseni, bit)
                     or bit <= bas or not sube or not ders):
@@ -831,20 +961,33 @@ def gunluk_program_gorunumu(durum: dict, sayfa: int | None = 0, bugun: str | Non
             if kimlik in gorulen:
                 continue
             gorulen.add(kimlik)
-            satirlar.append({"ders_no": no, "baslangic": bas, "bitis": bit, "sube": sube, "ders": ders})
+            # Öğretmen bozuksa (uzun, denetim karakterli, 11 haneli sayı içeren) yalnız o parça atılır; ders kalır.
+            satirlar.append({"ders_no": no, "baslangic": bas, "bitis": bit, "sube": sube, "ders": ders,
+                             "ogretmen": metin(satir.get("ogretmen"), KILIT_PROGRAM_OGRETMEN_SINIRI)})
     satirlar.sort(key=lambda s: (s["baslangic"], s["ders_no"], s["sube"], s["ders"]))
+    subeler = {s["sube"] for s in satirlar}
+    tek_sube = next(iter(subeler)) if len(subeler) == 1 else ""
+    if tek_sube:
+        baslik = f"{baslik} · {tek_sube}"
+    an = (simdi if isinstance(simdi, str) else duzeltilmis_saat) if bugun_mu else None
+    ozet = ders_ozeti(satirlar, an, eksik)
     sayfa_sayisi = max(1, math.ceil(len(satirlar) / KILIT_PROGRAM_SAYFA_SATIRI))
     if sayfa is None:
         sayfa = 0
-        if bugun_mu and satirlar:
-            an = simdi if isinstance(simdi, str) else time.strftime("%H:%M")
+        if an is not None and satirlar:
             sira = next((i for i, s in enumerate(satirlar) if s["bitis"] > an), len(satirlar) - 1)
             sayfa = sira // KILIT_PROGRAM_SAYFA_SATIRI
     sayfa = min(max(sayfa if isinstance(sayfa, int) and not isinstance(sayfa, bool) else 0, 0), sayfa_sayisi - 1)
     bas = sayfa * KILIT_PROGRAM_SAYFA_SATIRI
+    gorunen = satirlar[bas:bas + KILIT_PROGRAM_SAYFA_SATIRI]
     # Sunucunun iletisi dersler varken de gösterilir (ör. "Bugün program değişti").
     ileti = metin(veri.get("ileti"), KILIT_PROGRAM_ILETI_SINIRI)
-    return {"gorunur": True, "baslik": baslik, "satirlar": satirlar[bas:bas + KILIT_PROGRAM_SAYFA_SATIRI],
+    return {"gorunur": True, "baslik": baslik, "satirlar": gorunen,
+            "satir_metinleri": [kilit_program_satir_metni(s, bool(tek_sube)) for s in gorunen],
+            # Görünen sayfada şu an süren derslerin sırası (liste vurgusu).
+            "simdiki": [i for i, s in enumerate(gorunen) if an is not None and s["baslangic"] <= an < s["bitis"]],
+            "tek_sube": tek_sube, "ozet": ozet, "bloklar": ders_ozeti_bloklari(ozet, bool(tek_sube) or not satirlar),
+            "eksik": eksik,
             "ileti": ileti or ("" if satirlar else "Bugün için ders programı yok."), "sayfa": sayfa,
             "sayfa_sayisi": sayfa_sayisi, "sayfa_metni": f"{sayfa + 1} / {sayfa_sayisi}"}
 
@@ -1030,6 +1173,7 @@ def calistir() -> int:
             self.kilit_program_sayfa = 0
             self.kilit_program_tarih = None
             self.kilit_program_elle_bitis = 0.0  # Önceki/Sonraki seçimi bu ana dek (monotonik) korunur
+            self.kilit_program_cizim = None  # son çizimin (tarih, dakika, elle seçim) anahtarı: _saniye yalnız değişince çizer
             # Ekran ölçeği: pencerenin bulunduğu ekranın (monitör) boyutundan. Piksel ölçüleri
             # _olcu() ile kaydedilir; ölçek değişince (başka monitör, çözünürlük değişimi) yeniden uygulanır.
             self.pencere = None
@@ -1327,7 +1471,29 @@ def calistir() -> int:
             self.program_bilgi.set_max_width_chars(36)
             self.bilgi = self._etiket("bilgi")
             self.bilgi.set_max_width_chars(40)
-            for parca in (self.saat, self.tarih, self.kilit_yazi, self.program_bilgi, self.bilgi):
+            # Şimdiki ve sıradaki ders (0.24.0): saatin ve tarihin hemen altında, en çok iki blok (başlık + ayrıntı).
+            # Etiketlerin doğal eni sabittir (karakter eni): metin dakikada bir değişse de sol sütunun eni, dolayısıyla
+            # tuş takımının yeri oynamaz. Uzun ders adı ve çok öğretmenli ayrıntı ikinci satıra sarar, sonra kesilir.
+            self.kilit_ders_kutu = self._kutu(Gtk.Orientation.VERTICAL, 2)
+            self.kilit_ders_kutu.set_name("ders-ozet")
+            self.kilit_ders_bloklari = []
+            for _ in range(2):
+                blok = self._kutu(Gtk.Orientation.VERTICAL, 0)
+                etiketler = []
+                for ad, en in (("ders-ozet-baslik", KILIT_OZET_BASLIK_ENI), ("ders-ozet-ayrinti", KILIT_OZET_AYRINTI_ENI)):
+                    etiket = self._etiket(ad)
+                    etiket.set_width_chars(en)
+                    etiket.set_max_width_chars(en)
+                    etiket.set_lines(2)
+                    etiket.set_ellipsize(Pango.EllipsizeMode.END)
+                    blok.pack_start(etiket, False, False, 0)
+                    etiketler.append(etiket)
+                self._ekle(self.kilit_ders_kutu, blok, 6)
+                self.kilit_ders_bloklari.append((blok, *etiketler))
+            for parca in (self.saat, self.tarih):
+                sol.pack_start(parca, False, False, 0)
+            self._ekle(sol, self.kilit_ders_kutu, 10)
+            for parca in (self.kilit_yazi, self.program_bilgi, self.bilgi):
                 sol.pack_start(parca, False, False, 0)
             govde.pack_start(sol, False, False, 0)
 
@@ -1368,8 +1534,8 @@ def calistir() -> int:
                 etiket = self._etiket("gunluk-program-satir")
                 etiket.set_line_wrap(False)
                 etiket.set_ellipsize(Pango.EllipsizeMode.END)
-                etiket.set_width_chars(44)
-                etiket.set_max_width_chars(44)
+                etiket.set_width_chars(KILIT_PROGRAM_SATIR_ENI)  # kilit_program_satir_metni ders adını bu ene göre kısaltır
+                etiket.set_max_width_chars(KILIT_PROGRAM_SATIR_ENI)
                 self.kilit_program_kutu.pack_start(etiket, False, False, 0)
                 self.kilit_program_satirlari.append(etiket)
             self.kilit_program_ileti = self._etiket("gunluk-program-satir")
@@ -1421,18 +1587,30 @@ def calistir() -> int:
                 self.kilit_program_elle_bitis = 0.0
             # Elle seçim yoksa (ya da süresi dolduysa) şimdiki/sıradaki dersin sayfası gösterilir.
             elle = time.monotonic() < self.kilit_program_elle_bitis
+            self.kilit_program_cizim = self._kilit_program_anahtari(elle)
             gorunum = gunluk_program_gorunumu(self.durum or {}, self.kilit_program_sayfa if elle else None)
             self.kilit_program_sayfa = gorunum["sayfa"]
             self.kilit_program_kutu.set_visible(gorunum["gorunur"])
             self.kilit_program_baslik.set_text(gorunum["baslik"])
             cok_sayfa = gorunum["sayfa_sayisi"] > 1
             for i, etiket in enumerate(self.kilit_program_satirlari):
-                satir = gorunum["satirlar"][i] if i < len(gorunum["satirlar"]) else None
-                yazi = (f"{satir['ders_no']}. {satir['baslangic']}–{satir['bitis']} · {satir['sube']} · {satir['ders']}"
-                        if satir else "")
+                yazi = gorunum["satir_metinleri"][i] if i < len(gorunum["satir_metinleri"]) else ""
                 etiket.set_text(yazi)
                 etiket.set_tooltip_text(yazi or None)
-                etiket.set_visible(bool(satir) or cok_sayfa)  # son sayfanın boş satırları da yer tutar
+                etiket.set_visible(bool(yazi) or cok_sayfa)  # son sayfanın boş satırları da yer tutar
+                self._sinif_ayarla(etiket, "simdi", i in gorunum["simdiki"])  # şimdiki dersin satırı vurgulu
+            # Şimdiki/sıradaki ders blokları (sol sütun): tarih sunucununkinden farklıysa ya da ders yoksa boş.
+            bloklar = gorunum["bloklar"]
+            for i, (blok, baslik, ayrinti) in enumerate(self.kilit_ders_bloklari):
+                veri_ = bloklar[i] if i < len(bloklar) else None
+                baslik.set_text(veri_["baslik"] if veri_ else "")
+                ayrinti.set_text(veri_["ayrinti"] if veri_ else "")
+                ayrinti.set_visible(bool(veri_ and veri_["ayrinti"]))
+                for sinif in ("simdi", "sonra", "bitti"):
+                    self._sinif_ayarla(baslik, sinif, bool(veri_) and veri_["tur"] == sinif)
+                    self._sinif_ayarla(ayrinti, sinif, bool(veri_) and veri_["tur"] == sinif)
+                blok.set_visible(bool(veri_))
+            self.kilit_ders_kutu.set_visible(bool(bloklar))
             self.kilit_program_ileti.set_text(gorunum["ileti"])
             self.kilit_program_ileti.set_tooltip_text(gorunum["ileti"] or None)
             self.kilit_program_ileti.set_visible(bool(gorunum["ileti"]))
@@ -1444,6 +1622,19 @@ def calistir() -> int:
             # kod veya USB açma görünüyorsa sütun korunur.
             self.kilit_sag.set_visible(self.kod_kutusu.get_visible() or self.kilit_usb_dugmesi.get_visible()
                                        or gorunum["gorunur"])
+
+        def _kilit_program_anahtari(self, elle):
+            """Kilit programının yeniden çizilmesini gerektiren şey: düzeltilmiş tarih ve dakika, elle seçim durumu."""
+            veri = (self.durum or {}).get("gun_programi")
+            return (*duzeltilmis_an(kilit_saat_farki(veri)), bool(elle))
+
+        @staticmethod
+        def _sinif_ayarla(oge, sinif, var):
+            baglam = oge.get_style_context()
+            if var and not baglam.has_class(sinif):
+                baglam.add_class(sinif)
+            elif not var and baglam.has_class(sinif):
+                baglam.remove_class(sinif)
 
         def _duyuru_sayfasi(self):
             """Bant, ortada kaydırılabilir başlık + metin (çok satırlıysa sütunlar), altta Kapat.
@@ -2688,7 +2879,11 @@ def calistir() -> int:
             self.saat.set_text(time.strftime("%H:%M", simdi))
             self.tarih.set_text(f"{simdi.tm_mday} {AYLAR[simdi.tm_mon - 1]} {simdi.tm_year} {GUNLER[simdi.tm_wday]}")
             if self.durum and self.durum.get("kilitli"):
-                self._kilit_program_ciz()
+                # Şimdiki/sıradaki ders ve "N dk kaldı" dakikada bir değişir: her saniye değil, yalnız (düzeltilmiş)
+                # dakika değişince ya da elle sayfa seçiminin süresi dolunca yeniden çizilir.
+                elle = time.monotonic() < self.kilit_program_elle_bitis
+                if self._kilit_program_anahtari(elle) != self.kilit_program_cizim:
+                    self._kilit_program_ciz()
             # Servis 10 saniyedir yoksa pencere kapanır (kilit rehin tutmaz); masaüstündeyken de eski durum
             # silinir ki yüzer düğme gizlensin (servis yokken "Kilitle" sessizce hiçbir şey yapmasın).
             if self.kopma_zamani and time.time() - self.kopma_zamani > 10 and (self.gorunur or self.durum is not None):

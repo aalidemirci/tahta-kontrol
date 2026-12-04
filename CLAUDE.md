@@ -1,5 +1,21 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.24.0 (kullanıcı isteği 04.12.2026, "Kilit ekranı dersi"): üç parça.
+(1) **Kilit ekranında ŞİMDİ / SIRADAKİ ders özeti** (`ekran.ders_ozeti`; sol sütunda saatin altında; süren dersin
+satırı şeritle vurgulu). Tahtanın saati yanlış olabilir: sunucu `gun_programi.saat_sn` yollar, ajan farkı bellekte
+tutar (`gun_programi.saat_farki`), "şimdiki ders" sunucu saatine göre bulunur.
+(2) **Kilit ekranında öğretmen adı** (kural 41; Ayarlar › Kilit ve güvenlik › `#ogretmen_adi`; ayar
+`kilit_ogretmen_adi` = kapali | tam | kisa, varsayılan KAPALI). 17.11.2026'nın "öğretmen adı tahtaya gitmez" kararı
+kullanıcının isteğiyle ve yalnız bu ayar açıkken değişti. Ad yalnız `ogretmen` tablosundan, yalnız tahtanın
+şubelerinin bugünkü derslerinde, yalnız `gun_programi_ogretmen` yetenekli ajana gider.
+(3) **aSc "Dersleri sınıfın kendi dersliğinde de say"** (tasarım §12.3; varsayılan kapalı; kartın dersliğine EK
+OLARAK sınıfın tek ana dersliğine de yazar; dolu saati ezmez; `program_eslesme` tür `secenek`). Yan etkisi: boş ders
+uyarısı, yoklama önerisi ve sınıf başkanı anahtarının oda kısıtı (kural 37) o satırları da görür (§17 soru 171–172).
+Ajan DEĞİŞTİ (yetenek `gun_programi_ogretmen`, yeni ekran), göç YOK. Ayrıntılar VARSAYILDI (§17 soru 154–176).
+`docs/surum-0.24.0.md`. Testlerle denendi; bağımsız çok ajanlı incelemenin doğrulanan bulguları düzeltildi.
+**Kilit ekranının yeni düzeni ÖLÇÜLMEDİ** (Docker açılmadı; `scripts/ekran_olcum.py` senaryoları yazıldı,
+çalıştırılmadı); dağıtılmadı, gerçek ETAP'ta ve gerçek aSc dosyasıyla denenmedi (saha denemesi §4.2, D1–D15).
+
 Yerel geliştirme 0.23.0 (kullanıcı onayı 02.12.2026, "Evet, yaz"): **ETAP güncellemesine karşı kapatma koruması ve
 güncelleme durumu** (kural 40; `etap_guncelleme.py` iki tarafta; tasarım §9.0). Kullanıcı ajanın ETAP
 güncellemelerini indirip kurmasını sordu; fizibilite sonucunda program ETAP'ı GÜNCELLEMEZ (kural 1 ve 32 aynı).
@@ -158,7 +174,9 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.23.0 yerel geliştirme (02.12.2026; ETAP güncellemesi: kapatma koruması ve durum raporu, kural 40,
+- Durum: **0.24.0 yerel geliştirme (04.12.2026; kilit ekranında şimdiki/sıradaki ders ve öğretmen adı — kural 41,
+  tasarım §12.5; aSc "kendi dersliğinde de say" — §12.3; ajan değişti, göç yok; kilit ekranı düzeni ÖLÇÜLMEDİ,
+  dağıtılmadı, gerçek ETAP'ta denenmedi). 0.23.0 yerel geliştirme (02.12.2026; ETAP güncellemesi: kapatma koruması ve durum raporu, kural 40,
   tasarım §9.0; ajan değişti, göç yok; dağıtılmadı, gerçek ETAP'ta denenmedi). 0.22.0, GitHub'da yayımlandı
   (27.11.2026); otomatik giriş okulda bir tahtada denendi ve çalıştı.**
   21.11.2026'da okulda 0.20.0 kuruluydu (24 ETAP tahtası); 0.22.0 denemesinin hangi sunucuyla yapıldığı
@@ -323,7 +341,9 @@ tahta_sunucu/   FastAPI + SQLite + Jinja2 (HTMX yok, az miktar düz JavaScript)
                     0.12.0: /program/aktar/eokul (rapor yükleme), /program/aktar/eokul/zil (rapordan zil çizelgesi)
                     0.21.0: aSc zilsiz de yüklenir; /program/aktar/asc/zil (onaylı zil önerisi), /program/aktar/unut
                     (kaynağın hatırlananları, onaylı); eşleme formunda `g_<n>` (devre grubu; `devre_secimi` kalktı);
-                    onayda `subeleri_guncelle=1` (yalnız aSc; program aynıyken de onaylanabilir)
+                    onayda `subeleri_guncelle=1` (yalnız aSc; program aynıyken de onaylanabilir);
+                0.24.0: eşleme formunda `kendi_derslik=1` + nöbetçi `kendi_derslik_formu=1` (yalnız aSc; nöbetçisiz
+                okunmaz); şablonda `fieldset#kendi-derslik`, önizlemede `p#kendi-derslik-ozet`
   panel_sinav.py    /sinavlar, /sinav/{id} (künye, eşleştirme, durum, uzatma, kip kaldırma, kodlar, şube
                     duyurusu, salon yoklaması, icmal), /api/sinav/{id}, /ajan/sinav/{kod,yoklama}
   panel_yoklama.py  /yoklama (günlük ızgara, kayıt/düzeltme, panelden gir, icmal + .csv, e-Okul işareti),
@@ -436,7 +456,14 @@ tahta_sunucu/   FastAPI + SQLite + Jinja2 (HTMX yok, az miktar düz JavaScript)
                 eşlemesi, ikinci derslik adayı `metin.rakam_anahtari` (durum "rakam", hatırlanmaz), tahta_etiketi
                 ("No {id} · ad · derslik"), sube_guncellemesi + `program_surum.tahta_json` (geri yüklemede yalnız
                 değişmemiş tahta), asc_zil_hazirla/asc_zil_yaz, hatirlananlari_unut; eslesmeleri_yaz otomatik saat/devre
-                eşlemesini YAZMAZ
+                eşlemesini YAZMAZ;
+                0.24.0 (yalnız aSc; tasarım §12.3): `secimler["kendi_derslik"]` ("1" | "0"; oturum > hatırlanan >
+                kapalı), asc_ara ek yerleşimi (`"ek": 1`; sınıfın TEK ana dersliği kartın dersliklerinde yoksa; `ara`'nın
+                SONUNDA), esle ek yerleşimi en son işler ve dolu saati EZMEZ (ek_yazilan, ek_dolu, ek_tahtasiz; asıl
+                sayaçlara girmez), hatırlama `program_eslesme` tür `secenek` (kapalı = satır yok; secenek_hatirlanan;
+                hatirlanan_sayisi saymaz); sayaçlar tekil ders saati kümesidir, `ek_birlesik` = yazılı satır bu sınıfın
+                da girdiği birleşik dersin ilk şubesi; panel_aktar.aktar_unut hatırlanan seçenek varken oturumdaki
+                `secimler["kendi_derslik"]`'i de kaldırır
   eokul_program.py  e-Okul "Haftalık Ders Programları" (0.12.0, saf): matris_oku, rapor_oku (bloklar; yalnız dolu/boş
                 + blok başına ≤3 ders adı ipucu), devre_gruplari/devre_esle (±5 dk), zil_onerisi/zil_yaz,
                 sube_listesi_coz, blok_subeleri (öneri sırası), hazirla (→ program_aktar.esle girdisi)
@@ -444,7 +471,18 @@ tahta_sunucu/   FastAPI + SQLite + Jinja2 (HTMX yok, az miktar düz JavaScript)
                 yalnız şube başlığı ve sıra doğrulaması), matris_oku, onizle (ad eşleme önerisi, uyarılar yalnız
                 sayı), uygula (sürüm sayacı; kalıcı tabloda öğretmen KİMLİĞİ, ham ad yok)
   kilit_program.py  kilit ekranı gün programı (0.13.0): ajan_gorunumu → ayar.gun_programi {tarih, dersler, ileti,
-                gecerli_sn}; yalnız şube/ders/saat; tablo boşsa ya da tahtanın şubesi yoksa None (kutu çıkmaz)
+                gecerli_sn}; yalnız şube/ders/saat; tablo boşsa ya da tahtanın şubesi yoksa None (kutu çıkmaz);
+                0.24.0 (kural 41): her yanıtta `saat_sn` (İstanbul, gece yarısından beri sn; `saat_sn(an)`); ayar
+                `kilit_ogretmen_adi` (ayar_al, ayar_coz — radyo `ko_kip`, ozet), OGRETMEN_YETENEGI
+                ("gun_programi_ogretmen"), tahta_kipi(b, tahta) (ayar açık VE ajan yetenekli değilse "kapali"),
+                ajan_gorunumu(..., ogretmen_kipi) kip açıkken TEK sorguyla (`ogretmen_program LEFT JOIN ogretmen …
+                aktif = 1`) derse `ogretmen` ekler; ogretmen_etiketi (tam | kisa → yoklama.ogretmen_etiketi),
+                ogretmenleri_yaz(kisiler {id: (ad, soyad)}, kip) (kisa'da iki kişi aynı kısa adı alırsa tam ad YALNIZ
+                onları ayırıyorsa; birebir adaşta kısa kalır), ogretmenleri_birlestir(etiketler, sayi) (Türkçe sıra,
+                ", ", > 60 → "N öğretmen", N = öğretmen KİMLİĞİ sayısı); sınırlar EN_COK_SATIR 24, DERS_ADI_EN_UZUN 80,
+                OGRETMEN_EN_UZUN 60 (ajan ve ekranla eşlenir); 24 satırda kesilen ya da devresi belirsiz şubesi atlanan
+                programa `eksik: true`; uç web.py `kilit_ogretmen_adi_kaydet`
+                (bolum=kilit_ogretmen_adi; tahtalar uyandırılır); kart _ayar_kilit.html `#ogretmen_adi`
   maske.py      tek maskeleme tanımı: kalabalik("Ah*** Yı****"), no_son("47"), sinif_etiketi (0.14.0 varsayılanı
                 no_ad_soyadbas "123 Ayşe Y."; ad_kisalt sunucuda, eşik sütuna bağlı; yoklama_yerlesim ajanla aynı)
   program.py    zil saatleri, Okul Zili okuma, takvim (plan_hesapla yalnız burada; dışarıdan gun_plani(b, tarih), aralık için gun_planlari),
@@ -538,11 +576,25 @@ tahta_ajan/     YALNIZ standart kitaplık (ekran.py ayrıca PyGObject/GTK3)
                 ders saatleri) ve homojen Gtk.Grid öğrenci listesi (iki satırlı Gtk.Button: no + YOK/GEÇ, ad;
                 56'dan çok öğrencide sayfalı; ScrolledWindow/FlowBox yok);
                 kilitte "Yoklama al" ve "USB anahtarla aç"; usb-pin sayfası; UsbBildirimi (köşe, odak çalmaz);
-                ölçüler 1920x1080 için yazılır, ekran_olcegi() ile pencerenin monitörüne orantılanır (0.7.1)
+                ölçüler 1920x1080 için yazılır, ekran_olcegi() ile pencerenin monitörüne orantılanır (0.7.1);
+                0.24.0 kilit sayfası: saf işlevler kilit_saat_farki, duzeltilmis_an, ders_ozeti (durum ders | teneffus |
+                once | bitti | ""), ders_ozeti_bloklari, kilit_program_satir_metni; gunluk_program_gorunumu yeni
+                anahtarlar (satir_metinleri, simdiki, tek_sube, ozet, bloklar); SOL sütunda saat+tarihin altında
+                `kilit_ders_kutu` (iki blok: başlık 38, ayrıntı 46 karakter, set_width_chars, en çok iki satır);
+                süren ders satırı `.simdi` arka plan şeridi; `_saniye` yalnız `_kilit_program_anahtari` değişince çizer
   yuzer.py      yüzer düğme ve menüsü (0.9.0; 0.12.2'den beri yönetilen UTILITY pencere, grab yok; 0.13.1: stick,
                 dokunma gölgesi 0,7 sn, dokunmada sürükleme eşiği 28 px); üstteki işlevler saf, GTK sınıfı kur() içinde
   gun_programi.py  sunucudan gelen gün programının izinli alanları (0.13.0, saf): coz — en çok 24 ders, şube/ders
-                adı/saat/ileti; başka alan ekrana geçmez; yalnız servis belleğinde, gecerli_sn dolunca kalkar
+                adı/saat/ileti; başka alan ekrana geçmez; yalnız servis belleğinde, gecerli_sn dolunca kalkar;
+                0.24.0: `ogretmen` alanı (`ogretmen_coz`: 11 haneli sayı KESMEDEN önce aranır, ≤ 60, boşsa alan yok),
+                `eksik` yalnız True ise geçer, sınırlar SATIR_EN_COK/DERS_NO_EN_COK/SUBE_EN_UZUN/DERS_ADI_EN_UZUN/
+                ILETI_EN_UZUN (sunucu ve ekran.KILIT_PROGRAM_*_SINIRI ile eşlenir), saat_sn_coz,
+                saat_farki(sunucu_sn, yerel_sn, onceki) (gün sarması; ÖNCE 30 sn oynama payı, SONRA 90 sn ölü bölge);
+                servis.py: YETENEKLER'de `gun_programi_ogretmen`, `gun_programi_saat_farki` yalnız bellekte, ekrana
+                giden görünüme `saat_farki` eklenir; `_gun_programi_gorunumu` servis çevrimdışıyken (`cevrimdisi()`) ya
+                da kayıtsızken ekrana adı göndermez (`_ogretmensiz`), 401/403'te `_gun_programi_ogretmenlerini_sil`
+                adı bellekten de siler ve bir kez yayımlar; ekran.py `ders_ozeti(satirlar, an, eksik)` — eksik
+                programda "bitti" denmez
 scripts/panel_olcum.mjs  panel sayfalarını başsız Edge/Chrome ile ölçer (0.15.0; Node 22+, bağımlılık yok): yatay
                 taşma, kontrast, küçük yazı, dokunma hedefi, isteğe bağlı görüntü. YALNIZ deneme sunucusuna karşı;
                 adres/hesap/çıktı ortam değişkeniyle (PANEL_ADRES, PANEL_KULLANICI, PANEL_PAROLA, PANEL_CIKTI), çıktı depo DIŞINA;
@@ -550,7 +602,9 @@ scripts/panel_olcum.mjs  panel sayfalarını başsız Edge/Chrome ile ölçer (0
 scripts/durum_simgeleri.py  durum simgelerini üretir (0.21.0; saf Python ICO, Pillow yok, belirlenimci; 16/24/32 px
                 BGRA): packaging/windows/durum-{calisiyor,bekleniyor,durdu}.ico; pakette tahta_sunucu/simgeler/
 scripts/ekran_olcum.py  Docker/Xvfb'de her tahta sayfasının ekrana sığıp sığmadığını ölçer (uydurma veri); 0.14.0:
-                yoklama senaryoları (yk-secim-*, yk-liste-*), kaydırmasızlık ve dokunma ölçüsü denetimi, `--yalniz`
+                yoklama senaryoları (yk-secim-*, yk-liste-*), kaydırmasızlık ve dokunma ölçüsü denetimi, `--yalniz`;
+                0.24.0: `kilit-ders-*` (11 senaryo) ve `ders_ozeti_denetle` (blok sayısı, kesik metin, dakika değişince
+                OYNADI); `kilit-program-*` 09:05'e sabit. YAZILDI, HİÇ ÇALIŞTIRILMADI (Docker açılmadı)
   __main__.py   komut satırı; `tahta-ajan yoklama` ("Yoklama Al" kısayolu) servise yoklama_ac yollar;
                 `tahta-ajan ariza` (pencere), `tahta-ajan sunucu ADRES` (parmak izi tutarsa yazar)
   ayar.py       yapılandırma, varsayılan tahta paleti, logonun servis tarafında saklanması, adres doğrulama/sırası
@@ -625,6 +679,8 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    başlığı ve öğretmen KİMLİĞİ tutar; kilit ekranındaki ayrı gün programı kutusu (`ayar.gun_programi`,
    `kilit_program.ajan_gorunumu`) bugünün şube/ders/saat bilgisini gösterir. Öğretmen ve öğrenci adı
    tahtaya gitmez; kutu ajanda yalnız bellektedir, gece yarısında kalkar; derslik programı değişmedi.
+   İkinci istisna (kullanıcı isteği 04.12.2026, 0.24.0): "Kilit ekranında öğretmen adı" ayarı açıksa dersin
+   öğretmeninin adı aynı kutuda tahtaya gider (kural 41). Program kilidinin gerekçe satırı DEĞİŞMEDİ.
 13. **Boş ders uyarısı personel verisi gibi korunur:** varsayılan açıktır ve geçmişiyle raporlanır
    (K6) ama işlem kaydına içeriği yazılmaz (yalnız `#id`; rapor görüntülemesi yalnız tarih aralığı ve
    süzgecin varlığıyla), dışa aktarılmaz (yalnız yazdırılır), raporda kişi adı yoktur, tahtada görünmez,
@@ -652,7 +708,8 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    anahtarı dahil; kullanıcı kararı 21.11.2026, kural 37) açılan ders yoklaması listesi içindir; sınav ekranları ve kalabalık listeleri (kural 17, `maske.kalabalik` + `no_son`) için "ad ve
    numara birlikte açık olmaz" hükmü sürer. **Tam soyad ve T.C. kimlik numarası tahtaya hiçbir biçimde
    gitmez** (`tam` maskesi yoktur). Mazeret/izin bilgisi, geçmiş günlerin yoklaması ve öğretmenin programı
-   (PIN/USB doğrulanmadan) ajan yanıtına girmez.
+   (PIN/USB doğrulanmadan) ajan yanıtına girmez. (Kural 41'in kilit ekranı adı öğretmenin programı değildir:
+   yalnız o tahtanın şubelerinin bugünkü derslerindeki addır; ÖĞRENCİ için hiçbir şey değişmedi.)
 19. **PIN düz metni yalnız pusula yanıtında görünür** (POST, `no-store`, yönlendirme yok); sunucuda
    scrypt özeti, tahtaya ne PIN ne özeti gider. İşlem kaydına öğretmen için yalnız kod, öğrenci için
    yalnız sayı yazılır; düzeltme gerekçesi ve öğrenci kimlikli iz yalnız `yoklama_iz`, `yoklama_duzeltme` ve
@@ -751,6 +808,8 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    PDF'ten yalnız şube başlığı ve sıra doğrulaması okunur. Önizleme (ham adlar) yalnız bellektedir:
    15 dk sonra zamanlayıcıda, "Vazgeç"te ve onayda silinir; diske, işlem kaydına yazılmaz. Program
    hiçbir öğretmenin başka sınıf/ders yoklamasını engellemez. Testler uydurma adla yazılır.
+   0.24.0'da kilit ekranına giden öğretmen adı (kural 41) bu ayrıştırıcıdan DEĞİL, eşlenen `ogretmen`
+   kaydından gelir; ders başlığı ve ham hücre metni yine ad kaynağı değildir, ayrıştırıcı gevşetilmedi.
 
 32. **Yeni sürüm denetimi yalnız sunucudadır, hiçbir veri göndermez, yalnız haber verir** (0.13.1;
    `docs/tasarim.md` §9.1, `guncelleme.py`). Programın internete çıkan TEK işi budur; tahtalar ve tarayıcı
@@ -843,6 +902,10 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    - **Yıl sonu:** bitiş tarihinden önce üretilmiş şube anahtarları silinir.
    - **Arama:** anahtar, etiket ve kimlik genel arama dizinine girmez (kural 36).
    - Yetkiyi genişletmek (kilit, başka şube, geçmiş ders, öğretmen kaydının üstüne yazma) kullanıcı kararıdır.
+   - **0.24.0 notu:** aSc "Dersleri sınıfın kendi dersliğinde de say" seçeneği açıkken, şube bilgisi BOŞ olan kendi
+     derslik tahtası da laboratuvar saatinde "derslik programında aynı ders saati" koşulunu tutar (şube bilgisi dolu
+     tahtada başkan o saatte zaten yazabiliyordu). Yine yalnız kendi dersliğinin tahtasıdır; kural metni ve
+     `baskan_denetle` değişmedi (§17 soru 172, varsayıldı).
 
 38. **Toplu öğretmen yüklemesi yalnız ad ve soyad okur; kimseyi pasifleştirmez, PIN üretmez** (0.21.0, kullanıcı
    kararı 21.11.2026; `ogretmen_aktar.py`, tasarım §14).
@@ -893,7 +956,67 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
      yolu, hata metni gitmez. Sunucu her alanı yeniden doğrular.
    - **Bugün:** yalnız yarım kurulum, yalnız yöneticiye, tek sorgu; tahta adı yazılmaz.
 
+41. **Kilit ekranındaki öğretmen adı ayardır, varsayılanı kapalıdır, yalnız bugünün dersinde ve yalnız bellektedir**
+   (0.24.0, kullanıcı isteği 04.12.2026; `docs/tasarim.md` §12.5, `kilit_program.py`). Kural 12, 18 ve 31'deki
+   "öğretmen adı tahtaya gitmez" hükmünün bilinçli ve kullanıcı istekli istisnasıdır.
+   - **Ayar:** `kilit_ogretmen_adi` = `kapali` (varsayılan) | `tam` ("Ayşe Yılmaz") | `kisa` ("A. Yılmaz"). Kapalıyken
+     `/ajan/bekle` yanıtında öğretmenle ilgili HİÇBİR alan yoktur ve bu yoldan `ogretmen` tablosu OKUNMAZ (testi var).
+     Varsayılanı açık yapmak, yeni bir tahtada kendiliğinden açmak kullanıcı kararıdır.
+   - **Kaynak:** yalnız `ogretmen_program.ogretmen_id` → `ogretmen` (`aktif = 1`). Ham e-Okul metni, ders başlığı,
+     öğretmen kodu, PIN, panel kullanıcı adı ad kaynağı DEĞİLDİR; eşlenmemiş ders ve pasif öğretmen adsız gider.
+   - **Kapsam:** yalnız o tahtanın şubelerinin BUGÜNKÜ dersleri (kutunun zaten gösterdiği satırlar). Öğretmenin
+     bütün programı, başka şubedeki dersi, yarını gitmez. Çok öğretmen ", " ile; 60 karakteri aşarsa "N öğretmen"
+     (N kimlik sayısıdır). Kısa biçim çakışırsa tam ad yalnız ayırıyorsa yazılır; soyadı boşsa adın son sözcüğü
+     soyad sayılır.
+   - **Yetenek:** yalnız `gun_programi_ogretmen` bildiren ajana (`kilit_program.tahta_kipi`); eski ajana alan gitmez.
+   - **Tahtada:** yalnız servis belleği; `durum.json`, günlük, tanılama yok; `gecerli_sn` ile gece yarısında kalkar.
+     Ajan çözücüsü 60 karakterde keser, 11 haneli sayı taşıyan metni atar (ekran ayrıca uygular). Sunucuya
+     ulaşılamayan (90 sn, kural 3) ya da kaydı geçersiz tahtada ad ekrana gitmez; 401/403'te bellekten de silinir.
+   - **İz:** işlem kaydına yalnız seçilen biçim yazılır; kişi adı yazılmaz. Ayar değişince tahtalar uyandırılır.
+   - **Başka yer yok:** ad yalnız kilit ekranı gün programı kutusunda ve özetindedir. Program kilidi gerekçesine,
+     duyuruya, sınav/acil ekranına, Bugün'e, tahta listesine, aramaya (kural 36, soru 75) öğretmen adı EKLENMEZ.
+     Öğrenci adı için hiçbir şey değişmedi (kural 17, 18).
+   - **Saat:** `gun_programi.saat_sn` ve ajandaki fark yalnız "şimdiki ders" hesabı içindir; diske yazılmaz, tahtanın
+     sistem saati DEĞİŞTİRİLMEZ, büyük saat tahtanın kendi saatini gösterir.
+
 ## Bilinen tuzaklar
+
+- **Kilit programının sınırları üç yerdedir (0.24.0):** sunucu `kilit_program.EN_COK_SATIR`/`DERS_ADI_EN_UZUN`/
+  `OGRETMEN_EN_UZUN`, ajan `gun_programi.*_EN_*`, ekran `KILIT_PROGRAM_*_SINIRI`; testler eşler ve
+  `tests/test_gun_programi_zincir.py` sunucudan ekrana bütün zinciri dener. Birini değiştirince üçünü de değiştir.
+- **`Servis()` kuran test `s.yapi = ayar.oku()` ister (0.24.0):** `_gun_programi_gorunumu` `kayitli()`'ya bakar;
+  yapı verilmezse ad sessizce atılır ve test yanlış nedenle geçer/kalır.
+- **`ekran_olcum.py`'de saat `simdiyi_ilerlet` ile ilerletilir (0.24.0):** `saat_farki`'na düz toplama (`+= 600`)
+  43200'ü aşınca ekran farkı bozuk sayıp 0 alır ve akşam çalışan ölçüm yanlış "OYNADI" verir; fark sarılır ve
+  `tarih` birlikte güncellenir.
+
+- **Kilit ekranında süren ders kalın yazıyla vurgulanmaz, özet etiketlerinin sabit eni kaldırılmaz (0.24.0):** kalın
+  yazı satır enini, serbest etiket sütun enini değiştirir; dakika değişince tuş takımı ve düğmeler oynar. Vurgu arka
+  plan şerididir (`#gunluk-program-satir.simdi`), özet blokları `set_width_chars(38/46)` + en çok iki satırdır.
+  **Bu düzen hiçbir ekranda ölçülmedi** (0.24.0 yazılırken Docker açılmadı): kilit sayfasına dokunmadan önce
+  `scripts/ekran_olcum.py --yalniz kilit`'i dört çözünürlükte çalıştır; "TAŞTI"/"OYNADI" çıkarsa önce onu düzelt.
+- **Saat farkında önce oynama payı, sonra ölü bölge (0.24.0):** `gun_programi.saat_farki` önce 30 sn'lik oynama
+  payını (eski değer kalır), sonra 90 sn'lik ölü bölgeyi (0 sayılır) uygular. Sırayı çevirme: sınırdaki fark her
+  yanıtta 0 ile 90 arasında gidip gelir ve özet titrer. Fark gün sarmasıyla −43200…43200'e indirilir (gece yarısı).
+- **Kilit ekranı programı her saniye yeniden çizilmez (0.24.0):** `_saniye` yalnız `_kilit_program_anahtari`
+  (düzeltilmiş tarih, dakika, elle sayfa) değişince çizer. Özete saniye sayacı ekleme; her saniye çizim dokunmayı
+  ve sayfa düğmelerini bozar.
+- **Öğretmen adı sorgusu yalnız kip açıkken çalışır (0.24.0, kural 41):** `ajan_gorunumu(..., ogretmen_kipi)`
+  kapalıyken eski sorguyu atar (JOIN yok). "Nasılsa süzülüyor" diye adı her zaman okuyup sonradan atma: test
+  kapalıyken `ogretmen` tablosuna hiç sorgu gitmediğini denetler.
+- **aSc ek yerleşimi `ara`'nın SONUNDADIR ve dolu saati ezmez (0.24.0):** başa/araya alınırsa laboratuvardaki sınıf,
+  o saatte kendi dersliğini kullanan başka sınıfın gerçek dersini ezer. Ek yerleşim `yerlesim_sayisi`, `atlanan`,
+  `hatalar`, `eslesmeyen_saat`'e girmez (çok hata oranı asıl kartlardan hesaplanır).
+- **aSc `kendi_derslik` kutusu yalnız `kendi_derslik_formu` nöbetçisiyle okunur (0.24.0):** 0.16.0'ın işaretsiz kutu
+  tuzağı; eksik gövde ya da eski sekme seçeneği ne açar ne kapatır. `program_eslesme` tür `secenek` eşleşme
+  DEĞİLDİR: `hatirlanan_sayisi` saymaz, `hatirlananlari_unut` siler ama saymaz; kapalı seçenek satır YAZMAZ.
+- **aSc seçeneği `tahta_ders`'i okuyan her yeri etkiler (0.24.0):** program kilidi, boş ders uyarısı, yoklama
+  önerisi, açılışta kilit, sınav eşleşme önerisi ve başkan anahtarının oda kısıtı (`yoklama.baskan_denetle`).
+  Ek satır veritabanında asıl satırdan AYIRT EDİLMEZ (`tahta_ders`'te işaret yok); "yalnız asıl dersler" isteyen
+  yeni bir kural önce bu ayrımı saklamayı gerektirir (göç) ve kullanıcı kararıdır (§17 soru 171–172).
+- **ETAP 23'ün pencere yöneticisi büyük olasılıkla Muffin'dir (0.24.0 araştırması, tahtada doğrulanmadı):**
+  Cinnamon 5.6, X11, LightDM; VLC/Celluloid/Firefox ESR/Chrome önerilen paketlerde. Aşağıdaki "ETAP'ın pencere
+  yöneticisi bilinmiyor" notları bu bilgiyle okunur; kesin gibi yazma, tahtada `wmctrl -m` ile doğrulat.
 
 - **Yeni bir kapatma/yeniden başlatma yolu `sistem.kapat`/`sistem.yeniden_baslat`'ı doğrudan çağırmaz (0.23.0):**
   `servis._guc_uygula(eylem, kaynak)` kullanılır; o, ETAP kurulumu sürüyorsa bekletir. `threading.Timer` ile doğrudan

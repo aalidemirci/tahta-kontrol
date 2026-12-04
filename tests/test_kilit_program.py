@@ -1,4 +1,6 @@
-"""Kilit programı yalnız sınıf/ders/saat gösterir; gerçek okul verisi yoktur."""
+"""Kilit programı sınıf/ders/saat (0.24.0: ayar açıksa dersin öğretmenini de) gösterir; gerçek okul verisi yoktur.
+
+Şimdiki/sıradaki ders özeti ve öğretmen adı testleri: tests/test_kilit_ders_ozeti.py."""
 
 from __future__ import annotations
 
@@ -32,10 +34,15 @@ def test_sunucu_null_gonderirse_ya_da_anahtar_yoksa_kutu_hic_gosterilmez():
 def test_tahtanin_tarihi_farkliysa_program_kaybolmaz_baslik_sunucunun_tarihini_tasir():
     """Tahtanın saati yanlış olabilir: esas sunucunun tarihidir (eskiyeni servis `gecerli_sn` ile kaldırır)."""
     ayni = ekran.gunluk_program_gorunumu(durum([ders()]), bugun=BUGUN)
-    assert ayni["gorunur"] and ayni["baslik"] == "Bugünün ders programı"
+    # 0.24.0: bütün satırlar tek şubedeyse şube başlığa taşınır.
+    assert ayni["gorunur"] and ayni["baslik"] == "Bugünün ders programı · 9/A"
     farkli = ekran.gunluk_program_gorunumu(durum([ders()]), bugun="2026-11-18")
     assert farkli["gorunur"] and len(farkli["satirlar"]) == 1
-    assert farkli["baslik"] == "17 Kasım Salı ders programı" and "Bugün" not in farkli["baslik"]
+    assert farkli["baslik"] == "17 Kasım Salı ders programı · 9/A" and "Bugün" not in farkli["baslik"]
+    # Tarih farklıyken şimdiki/sıradaki ders özeti ve satır vurgusu yoktur (liste kalır).
+    assert farkli["bloklar"] == [] and farkli["simdiki"] == [] and farkli["ozet"]["durum"] == ""
+    cok = ekran.gunluk_program_gorunumu(durum([ders(), ders(sube="10/A", bas="09:00", bit="09:40")]), bugun=BUGUN)
+    assert cok["baslik"] == "Bugünün ders programı" and cok["tek_sube"] == ""
 
 
 def test_dersler_varken_de_sunucunun_iletisi_gosterilir():
@@ -72,11 +79,17 @@ def test_otomatik_sayfa_tarih_farkliysa_ilk_sayfadir_elle_secim_korunur():
     assert ekran.gunluk_program_gorunumu(durum([]), sayfa=None, bugun=BUGUN, simdi="15:00")["sayfa"] == 0
 
 
-def test_ogretmen_ve_ogrenci_alanlari_kopyalanmaz():
-    g = ekran.gunluk_program_gorunumu(durum([ders(ogretmen="Yapay Öğretmen", ogrenci="Yapay Öğrenci")]), bugun=BUGUN)
+def test_ogrenci_ve_baska_alanlar_kopyalanmaz_ogretmen_izinli_alandir():
+    """0.24.0 (kullanıcı isteği 04.12.2026): `ogretmen` izinli alandır; öğrenci, liste, kimlik yine kopyalanmaz."""
+    g = ekran.gunluk_program_gorunumu(durum([ders(ogretmen="Yapay Öğretmen", ogrenci="Uydurma Öğrenci",
+                                                 ogretmenler=["Başka Kişi"], ogretmen_id=7, kod="101")]), bugun=BUGUN)
     assert g["gorunur"] and g["satirlar"] == [{"ders_no": 1, "baslangic": "08:00", "bitis": "08:40",
-                                              "sube": "9/A", "ders": "Örnek Ders"}]
-    assert "Yapay" not in str(g)
+                                              "sube": "9/A", "ders": "Örnek Ders", "ogretmen": "Yapay Öğretmen"}]
+    for iz in ("Uydurma", "Başka Kişi", "ogretmen_id", "101"):
+        assert iz not in str(g), iz
+    # Sunucu alanı göndermezse (ayar kapalı, eski sunucu) görünümde hiçbir yerde ad yoktur.
+    adsiz = ekran.gunluk_program_gorunumu(durum([ders()]), bugun=BUGUN, simdi="08:10")
+    assert adsiz["satirlar"][0]["ogretmen"] == "" and adsiz["satir_metinleri"] == ["1. 08:00–08:40 · Örnek Ders"]
 
 
 @pytest.mark.parametrize("degisiklik", [
@@ -148,10 +161,11 @@ def test_sayfa_degisince_yerlesim_sabit_kalir_ve_elle_secim_gecicidir():
     kaynak = Path(ekran.__file__).read_text(encoding="utf-8")
     sayfa = kaynak.split("        def _kilit_sayfasi(self):", 1)[1].split("        def _kilit_program_gec", 1)[0]
     # Satırların doğal eni sabit: sayfadan sayfaya metin uzunluğu sütunu (ve tuş takımını) kaydırmaz.
-    assert "etiket.set_width_chars(44)" in sayfa and "etiket.set_max_width_chars(44)" in sayfa
+    assert ekran.KILIT_PROGRAM_SATIR_ENI == 44
+    assert "etiket.set_width_chars(KILIT_PROGRAM_SATIR_ENI)" in sayfa and "etiket.set_max_width_chars(KILIT_PROGRAM_SATIR_ENI)" in sayfa
     ciz = kaynak.split("        def _kilit_program_ciz(self):", 1)[1].split("        def _duyuru_sayfasi", 1)[0]
     # Çok sayfalı programda son sayfanın boş satırları da yer tutar: düğmeler ve tuş takımı oynamaz.
-    assert "etiket.set_visible(bool(satir) or cok_sayfa)" in ciz
+    assert "etiket.set_visible(bool(yazi) or cok_sayfa)" in ciz
     # Elle seçim yokken şimdiki/sıradaki dersin sayfası; Önceki/Sonraki seçimi süreyle korunur.
     assert "self.kilit_program_sayfa if elle else None" in ciz
     assert "self.kilit_program_baslik.set_text(gorunum[\"baslik\"])" in ciz

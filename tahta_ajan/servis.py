@@ -48,6 +48,7 @@ LOGO_YENIDEN_DENEME_SN = 60
 YETENEKLER = [
     "acil", "duyuru_id", "program_kilidi", "sinav", "yoklama", "adres_listesi", "envanter", "ariza", "temizlik",
     "dugme", "acilis_kilidi", "usb_anahtar", "gun_programi", "yoklama_gec", "otomatik_giris", "etap_guncelleme",
+    "gun_programi_ogretmen",
 ]  # fmt: skip
 # Otomatik giriş (0.22.0, kural 39): sunucu `ayar.otomatik_giris = {"hesap": "ogretmen" | None}` gönderir; alan yoksa
 # tahtadaki ayara dokunulmaz. İstek değişince hemen, değişmese de en geç bu kadar saniyede bir yeniden uygulanır
@@ -202,6 +203,9 @@ class Servis:
         # Yalnız bellekte: günlük program disk/günlük/tanılamaya yazılmaz.
         self.gun_programi = None
         self.gun_programi_bitis = 0.0
+        # 0.24.0: sunucunun saati − tahtanın saati (sn; `gun_programi.saat_farki`). None = ölçülmedi (program yok ya da
+        # eski sunucu). Yalnız bellekte; ekrana `gun_programi.saat_farki` olarak gider ("şimdiki ders" doğru hesaplansın).
+        self.gun_programi_saat_farki = None
         # USB anahtar (0.11.0): sunucunun durum tabanlı `ayar.usb_anahtar.etkin` bayrağı (None = bildirmedi:
         # eski sunucu → izleme kapalı). Gizli değer YALNIZ `_usb_gizli`de, tanındıktan sonra en çok
         # TANI_OMRU_SN durur; görünüme, durum dosyasına, günlüğe, tanılamaya ve sunucuya giden duruma girmez.
@@ -1721,9 +1725,33 @@ class Servis:
             }
 
     def _gun_programi_gorunumu(self):
-        if self.gun_programi is not None and time.monotonic() < self.gun_programi_bitis:
-            return self.gun_programi
-        return None
+        """Ekrana giden gün programı (kopya). Sunucuya ulaşılamıyorken (CEVRIMDISI_SN) ya da tahta kayıtlı değilken
+        derslerin KOPYASINDAN `ogretmen` alanı çıkarılır; ders ve saat kalır.
+
+        Öğretmen adı yalnız sunucunun o an geçerli saydığı ayarla görünür: ayar kapatılır, öğretmen pasifleşir ya da
+        tahta panelden kaldırılırsa (kalıcı 401) ulaşılamayan tahtada ad en geç CEVRIMDISI_SN sonra ekrandan kalkar.
+        Bellekteki program değişmez: sunucu dönünce ilk yanıtta (bekçinin çevrimdışı geçişi yayınıyla) ad geri gelir.
+        """
+        if self.gun_programi is None or time.monotonic() >= self.gun_programi_bitis:
+            return None
+        # Kopya: saat farkı programın parçası değildir (program karşılaştırması onsuz yapılır).
+        gorunum = dict(self.gun_programi, saat_farki=self.gun_programi_saat_farki or 0)
+        if self.cevrimdisi() or not self.kayitli():
+            gorunum["dersler"] = [_ogretmensiz(d) for d in gorunum["dersler"]]
+        return gorunum
+
+    def _gun_programi_ogretmenlerini_sil(self) -> bool:
+        """Sunucu tahtayı tanımıyor (401/403): bellekteki programın `ogretmen` alanlarını siler; sildiyse True.
+
+        Kaldırılan tahtaya programı temizleyen yanıt gitmez; adlar gece yarısını beklemesin. Ders ve saat kalır.
+        Sunucu tahtayı yeniden tanırsa (200) program adlarıyla yeniden gelir ("değişti" sayılır, yayınlanır).
+        """
+        with self.kilit:
+            program = self.gun_programi
+            if program is None or not any("ogretmen" in d for d in program["dersler"]):
+                return False
+            self.gun_programi = dict(program, dersler=[_ogretmensiz(d) for d in program["dersler"]])
+            return True
 
     def _gun_programi_suresi_denetle(self) -> bool:
         """Günün programının ömrü (gecerli_sn; gece yarısı) dolduysa bellekten atar; True ise yayınlanmalı.
@@ -1735,6 +1763,7 @@ class Servis:
             if self.gun_programi is None or time.monotonic() < self.gun_programi_bitis:
                 return False
             self.gun_programi, self.gun_programi_bitis = None, 0.0
+            self.gun_programi_saat_farki = None
             return True
 
     def _oturum_gor(self, baslangic):
@@ -2592,6 +2621,18 @@ class Servis:
             if program != self.gun_programi:
                 self.gun_programi, degisti = program, True
             self.gun_programi_bitis = time.monotonic() + omur if program is not None else 0.0
+            # Saat farkı (0.24.0): sunucunun `saat_sn`'si ile tahtanın yerel saati. Ölü bölge ve oynama payı
+            # `gun_programi.saat_farki`'ndadır; küçük oynama `degisti` yapmaz (her yanıtta yayın tetiklenmesin).
+            sunucu_sn = gun_programi.saat_sn_coz(ham_program.get("saat_sn")) if isinstance(ham_program, dict) else None
+            if program is None or sunucu_sn is None:
+                fark = None
+            else:
+                yerel = time.localtime()
+                fark = gun_programi.saat_farki(sunucu_sn, yerel.tm_hour * 3600 + yerel.tm_min * 60 + yerel.tm_sec,
+                                               self.gun_programi_saat_farki)
+            if (fark or 0) != (self.gun_programi_saat_farki or 0):
+                degisti = True
+            self.gun_programi_saat_farki = fark
             if "okul_adi" in ayarlar and ayarlar["okul_adi"] != self.okul_adi:
                 self.okul_adi, degisti = ayarlar["okul_adi"], True
             if "kilit_kodu" in ayarlar and ayarlar["kilit_kodu"] != self.kilit_kodu:
@@ -2941,6 +2982,8 @@ class Servis:
         self._adres_hata = 0
         if kod in (401, 403):
             gunluk.warning("Sunucu bu tahtayı tanımıyor (HTTP %s); kayıt yenilenmeli.", kod)
+            if self._gun_programi_ogretmenlerini_sil():  # öğretmen adı tanınmayan tahtada kalmaz; bir kez yayınlanır
+                self.yayinla()
             return 30
         if kod != 200:
             gunluk.warning("Sunucu yanıtı: HTTP %s %s", kod, str(yanit)[:200])
@@ -3112,6 +3155,11 @@ def _usb_bos(durum: str = "yok", ileti: str = "", ileti_bitis: float | None = No
 
 def _kisa(deger) -> str:
     return str(deger or "").strip()[:60]
+
+
+def _ogretmensiz(ders: dict) -> dict:
+    """Gün programı dersinin `ogretmen` alanı olmayan kopyası (ders, şube ve saat kalır)."""
+    return {alan: deger for alan, deger in ders.items() if alan != "ogretmen"}
 
 
 def ariza_aciklamasi(metin) -> str:

@@ -1,4 +1,4 @@
-# Saha denemesi kılavuzu (0.22.0)
+# Saha denemesi kılavuzu (0.24.0)
 
 Amaç: yazılımı tek bir tahtada deneyip Pardus ETAP hakkındaki varsayımları
 ölçmek. Tek tahta yeter; sorunsuzsa ikinci ve üçüncü tahta eklenir.
@@ -592,6 +592,31 @@ satırına bakın.
 
 Yarım kurulum görülürse onarım: tahtada etapadmin oturumunda uçbirim → `sudo dpkg --configure -a` (ya da Pardus
 Güncelleyici'yi açın). Program bunu kendisi yapmaz.
+
+### 4.2 Kilit ekranında şimdiki/sıradaki ders ve öğretmen adı; aSc "kendi dersliğinde de say" (0.24.0)
+
+**Önce tek tahtada bakın: kilit ekranının yeni düzeni hiçbir ekranda ölçülmedi** (geliştirme bilgisayarında
+Docker açılmadığı için Xvfb ölçümü yapılamadı; tasarım §12.5). 0.24.0 ajanını yalnız bir tahtaya kurun; öğretmen
+programı aktarılmış ve tahtanın şubesi tanımlı olmalı. Sorun görürseniz ajanı o tahtada eski sürüme döndürmek
+yeter; öbür tahtalar etkilenmez.
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| D1 | Ders sırasında tahtayı kilitle | Saatin altında "ŞİMDİ · N. ders · …" ve "SIRADAKİ · …"; listede süren dersin satırı renkli şeritli. **Hiçbir yazı kesik değil, tuş takımı ve düğmeler ekranın içinde, sol sütun sağ sütunu itmiyor** | |
+| D2 | D1'de bir dakika bekle | "N dk kaldı" bir azalır; tuş takımı, düğmeler ve liste yer değiştirmez | |
+| D3 | Teneffüste ve ilk dersten önce kilitle | Yalnız "SIRADAKİ · …" ve başlangıç saati | |
+| D4 | Son dersten sonra kilitle | "Bugünün dersleri bitti." | |
+| D5 | Ayarlar › Kilit ve güvenlik › Kilit ekranında öğretmen adı → "Ad ve soyad" | En çok ~25 sn sonra özetin ayrıntı satırında ve listede dersin öğretmeni; uzun ders adında ad görünür, ders adı "…" ile kısalır | |
+| D6 | Ayarı "Kapalı" yap | En çok ~25 sn sonra adlar kalkar | |
+| D7 | Seçmeli (çok öğretmenli) ders saatinde D5 | Adlar virgülle; sığmıyorsa "N öğretmen" | |
+| D8 | Güncellenmemiş (0.23.0 ve öncesi) ajanlı tahtada D5 | Ad görünmez; kilit ekranı eskisi gibi; Ayarlar kartı "N tahtada ajan güncellenmeli" der | |
+| D9 | Saati bilerek 10 dk ileri alınmış tahta (etapadmin) | Büyük saat tahtanın saatini gösterir ama "ŞİMDİ" dersi sunucu saatine göre doğrudur | |
+| D10 | Çok şubeli tahta (iki şubesi tanımlı) | Özet başlığında şube; aynı anda süren öbür ders "+1 ders" | |
+| D11 | Program kilidi gerekçesi görünürken (ders dışı saat) ve en uzun ders adıyla | Sol sütun ekrana sığar | |
+| D12 | aSc: eşleme adımında "Dersleri sınıfın kendi dersliğinde de say" kutusunu işaretle, önizle | "N ders saati sınıfın kendi dersliğinde de sayıldı"; N okulun laboratuvar/spor salonu ders sayısıyla uyumlu | |
+| D13 | D12'yi onayla; bir laboratuvar saatinde sınıfın kendi tahtası | "Dersi olmayan saatte kilitle" o tahtayı kilitlemez; yoklama o şubeyi önerir | |
+| D14 | D13'ten sonra Program › Uyarılar | Laboratuvar saatinde kapalı duran sınıf tahtaları için boş ders uyarısı sayısı kabul edilebilir mi | |
+| D15 | Önceki programlar › geri yükle | Program D12 öncesine döner | |
 
 ## 5. Doğrulanmamış varsayımlar
 

@@ -34,6 +34,8 @@ def test_yalniz_tahtanin_subeleri_ve_ders_alanlari(veri):
     assert len(g["dersler"]) == 1
     assert set(g["dersler"][0]) == {"sube", "ders_no", "baslangic", "bitis", "ders_adi"}
     assert g["tarih"] == "2026-11-17" and 0 < g["gecerli_sn"] <= 86400
+    # 0.24.0: sunucunun yerel saati (gece yarısından beri sn) her zaman eklenir; öğretmen alanı ayar kapalıyken yoktur.
+    assert set(g) == {"tarih", "dersler", "ileti", "gecerli_sn", "saat_sn"} and g["saat_sn"] == 8 * 3600
 
 
 def test_program_aktarilmamissa_ya_da_sube_yoksa_kutu_gonderilmez(veri):
@@ -89,6 +91,47 @@ def test_degisen_cizelgede_belirsiz_devre_eski_saati_gostermez(veri, monkeypatch
                     ("ogle", "Öğle", 1, bas.replace(hour=13), bas.replace(hour=13) + timedelta(minutes=35))]})
     g = kilit_program.ajan_gorunumu(veri, {"subeler": "9/A"}, AN)
     assert g["dersler"] == [] and "eşleştirilemedi" in g["ileti"]
+    assert g["eksik"] is True  # satırlar atlandı: tahtaya inen liste günün tamamı değil
+
+
+def test_bir_subenin_devresi_belirsizse_ogeki_gider_ve_program_eksik_isaretlenir(veri, monkeypatch):
+    """Çok şubeli tahtada yalnız bir şubenin satırları atlanırsa kalan liste eksiktir (ekran "dersler bitti" demesin)."""
+    ekle(veri)  # 9/A 08:00: çizelgedeki 1. derslerin (09:00, 13:00) hiçbirine uymuyor → belirsiz
+    ekle(veri, sube="10/A", bas="13:00", bit="13:40")  # öğle devresine tekil uyar
+    bas = datetime(2026, 11, 17, 9, tzinfo=ZoneInfo("Europe/Istanbul"))
+    monkeypatch.setattr(kilit_program.program, "gun_plani", lambda *a: {"tatil": None, "program_gunu": 1,
+        "dersler": [("sabah", "Sabah", 1, bas, bas + timedelta(minutes=35)),
+                    ("ogle", "Öğle", 1, bas.replace(hour=13), bas.replace(hour=13) + timedelta(minutes=35))]})
+    g = kilit_program.ajan_gorunumu(veri, {"subeler": "9/A,10/A"}, AN)
+    assert [(d["sube"], d["baslangic"]) for d in g["dersler"]] == [("10/A", "13:00")]
+    assert g["eksik"] is True and "eşleştirilemedi" in g["ileti"]
+
+
+def _cok_sube(b, sube_sayisi, ders_sayisi=8):
+    """`sube_sayisi` şube x `ders_sayisi` ders: 08:00'den başlayan 40 dk ders + 10 dk teneffüs."""
+    subeler = [f"9/{harf}" for harf in "ABCDEFGH"[:sube_sayisi]]
+    for sube in subeler:
+        for i in range(ders_sayisi):
+            ekle(b, sube=sube, no=i + 1, bas=f"{8 + (i * 50) // 60:02d}:{(i * 50) % 60:02d}",
+                 bit=f"{8 + (i * 50 + 40) // 60:02d}:{(i * 50 + 40) % 60:02d}", adi=f"Ders {i + 1}")  # fmt: skip
+    return {"subeler": ",".join(subeler)}
+
+
+def test_yirmi_dort_satiri_asan_program_kesilir_ve_eksik_isaretlenir(veri):
+    g = kilit_program.ajan_gorunumu(veri, _cok_sube(veri, 4), AN)  # 4 şube x 8 ders = 32 satır
+    assert len(g["dersler"]) == kilit_program.EN_COK_SATIR == 24
+    assert g["eksik"] is True and g["ileti"] == "Programın ilk 24 dersi gösteriliyor."
+    assert {d["ders_no"] for d in g["dersler"]} == {1, 2, 3, 4, 5, 6}  # günün SON dersleri (7. ve 8.) kesildi
+    assert set(g) == {"tarih", "dersler", "ileti", "gecerli_sn", "saat_sn", "eksik"}
+
+
+def test_sinira_tam_sigan_ve_kisa_programda_eksik_alani_hic_yok(veri):
+    """Alan yalnız doğruyken vardır: kesilmeyen programda (tam 24 satır dahil) sözlükte `eksik` anahtarı olmaz."""
+    g = kilit_program.ajan_gorunumu(veri, _cok_sube(veri, 3), AN)  # 3 x 8 = 24: kesilmez
+    assert len(g["dersler"]) == 24 and "eksik" not in g and g["ileti"] == ""
+    assert "eksik" not in kilit_program.ajan_gorunumu(veri, {"subeler": "9/A"}, AN)
+    # Tatil, boş gün ve başka şubenin tahtası: eksik değil.
+    assert "eksik" not in kilit_program.ajan_gorunumu(veri, {"subeler": "12/Z"}, AN)
 
 
 def test_yalniz_program_silinince_de_wal_budamasi_istenir(veri):
@@ -101,10 +144,17 @@ def test_yalniz_program_silinince_de_wal_budamasi_istenir(veri):
 
 
 def test_ajan_beklenmeyen_kisi_alanlarini_atar():
+    """0.24.0 (kullanıcı isteği 04.12.2026): dersin `ogretmen` alanı izinlidir; öğrenci ve liste alanları yine atılır."""
     ham = {"tarih": "2026-11-17", "dersler": [{"ders_no": 1, "sube": "9/A", "baslangic": "08:00",
-            "bitis": "08:40", "ders_adi": "Örnek", "ogretmen": "Yapay Kişi", "ogrenciler": ["Yapay Öğrenci"]}],
-            "ogretmenler": ["Yapay Kişi"], "ileti": ""}
-    assert "Yapay" not in json.dumps(gun_programi.coz(ham), ensure_ascii=False)
+            "bitis": "08:40", "ders_adi": "Örnek", "ogretmen": "Yapay Kişi", "ogrenciler": ["Uydurma Öğrenci"],
+            "ogrenci": "Uydurma Öğrenci", "ogretmen_id": 7}],
+            "ogretmenler": ["Liste Kişisi"], "ileti": ""}
+    cozulen = json.dumps(gun_programi.coz(ham), ensure_ascii=False)
+    assert "Yapay Kişi" in cozulen
+    assert "Uydurma" not in cozulen and "Liste Kişisi" not in cozulen and "ogretmen_id" not in cozulen
+    # Sunucu alanı göndermezse (ayar kapalı) çözülen programda öğretmenle ilgili hiçbir şey yoktur.
+    del ham["dersler"][0]["ogretmen"]
+    assert "ogretmen\"" not in json.dumps(gun_programi.coz(ham), ensure_ascii=False)
     assert gun_programi.coz({"tarih": "bozuk"}) is None
 
 

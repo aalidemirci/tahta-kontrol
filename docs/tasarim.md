@@ -1144,6 +1144,44 @@ Gerçek dosyayla yapılan yerel denemede (uydurma tahtalar, çıktıda yalnız s
 satır çıktı (sabah 894, öğle 926); 9/I ve 9/İ ayrı kaldı. Zil yokken iki devreli öneri onaylandı, sonra yine
 1820 satır çıktı. Varsayılan kararlar §17 soru 106–112'dedir.
 
+**"Dersleri sınıfın kendi dersliğinde de say" (0.24.0; kullanıcı isteği 04.12.2026, yalnız aSc).** Kullanıcı
+"sınıfın bütün programı derslikteymiş gibi ele alma seçeneği" istedi. Yorum (soru 166, varsayıldı): aSc'de başka
+bir dersliğe (laboratuvar, spor salonu) yazılmış ders, kartın dersliğine EK OLARAK derse giren her sınıfın kendi
+dersliğindeki tahtaya da yazılsın. Varsayılan kapalıdır; kapalıyken çıktı 0.23.0 ile birebir aynıdır.
+
+- **Kendi derslik:** `class@classroomids` TEK derslikse odur; dersliği olmayan ya da çok derslikli sınıf için ek
+  yerleşim üretilmez. Yeni öznitelik okunmaz (`ASC_IZINLI`/`ASC_ATLA` değişmedi; kural 30).
+- **Ek yerleşim** (`asc_ara`): derse giren her sınıf için (classids + groupids → classid), ana dersliği kartın
+  çözülen derslikleri arasında değilse `{"d": ana derslik, "s": [yalnız o sınıf], "g", "p", "n", "ek": 1}`. Ek
+  yerleşimler `ara`'nın SONUNA eklenir.
+- **Yazım** (`esle`): ek yerleşim asıl yerleşimlerden sonra işlenir ve dolu ders saatini EZMEZ (dosya sırasından
+  bağımsız). Aynı şube zaten yazılıysa bir şey olmaz; başka şube yazılıysa o kalır ve çakışma uyarısı sayılmaz.
+  Sayaçlar (hepsi TEKİL ders saati; bölünmüş grubun iki kartı bir sayılır): `ek_yazilan` ve `ek_dolu` (tahta, ders
+  saati), `ek_birlesik` (tahta, ders saati; dolu satırı bu sınıfı da içeren birleşik asıl kart yazmış: ilk şube yazılı
+  kalır, "başka sınıfın dersi" sayılmaz), `ek_tahtasiz` (ana derslik, ders saati). Ek yerleşim `hatalar`, `atlanan`,
+  `eslesmeyen_saat` ve `yerlesim_sayisi`'na girmez (çok hata oranı asıl kartlardan hesaplanır). Birleşik derste ilk
+  olmayan sınıf o saatte kendi tahtasında ön seçilmez ve programsız görünür (seçenek kapalıyken de böyle; birleşik
+  derste kendi şubesini yazmak "dolu saat ezilmez" kuralını değiştirir, kullanıcı kararıdır).
+- **Form:** eşleme adımında `fieldset#kendi-derslik`; kutu `kendi_derslik=1`, nöbetçi `kendi_derslik_formu=1`
+  (nöbetçi yoksa kutu okunmaz: eksik gövde ya da eski sekme seçeneği ne açar ne kapatır). Seçenek açılınca
+  eşleme listesine tahtası bulunamayan yeni bir derslik geldiyse önizleme yerine bir kez eşleme adımına dönülür.
+  Önizlemede `p#kendi-derslik-ozet` sayıları yazar.
+- **Hatırlama:** onayda `program_eslesme`'ye (kaynak `asc`, tür `secenek`, anahtar `kendi_derslik`, değer `1`)
+  yazılır; kapalı onay satırı SİLER (kapalı = satır yok). `hatirlanan_sayisi` bu satırı saymaz;
+  `hatirlananlari_unut` siler ama dönen sayı yalnız eşleşmedir. Öncelik: oturumdaki seçim > hatırlanan > kapalı.
+  `aktar_unut` hatırlanan seçeneği unuturken önizleme kaydındaki oturum seçimini (`secimler["kendi_derslik"]`) de
+  siler (form "kapalıya döner" der); seçenek hatırlanmıyorsa bu oturumdaki kutuya dokunmaz (soru 176).
+- **Fark, sürüm, geri yükleme:** ayrı kod yoktur; ek satırlar var olan yoldan geçer.
+- **Yan etkiler** (seçenek `tahta_ders`'e satır ekler): program kilidi o saati dersli sayar (kendi tahtası
+  kilitlenmez); boş ders uyarısı sınıf laboratuvardayken kapalı/kilitli/oturumsuz duran kendi tahtası için de
+  üretilir; yoklama önerisi kendi tahtasında o şubeyi önerir; açılışta kilit ve sınav eşleşme önerisi o saati
+  dersli sayar; günlük yoklamada laboratuvarın tahtası eşlenmemişse ya da birleşik derste ilk olmayan sınıfta o saat
+  şubenin programına girer ("alınmadı" sayılabilir); sınıf başkanı anahtarının oda kısıtı (§14.3) şube bilgisi BOŞ olan kendi derslik tahtasında
+  laboratuvar saatinde de tutar (şube bilgisi dolu tahtada başkan o saatte zaten yazabiliyordu: `tahta.subeler`
+  koşulu dersin yerine bakmaz; soru 172). Kilit ekranı gün programı (§12.5) `tahta_ders`'i okumaz, etkilenmez.
+
+Gerçek aSc dosyasıyla denenmedi (yalnız uydurma XML). Varsayılan kararlar §17 soru 166–172 ve 176.
+
 ### 12.4 e-Okul "Haftalık Ders Programları" raporu (0.12.0)
 
 Kullanıcının verdiği gerçek bir örnekten (ikili eğitimli bir lise; dosya depoda YOKTUR, testler uydurma
@@ -1199,7 +1237,7 @@ doğrulaması için, §12.5. Derslik aktarımı PDF'i yine reddeder.)
   sayısı), onay, önceki sürümün saklanması, işlem kaydı (yalnız biçim ve sayılar). Yalnız yönetici.
   Tahta Kontrol e-Okul'a bağlanmaz.
 
-### 12.5 Öğretmen programı ve kilit ekranında gün programı (0.13.0, 0.13.1)
+### 12.5 Öğretmen programı ve kilit ekranında gün programı (0.13.0, 0.13.1, 0.24.0)
 
 Kullanıcının 17.11.2026 talimatıyla, öğretmen programı ayrı bir içe aktarma
 yolunda (`ogretmen_program.py`, `/ogretmen-programi`) mevcut öğretmen kimliklerine
@@ -1215,7 +1253,8 @@ bu tablonun silinmesi de WAL budamasını tetikler. Program sürüm sayacı,
 bekleyen önizlemelerin eski veri üzerine sessizce yazmasını önler.
 
 Kilit ekranına yalnız ilgili şubelerin bugünkü şube/ders/saat listesi gönderilir.
-Öğretmen ve öğrenci kimliği/ismi gönderilmez. Ajan bellek görünümü sunucunun
+Öğretmen ve öğrenci kimliği/ismi gönderilmez (0.24.0'dan beri yalnız "Kilit ekranında
+öğretmen adı" ayarı açıksa dersin öğretmeninin adı gider; aşağıda). Ajan bellek görünümü sunucunun
 gece yarısı süresiyle sona erer, disk/tanılamaya yazılmaz. Bu görünüm eski
 program kilidi gerekçesi satırından ayrıdır. Dört satırlık sayfalama tuş
 takımının altında kalır; gerçek ETAP ekran ölçümü saha aşamasıdır.
@@ -1260,6 +1299,55 @@ bilinmediği için saha denemesinin yerini tutmaz:
 | Openbox | hayır | evet | hayır (gizlenir) |
 
 Gerçek dokunma olayı kapta üretilemedi; dokunma yolu yalnız taklit testlerle sınandı.
+
+**0.24.0: şimdiki ve sıradaki ders, öğretmen adı** (kullanıcı isteği 04.12.2026; `docs/surum-0.24.0.md`).
+Kullanıcı kilit ekranında ders programının yanında o an işlenen dersi, sıradaki dersi ve dersin öğretmenini
+istedi. Yukarıdaki "öğretmen adı gönderilmez" kararı (17.11.2026) bu istekle ve yalnız aşağıdaki ayar açıkken
+değişti (kural 41); ayar kapalıyken davranış 0.13.1'deki gibidir.
+
+- **Özet** (`ekran.ders_ozeti`, `ders_ozeti_bloklari`; saf işlevler). Durumlar: `ders` (ŞİMDİ + varsa SIRADAKİ),
+  `teneffus` ve `once` (yalnız SIRADAKİ, başlangıç saatiyle; "N dk sonra" sayacı yok), `bitti` ("Bugünün dersleri
+  bitti."), boş (tarih tutmuyorsa ya da program yoksa özet çizilmez). `kalan_dk` en az 1'dir. Özet kilit sayfasının
+  sol sütununda, saat ve tarihin altındadır: iki blok, her blok başlık (38 karakter) + ayrıntı (46 karakter),
+  ikisi de en çok iki satır ve sabit karakter eniyle (metin değişince sütun oynamasın). Listede süren dersin satırı
+  arka plan şeridiyle vurgulanır. Yeniden çizim yalnız (düzeltilmiş tarih, dakika, elle sayfa) değişince yapılır.
+- **Saat sözleşmesi.** Sunucu `gun_programi` sözlüğünün içinde `saat_sn` (İstanbul, gece yarısından beri saniye)
+  yollar; program `None` ise hiç gitmez. Ajan `gun_programi.saat_farki(sunucu_sn, yerel_sn, onceki)` ile farkı
+  hesaplar: gün sarması (−43200…43200), önce 30 sn oynama payı (fark bu kadar değişmediyse eski değer kalır),
+  sonra 90 sn ölü bölge (küçük fark 0 sayılır). Fark yalnız servis belleğindedir, ekrana `saat_farki` olarak
+  gider; ekran "şimdiki ders"i `duzeltilmis_an` ile bulur. Büyük saat tahtanın kendi saatini gösterir.
+- **Öğretmen adı** (`kilit_program.py`; ayar `kilit_ogretmen_adi` = `kapali` | `tam` | `kisa`, varsayılan
+  `kapali`; Ayarlar › Kilit ve güvenlik › `#ogretmen_adi`, `bolum=kilit_ogretmen_adi`, nöbetçi radyo `ko_kip`).
+  Ad tek sorguyla `ogretmen_program LEFT JOIN ogretmen` (yalnız `aktif = 1`) üzerinden gelir; ham e-Okul metni
+  okunmaz. `tam` "Ayşe Yılmaz", `kisa` "A. Yılmaz" (`yoklama.ogretmen_etiketi`). Aynı ders saatinde birden çok
+  öğretmen Türkçe sırayla ", " ile birleşir; 60 karakteri aşarsa "N öğretmen". Ad yalnız tahtanın şubelerinin
+  bugünkü derslerinde ve yalnız `gun_programi_ogretmen` yeteneğini bildiren ajana gider
+  (`kilit_program.tahta_kipi`); kapalıyken yanıtta öğretmenle ilgili alan yoktur ve `ogretmen` tablosu okunmaz
+  (testi var). Ajan `gun_programi.coz` alanı 60 karakterde keser, 11 haneli sayı taşıyan metni atar; ekran aynı
+  sınırı ayrıca uygular. Ad ajanda yalnız bellektedir, `gecerli_sn` ile gece yarısında kalkar; `durum.json`'a,
+  günlüğe, tanılamaya girmez. Ayar değişince onaylı tahtalar uyandırılır. İşlem kaydına yalnız biçim yazılır.
+- **Eksik program** (inceleme düzeltmesi): sunucu listeyi 24 satırda keserse ya da devresi belirsiz şubenin satırlarını
+  atlarsa `gun_programi`'ne `eksik: true` ekler (yalnız doğruyken; ajan yalnız tam `True`'yu geçirir). Ekran eksik
+  programda "bitti" durumu üretmez ve elde sıradaki yoksa SIRADAKİ yazmaz; bayrak göndermeyen eski sunucu için
+  `KILIT_PROGRAM_SATIR_SINIRI`'na ulaşan liste de eksik sayılır (tam 24 satırlı günde "bitti" yazılmaz; soru 174).
+  Satır 24, ders adı 80, ileti 160, şube 16, ders no 20, öğretmen 60 sınırları sunucu `kilit_program`, ajan
+  `gun_programi` ve `ekran.KILIT_PROGRAM_*` içinde adlandırılmış sabittir; `tests/test_gun_programi_zincir.py` hem
+  eşler hem gerçek sunucu çıktısını ajandan ve ekrandan geçirir.
+- **Ulaşılamayan tahtada ad** (inceleme düzeltmesi): servis ekrana giden görünümde tahta çevrimdışıyken
+  (`CEVRIMDISI_SN`) ya da kayıtlı değilken derslerin kopyasından `ogretmen`'i çıkarır (ders ve saat kalır; bekçinin
+  çevrimdışı geçiş yayını ekrana taşır). 401/403'te ad bellekten de silinir ve bir kez yayınlanır. Sunucu dönünce ad
+  yeniden iner. Soru 173.
+- **Öğretmen sayımı** (inceleme düzeltmesi): ders saati başına öğretmen KİMLİĞİYLE tutulur
+  (`kilit_program.ogretmenleri_yaz`); "N öğretmen" ayrık kimlik sayısıdır, kimlik yanıta girmez. Kısa kipte iki ayrı
+  öğretmen aynı kısa ada düşüyor ve tam ad onları ayırıyorsa o ders saati tam adla yazılır; birebir adaşlarda kısa
+  kalır (soru 175). Kısa kipte soyad boşsa adın son sözcüğü soyad sayılır, tek sözcük olduğu gibi gider
+  (`yoklama.ogretmen_etiketi` değişmedi). Ajan çözücüsü 11 haneli sayı denetimini metni 60'a KESMEDEN önce (ve sonra)
+  yapar.
+- **Panelin öbür sayfaları değişmedi:** soru 75 hâlâ onaysızdır; Bugün'e, tahta listesine, aramaya ders başlığı
+  ya da öğretmen bilgisi eklenmedi (kural 36).
+- **Ölçülmedi:** yeni düzen Xvfb'de ölçülemedi (geliştirme bilgisayarında Docker açılmadı); `scripts/ekran_olcum.py`
+  senaryoları (`kilit-ders-*`) ve `ders_ozeti_denetle` yazıldı, çalıştırılmadı. Varsayılan kararlar §17 soru
+  154–165 ve 173–175.
 
 ## 13. Sınav kipi ve sınav yoklaması
 
@@ -2555,6 +2643,63 @@ ETAP güncellemesi (0.23.0, §9.0). Kullanıcı "Evet, yaz" dedi (02.12.2026); a
 152. **Kilitli tahtada "Güncelleme kuruluyor" sayfası:** gösterilmez; kilit ekranı kalır. **Varsayıldı.**
 153. **`eta-unattended-upgrade` okulda kurulu ve açık mı, İlçe MEM ya da LiderAhenk güncelleme dağıtıyor mu?**
     Bilinmiyor; 0.23.0 ajanının raporuyla okulda görülecek (saha denemesi §4.1).
+
+Kilit ekranında şimdiki/sıradaki ders ve öğretmen adı (0.24.0, §12.5). Kullanıcı 04.12.2026'da "ders programı,
+mevcut ders, sonraki ders, ders öğretmeni bilgileri kilit ekranında görünecekti" dedi ve ilk adım için "Kilit
+ekranı dersi" onayını verdi; ayrıntılar önerildiği gibi **varsayıldı**, kullanıcı ayrıca yanıtlamadı:
+
+154. **Öğretmen adı her tahtada kendiliğinden mi görünsün?** Hayır: ayardır ve varsayılanı KAPALIDIR (tahta
+    herkese açık ekrandır). 17.11.2026 kararı yalnız ayar açıkken değişir (kural 41). **Varsayıldı.**
+155. **Ad biçimi:** "ad ve soyad" ya da "baş harf ve soyad" (yalnız ilk adın baş harfi). **Varsayıldı.**
+156. **Aynı saatte birden çok öğretmen** (seçmeli gruplar): Türkçe sırayla virgülle; 60 karakteri aşarsa
+    "N öğretmen". **Varsayıldı.**
+157. **Özetin yeri:** sol sütunda, saat ve tarihin altında; sağ sütun (tuş takımı, gün programı) yerinde.
+    **Varsayıldı; ekran ölçümü yapılmadı.**
+158. **Sayaç:** ders içinde "N dk kaldı" (en az 1); teneffüste ve ilk dersten önce yalnız sıradaki dersin
+    başlangıç saati, "N dk sonra" yok. **Varsayıldı.**
+159. **Süren dersin listede vurgusu:** arka plan şeridi (kalın yazı satır enini değiştirir). **Varsayıldı.**
+160. **Uzun satır:** ders adı "…" ile kısalır, öğretmen adı görünür kalır. **Varsayıldı.**
+161. **Çok şubeli tahta:** özet başlığında şube, aynı anda süren öbür dersler "+N ders"; tek şubeli tahtada
+    şube liste başlığına taşındı. **Varsayıldı.**
+162. **Saati yanlış tahta:** yalnız "şimdiki ders" hesabı sunucu saatine göre düzeltilir (90 sn'den küçük fark
+    yok sayılır); büyük saat tahtanın kendi saatini gösterir, düzeltilmez. **Varsayıldı.**
+163. **Tahtanın tarihi farklıysa** özet gösterilmez (liste 0.13.1 kuralıyla durur). **Varsayıldı.**
+164. **Ayar değişince** onaylı tahtalar uyandırılır; işlem kaydına yalnız biçim yazılır. **Varsayıldı.**
+165. **Adın kaynağı:** yalnız Öğretmenler listesindeki etkin kayıt; eşlenmemiş ders ve pasif öğretmen adsız.
+    Program öğretmenidir; nöbetçi ya da yerine giren görünmez (kart söyler). **Varsayıldı.**
+
+aSc "Dersleri sınıfın kendi dersliğinde de say" (0.24.0, §12.3). Kullanıcı "sınıfın tüm programı derslikteymiş
+gibi ele alma seçeneği olsa" dedi; ayrıntılar **varsayıldı**:
+
+166. **Sözün yorumu:** aSc'de başka dersliğe yazılmış ders, sınıfın kendi dersliğindeki tahtada da dersli
+    sayılsın. Kullanıcı bu yorumu teyit etmedi. **Varsayıldı.**
+167. **Yerine mi, ek olarak mı?** Ek olarak (laboratuvarın tahtası da dersli kalır); varsayılan kapalı.
+    **Varsayıldı.**
+168. **Kendi derslikte o saatte başka sınıfın gerçek dersi varsa** o kalır, ezilmez; çakışma uyarısı verilmez,
+    önizlemede ayrı sayılır. **Varsayıldı.**
+169. **Eşleme listesi:** seçenek açılınca hiçbir kartta geçmeyen ana derslik de eşleme listesine girer;
+    "Tahtaların şube bilgisini programdan güncelle" o tahtayı da kapsayabilir. **Varsayıldı.**
+170. **Hatırlama:** seçim onayda hatırlanır; kapalı onay ve "unut" siler; "N eşleşme hatırlanıyor" sayısına
+    girmez. **Varsayıldı.**
+171. **Boş ders uyarısı:** sınıf laboratuvardayken kapalı duran kendi tahtası için de uyarı üretilir (kutu
+    açıklaması söyler). Uyarı sayısı artabilir; kabul mü? **Varsayıldı.**
+172. **Sınıf başkanı anahtarı:** oda kısıtı (kural 37) "tahtanın şube bilgisi ya da derslik programında aynı ders
+    saati"dir. Şube bilgisi dolu olan kendi derslik tahtasında başkan laboratuvar saatinde zaten yazabiliyordu;
+    seçenek açıkken şube bilgisi BOŞ olan kendi derslik tahtasında da yazabilir. Yine yalnız kendi dersliğinin
+    tahtasıdır; başka şubenin tahtası açılmaz. **Varsayıldı** (kuralın amacıyla uyumlu sayıldı; kısıt ek satırları
+    saymasın istenirse `tahta_ders`'e işaret eklemek gerekir, göç ister).
+
+0.24.0 bağımsız incelemesinin düzeltmelerinde verilen kararlar (**varsayıldı**, kullanıcı ayrıca yanıtlamadı):
+
+173. **Sunucuya ulaşamayan tahtada öğretmen adı:** 90 sn sonra (çevrimdışı sayılınca) ekrandan kalkar, ders ve saat
+    kalır; kaldırılan tahtada bellekten de silinir. Bedeli: uzun sunucu kesintisinde ad görünmez. **Varsayıldı.**
+174. **Eksik programda "Bugünün dersleri bitti." yazılmaz;** eski sunucuyla tam 24 satırlı günde de yazılmaz (zararsız
+    yöndeki hata). **Varsayıldı.**
+175. **Kısa kipte aynı kısa ada düşen iki öğretmen** (Ayşe ve Ali Yapay → "A. Yapay"): o ders saatinin adları tam
+    yazılır (kısa seçiliyken tam adın görünebildiği tek durum); birebir adaşlarda kısa kalır. Seçenekler: tam ad
+    (seçilen), kısa adı yinelemek ("A. Yapay, A. Yapay"), sayı yazmak ("2 öğretmen"). **Varsayıldı.**
+176. **"Hatırlanan eşleşmeleri unut" ve bu aktarımdaki kutu:** seçenek hatırlanıyorsa kutu da kalkar; hatırlanmıyorsa
+    (unut onu anmadığı için) kutuya dokunulmaz. **Varsayıldı.**
 
 Altyapı (0.7.0 ve 6B):
 

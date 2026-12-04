@@ -4,7 +4,8 @@
 {# Bağlam: aktar (panel_aktar.aktar_baglami belgesi), serit, bolum='aktar' (0.19.0: kendi sekmesi), yonetici.
    Form uçları ve alan adları SÖZLEŞMEDİR: /program/aktar/asc (dosya), /program/aktar/tablo (dosya | metin, bicim=tablo|yz),
    /program/aktar/eokul (dosya), /program/aktar/eokul/zil (onizleme, onay: 1), /program/aktar/asc/zil (onizleme, onay: 1),
-   /program/aktar/esle (onizleme, d_<n>, s_<n>, p_<n>, t_<n>, g_<n>, b_<blok no>, sube_listesi, donem),
+   /program/aktar/esle (onizleme, d_<n>, s_<n>, p_<n>, t_<n>, g_<n>, b_<blok no>, sube_listesi, donem; yalnız aSc:
+   kendi_derslik=1 + nöbetçi kendi_derslik_formu=1 — nöbetçi yoksa kutu okunmaz),
    /program/aktar/unut (onizleme, onay: 1),
    /program/aktar/onayla (onizleme, eylem=onayla|vazgec, temizle_tahta…, onay_hatali=1, subeleri_guncelle=1).
    JS yalnız "İstemi kopyala" (panel.js kopyala bölümü). #}
@@ -213,6 +214,15 @@ Hazırlık/A;Cuma;2,4-6;;Z-04</pre>
       <select id="donem" name="donem">{% for k_, ad in o.donemler %}<option value="{{ k_ }}"{% if k_ == o.secili_donem %} selected{% endif %}>{{ ad }}</option>{% endfor %}</select></div>
   </div>
   {% endif %}
+  {% if o.kaynak == 'asc' and o.kendi_derslik %}
+  {# aSc: dersler kartın dersliğine EK OLARAK sınıfın ana dersliğine de yazılır. Kutu işaretsizken gönderilmez; sunucu
+     kutuyu yalnız nöbetçi alan (kendi_derslik_formu) varken okur. JS gerekmez. #}
+  <fieldset class="secim-grubu" id="kendi-derslik"><legend>Sınıf başka derslikteyken</legend>
+    <input type="hidden" name="kendi_derslik_formu" value="1">
+    <label class="satir"><input type="checkbox" name="kendi_derslik" value="1" aria-describedby="kendi-derslik-ipucu"{% if o.kendi_derslik.acik %} checked{% endif %}> <span>{{ o.kendi_derslik.ad }}</span>{% if o.kendi_derslik.durum == 'hatirlanan' %} {{ durum_rozeti('hatirlanan') }}{% endif %}</label>
+    <p class="ipucu" id="kendi-derslik-ipucu">aSc'de bir ders başka bir dersliğe (laboratuvar, spor salonu) yazılmışsa o ders yalnız o dersliğin tahtasına yazılır; sınıfın kendi dersliğindeki tahta o saatte derssiz sayılır. İşaretlerseniz ders, o dersliğe ek olarak derse giren her sınıfın kendi dersliğindeki (aSc'de sınıfa atanmış tek derslik) tahtaya da yazılır. Etkisi: program kilidi o saatte o tahtayı “dersi yok” diye kilitlemez; boş ders uyarısı açıksa, sınıf başka derslikteyken kendi tahtası kapalı ya da oturumsuz kalırsa o saat için de uyarı yazılır. Yoklamada da o saat sınıfın programında sayılır: kendi tahtası o şubeyi ön seçer; laboratuvarın tahtası yoksa ya da ders birleşikse günlük yoklamada “alınmadı” sayısı artabilir. O derslikte aynı saatte başka bir sınıfın dersi varsa o yazılı kalır. aSc'de kendi dersliği atanmamış ya da birden çok dersliği olan sınıf için bir şey değişmez. Seçim onaylayınca hatırlanır.</p>
+  </fieldset>
+  {% endif %}
   {% if o.eslesme.devre %}
   {# 0.21.0: aSc devre grupları (ikili eğitimde "S1–S8" sabah, "Ö1–Ö8" öğle). Hepsi otomatik eşlendiyse açılır içinde. #}
   {% set acik = o.eslesme.devre | selectattr('durum', 'ne', 'otomatik') | list %}
@@ -306,10 +316,10 @@ Hazırlık/A;Cuma;2,4-6;;Z-04</pre>
   {% endif %}
   <p class="dugme-satiri"><button class="ana">Önizlemeye geç</button></p>
 </form>
-{% if o.hatirlanan_sayisi %}
+{% if o.hatirlanan_sayisi or o.secenek_hatirlanan %}
 <form method="post" action="/program/aktar/unut" class="kutu" aria-labelledby="unut-baslik">
   <h2 id="unut-baslik">Hatırlanan eşleşmeler</h2>
-  <p class="ipucu">Önceki aktarımlardan bu kaynak için {{ o.hatirlanan_sayisi }} eşleşme hatırlanıyor (“Hatırlanan” durumundakiler). Yanlış hatırlanan bir eşleşme varsa hepsini unutabilirsiniz; eşleme dosyadan ve tahta bilgilerinden yeniden önerilir. Derslik programları değişmez.</p>
+  <p class="ipucu">Önceki aktarımlardan bu kaynak için {{ o.hatirlanan_sayisi }} eşleşme hatırlanıyor (“Hatırlanan” durumundakiler). Yanlış hatırlanan bir eşleşme varsa hepsini unutabilirsiniz; eşleme dosyadan ve tahta bilgilerinden yeniden önerilir. Derslik programları değişmez.{% if o.secenek_hatirlanan %} “{{ o.kendi_derslik.ad if o.kendi_derslik else 'Dersleri sınıfın kendi dersliğinde de say' }}” seçiminiz de hatırlanıyor; unutunca o da kapalıya döner.{% endif %}</p>
   <input type="hidden" name="onizleme" value="{{ o.kimlik }}">
   <label class="satir"><input type="checkbox" name="onay" value="1" required> Hatırlanan bütün eşleşmeler silinsin</label>
   <p class="dugme-satiri"><button>Hatırlanan eşleşmeleri unut</button></p>
@@ -321,6 +331,9 @@ Hazırlık/A;Cuma;2,4-6;;Z-04</pre>
 <section class="kutu onizleme-kutu" aria-labelledby="aktar-onizleme">
   <h2 id="aktar-onizleme">Önizleme</h2>
   <p><strong>{{ o.ozet_metni }}</strong></p>
+  {% if o.kaynak == 'asc' and o.kendi_derslik and o.kendi_derslik.acik %}{% set kd = o.kendi_derslik %}
+  <p class="not" id="kendi-derslik-ozet">“{{ kd.ad }}” açık: {{ kd.yazilan }} ders saati sınıfın kendi dersliğinde de sayıldı{% if kd.dolu %} · {{ kd.dolu }} ders saatinde o derslikte başka bir sınıfın dersi var (o yazılı kaldı){% endif %}{% if kd.birlesik %} · {{ kd.birlesik }} ders saatinde birleşik dersin ilk şubesi yazılı (değişmedi){% endif %}{% if kd.tahtasiz %} · {{ kd.tahtasiz }} ders saati yazılamadı (sınıfın kendi dersliği bir tahtaya eşlenmedi){% endif %}.</p>
+  {% endif %}
   {% if o.yz_bandi %}<div class="bant uyari" role="status"><svg class="simge" aria-hidden="true"><use href="#s-sorun"/></svg><div><p>{{ o.yz_bandi }}</p>
     {% if o.sube_sayilari %}<p class="not">Şube başına haftalık ders saati:</p><ul class="sayi-tablosu">{% for s, n in o.sube_sayilari %}<li>{{ s }}: {{ n }} saat</li>{% endfor %}</ul>{% endif %}</div></div>{% endif %}
   {% if o.hatalar %}<div class="bant hata" role="alert"><svg class="simge" aria-hidden="true"><use href="#s-sorun"/></svg><div><strong>Hatalı satırlar ({{ o.hata_sayisi }}; atlanır)</strong><ul>{% for h in o.hatalar %}<li>{{ h }}</li>{% endfor %}</ul>{% if o.hata_sayisi > o.hatalar | length %}<p class="not">İlk {{ o.hatalar | length }} hata gösterildi.</p>{% endif %}</div></div>{% endif %}

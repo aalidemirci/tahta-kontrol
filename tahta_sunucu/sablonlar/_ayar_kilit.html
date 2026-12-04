@@ -1,6 +1,7 @@
 {% from "_ayar.html" import ileti, nedir, kaydet_cubugu with context %}
 {# Kilit ve güvenlik: ortak kilit kodu (bolum=kilit_kodu; boş alan kodu DEĞİŞTİRMEZ, silme yalnız açık
-   kilit_kodu_sil=1 + onay penceresi), açılışta kilit (bolum=acilis_kilidi) ve otomatik giriş (bolum=otomatik_giris, 0.22.0). Kodun değeri hiçbir zaman geri yazılmaz. #}
+   kilit_kodu_sil=1 + onay penceresi), açılışta kilit (bolum=acilis_kilidi), otomatik giriş (bolum=otomatik_giris, 0.22.0) ve
+   kilit ekranında öğretmen adı (bolum=kilit_ogretmen_adi, 0.24.0). Kodun değeri hiçbir zaman geri yazılmaz. #}
 <section class="kutu ayar-kart" id="kod" aria-labelledby="kod-baslik">
   <div class="kutu-bas">
     <h2 id="kod-baslik">Ortak kilit kodu</h2>
@@ -111,6 +112,43 @@
     </ul>
     {% endcall %}
     {{ kaydet_cubugu('Otomatik giriş ayarını kaydet') }}
+  </form>
+</section>
+
+<section class="kutu ayar-kart" id="ogretmen_adi" aria-labelledby="ogretmen-adi-baslik">
+  {# 0.24.0 (kullanıcı isteği 04.12.2026): kilit ekranındaki ders programında dersin öğretmeni. Tek radyo `ko_kip`
+     (kapali | tam | kisa); radyo formun nöbetçisidir. Ad yalnız öğretmen listesinden gelir; kartta kişi adı çizilmez. #}
+  <div class="kutu-bas">
+    <h2 id="ogretmen-adi-baslik">Kilit ekranında öğretmen adı</h2>
+    <span class="rozet" data-durum="{{ 'tamam' if ko_kip != 'kapali' else 'cevrimdisi' }}">{{ 'Açık' if ko_kip != 'kapali' else 'Kapalı' }}</span>
+  </div>
+  {{ ileti('ogretmen_adi') }}
+  {% if ko_kip != 'kapali' and not ko_program_var %}<p class="bant uyari" role="note"><svg class="simge" aria-hidden="true"><use href="#s-bilgi"/></svg>Öğretmen programı henüz aktarılmadı; tahtalarda ders ve öğretmen görünmez. <a href="/ogretmen-programi">Öğretmen programını aktarın</a>.</p>{% endif %}
+  {% if ko_kip != 'kapali' and ko_eski %}<p class="bant uyari" role="note"><svg class="simge" aria-hidden="true"><use href="#s-bilgi"/></svg>{{ ko_eski }} tahtada ajan güncellenmeli; güncellenmeyen tahtada öğretmen adı görünmez.</p>{% endif %}
+  <p class="not" id="ogretmen-adi-ipucu">Kilitli tahtada bugünün ders programının yanında, o dersin öğretmeni de yazar. Ad <strong>programa göre</strong> gösterilir:
+    o an sınıfta kimin olduğunu göstermez (nöbetçi ya da yerine giren öğretmen görünmez).</p>
+  {# Görünürlük uyarısı kartta AÇIK durur (katlı `nedir` bloğuna konmaz; tests/test_ayarlar.py ACIK_UYARILAR). #}
+  <p class="not" id="ogretmen-adi-uyari">Tahta herkese açık ekrandır: ad sınıfta ve koridordan görülebilir.</p>
+  <form method="post" action="/ayarlar" data-kirli-izle>
+    <input type="hidden" name="bolum" value="kilit_ogretmen_adi">
+    <fieldset class="olcut" aria-describedby="ogretmen-adi-ipucu ogretmen-adi-uyari">
+      <legend>Dersin öğretmeni</legend>
+      <div>
+        {% for kod, ad in ko_secenekler.items() %}
+        <label class="satir"><input type="radio" name="ko_kip" value="{{ kod }}"{% if ko_kip == kod %} checked{% endif %}> {{ ad }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% call nedir('Ne zaman görünür, tahtaya ne gider?') %}
+    <ul>
+      <li>Öğretmen programı aktarılmış olmalı (Program › Öğretmen programı) ve tahtanın şubesi tanımlı olmalı; yoksa kilit ekranında program kutusu hiç çıkmaz.</li>
+      <li>Ad yalnız Öğretmenler listesindeki etkin öğretmenden alınır. Aktarımda bir öğretmenle eşleştirilmemiş ders ile pasif öğretmenin dersi adsız görünür.</li>
+      <li>Tahtaya yalnız kendi şubelerinin bugünkü derslerindeki ad gider; öğretmenin bütün programı, kodu ve PIN bilgisi gitmez. Ad tahtada diske yazılmaz, gece yarısında kalkar.</li>
+      <li>Aynı ders saatinde birden çok öğretmen varsa (seçmeli gruplar) adlar virgülle yazılır; sığmazsa “3 öğretmen” gibi sayı yazılır.</li>
+      <li>Kapalıyken tahtalara öğretmenle ilgili hiçbir bilgi gönderilmez.</li>
+    </ul>
+    {% endcall %}
+    {{ kaydet_cubugu('Öğretmen adı ayarını kaydet') }}
   </form>
 </section>
 

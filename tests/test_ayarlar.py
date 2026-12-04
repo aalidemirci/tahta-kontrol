@@ -22,6 +22,7 @@ from tahta_sunucu import (
     ayar_bolumleri,
     dugme,
     guncelleme,
+    kilit_program,
     saklama,
     temizlik,
     usb_anahtar,
@@ -107,6 +108,9 @@ FORMLAR = [
     ("kilit_kodu_sil", "/ayarlar", {"bolum": "kilit_kodu", "kilit_kodu_sil": "1"}, {"kilit_kodu"}, True),
     ("kilit_kodu_bos", "/ayarlar", {"bolum": "kilit_kodu", "kilit_kodu": ""}, set(), False),
     ("acilis_kilidi", "/ayarlar", {"bolum": "acilis_kilidi", "ak_acik": "1"}, {acilis_kilidi.AYAR_ANAHTARI}, True),
+    # 0.24.0: kilit ekranında öğretmen adı; radyo formun nöbetçisidir (yoksa hiçbir şey yazılmaz).
+    ("kilit_ogretmen_adi", "/ayarlar", {"bolum": "kilit_ogretmen_adi", "ko_kip": "kisa"}, {kilit_program.AYAR_ANAHTARI}, True),
+    ("kilit_ogretmen_adi_bos", "/ayarlar", {"bolum": "kilit_ogretmen_adi"}, set(), False),
     ("temizlik", "/ayarlar", {"bolum": "temizlik"}, {temizlik.AYAR_ANAHTARI}, True),
     ("dugme", "/ayarlar", {"bolum": "dugme"}, {dugme.AYAR_ANAHTARI}, True),
     ("yoklama", "/ayarlar", {"bolum": "yoklama", "yk_maske": "no_basharf", "yk_oturum_dk": "5", "yk_bosta_dk": "1"}, {"yoklama"}, True),
@@ -358,6 +362,7 @@ BEKLENEN_FORMLAR = {
         ("/ayarlar", "kilit_kodu", {"bolum", "kilit_kodu"}),
         ("/ayarlar", "acilis_kilidi", {"bolum", "ak_acik"}),
         ("/ayarlar", "otomatik_giris", {"bolum", "og_kip"}),  # 0.22.0
+        ("/ayarlar", "kilit_ogretmen_adi", {"bolum", "ko_kip"}),  # 0.24.0: kilit ekranında öğretmen adı
         ("/ayarlar", "kilit_kodu", {"bolum"}),  # "Kodu kaldır…": kilit_kodu_sil=1 onay penceresinden gelir
     ],
     "gunsonu": [
@@ -486,9 +491,9 @@ def test_hicbir_alan_adi_kaybolmadi(okul):
     assert 'data-onay="kilit_kodu_sil"' in ayar_sayfasi(okul, "kilit")
     assert re.search(r'kilit_kodu_sil:\s*\{\s*ad: "kilit_kodu_sil", deger: "1"', BETIK)
     # Fazladan gelen alanlar: `donus` (yedek formlarının dönüş adresi), 0.21.0'ın sınıf başkanı kutuları ve nöbetçisi,
-    # 0.22.0'ın otomatik giriş radyosu.
+    # 0.22.0'ın otomatik giriş radyosu, 0.24.0'ın "kilit ekranında öğretmen adı" radyosu.
     fazla = {ad for uc, ad in yeni - eski if uc != "/ayarlar" or ad != "ara"}
-    assert fazla == {"donus", "ua_baskan", "ua_pin_baskan", "ua_baskan_formu", "og_kip"}, fazla
+    assert fazla == {"donus", "ua_baskan", "ua_pin_baskan", "ua_baskan_formu", "og_kip", "ko_kip"}, fazla
 
 
 # §4'te kalın/uyarı sayılan cümleler: ilgili sayfada geçer ve kapalı <details> içinde DEĞİLDİR.
@@ -507,7 +512,9 @@ ACIK_UYARILAR = {
     "sinav": ["Öğrenci adı ya da kişisel bilgi yazmayın."],
     "guncelleme": ["Kendiliğinden indirme ya da kurma yapılmaz."],
     "kilit": ["Sınıfın önünde ekrandan girildiği için öğrencilerce görülebilir; düzenli aralıklarla değiştirin.",
-              "Kod kaldırılırsa kilitli tahta yalnız panelden açılır; öğretmenler tahtayı kendileri açamaz."],
+              "Kod kaldırılırsa kilitli tahta yalnız panelden açılır; öğretmenler tahtayı kendileri açamaz.",
+              # 0.24.0: kilit ekranında öğretmen adı kartının görünürlük uyarısı katlı açıklamada durmaz.
+              "Tahta herkese açık ekrandır: ad sınıfta ve koridordan görülebilir."],
     "kullanicilar": ["Acil durum ve tatbikat yayınını bütün yönetici ve idareciler başlatabilir; yayın parolanızı ve açık onayı ister."],
 }  # fmt: skip
 # Katlı açıklamada (ya da açıkta) durabilen ama SAYFADA bulunması gereken cümleler.
@@ -515,7 +522,8 @@ SAYFADAKI_CUMLELER = {
     "guncelleme": ["okul adı, tahta sayısı, kurulu sürüm ya da başka bir bilgi gönderilmez", "Tahtalar internete çıkmaz."],
     "gunsonu": ["Yönetici (etapadmin) ve kişisel hesaplarda hiçbir zaman yapılmaz.", "Resmî tatiller ayrıca tanınmaz",
                 "Acil yayın sürerken ve sınavdaki tahtada yapılmaz.", "yer imlerine ve kayıtlı parolalara dokunulmaz"],
-    "kilit": ["Kod tahtalara özet olarak gider ve sunucu kapalıyken de çalışır.", "Yönetici (etapadmin) oturumunda."],
+    "kilit": ["Kod tahtalara özet olarak gider ve sunucu kapalıyken de çalışır.", "Yönetici (etapadmin) oturumunda.",
+              "Kapalıyken tahtalara öğretmenle ilgili hiçbir bilgi gönderilmez."],
     "usb": ["Bellek biçimlendirilmez ve anahtar olarak işgal edilmez", "Takılınca hiçbir ekran kendiliğinden açılmaz",
             "Sunucuya ulaşılamayan tahtada USB anahtar çalışmaz"],
     "yuzer": ["Tahta olayı", "kullanıcı adı gönderilmez", "10 saniyelik geri sayımla onay ister"],
@@ -638,7 +646,7 @@ def test_kirli_izlenen_formlarda_kaydet_dugmesi_ve_js_siz_calisir(okul):
         # JS'siz: durum yazıları gizli gelir, yalnız Kaydet görünür.
         assert html.count('<span class="kc-yok" hidden>') == html.count('<div class="kaydet-cubugu">')
         assert html.count('<span class="kc-var" role="status" hidden>') == html.count('<div class="kaydet-cubugu">')
-    assert izlenen == 15  # 0.22.0: otomatik giriş kartı
+    assert izlenen == 16  # 0.22.0: otomatik giriş kartı; 0.24.0: kilit ekranında öğretmen adı kartı
     assert "data-kirli-izle" not in okul.get(SABLON_SAYFASI).text
 
 

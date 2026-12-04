@@ -1451,6 +1451,11 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
                 "og_acilan": otomatik_giris.ogretmenle_acilan_sayisi(b),
                 "og_eski": eski_ajan_sayisi(b, otomatik_giris.yetenekli),
                 "og_sayilar": otomatik_giris.sayilar(b),
+                # 0.24.0: kilit ekranında öğretmen adı kartı
+                "ko_kip": kilit_program.ayar_al(b),
+                "ko_secenekler": kilit_program.SECENEKLER,
+                "ko_eski": eski_ajan_sayisi(b, kilit_program.yetenekli),
+                "ko_program_var": bool(b.execute("SELECT 1 FROM ogretmen_program LIMIT 1").fetchone()),
             }
         if anahtar == "gunsonu":
             temizlik_ayari = temizlik_mod.ayar_al(b)
@@ -1725,6 +1730,34 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             mesaj = "Açılışta kilit açık: tahta açılınca ya da oturum açılınca, sunucuya ulaşabiliyorsa kilitli başlar."
         return yonlendir("/ayarlar/kilit?yer=acilis#ileti", mesaj, hata=yeni and not kod_var)
 
+    def kilit_ogretmen_adi_kaydet(k, form, ip: str):
+        """Ayarlar › Kilit ve güvenlik › Kilit ekranında öğretmen adı (bolum=kilit_ogretmen_adi, 0.24.0).
+
+        Yalnız `kilit_ogretmen_adi` anahtarı yazılır; radyo (`ko_kip`) formun nöbetçisidir (yoksa hiçbir şey yazılmaz).
+        İşlem kaydına yalnız seçilen biçim düşer, kişi adı düşmez. Tahtalar uyandırılır: ad bir sonraki yanıtta iner/kalkar."""
+        adres = "/ayarlar/kilit?yer=ogretmen_adi#ileti"
+        yeni = kilit_program.ayar_coz(form)
+        if yeni is None:
+            return yonlendir(adres, FORM_EKSIK, hata=True)
+        with vt.islem() as b:
+            if yeni == kilit_program.ayar_al(b):
+                return yonlendir(adres, "Kilit ekranında öğretmen adı ayarı değişmedi.")
+            vt.ayar_yaz(b, kilit_program.AYAR_ANAHTARI, yeni)
+            vt.kayit_dus(b, k["ad"], kilit_program.ISLEM_ADI, kilit_program.ozet(yeni), ip)
+            eski = eski_ajan_sayisi(b, kilit_program.yetenekli)
+            program_var = bool(b.execute("SELECT 1 FROM ogretmen_program LIMIT 1").fetchone())
+        onayli_tahtalari_uyandir()
+        if yeni == "kapali":
+            return yonlendir(adres, "Kaydedildi: kilit ekranında öğretmen adı gösterilmez; tahtalardaki adlar bir sonraki "
+                             "bağlantıda kalkar.")  # fmt: skip
+        mesaj = ("Kaydedildi: kilit ekranındaki ders programında dersin öğretmeni "
+                 + ("adı ve soyadıyla" if yeni == "tam" else "adının baş harfi ve soyadıyla") + " görünür.")
+        if not program_var:
+            mesaj += " Öğretmen programı henüz aktarılmadığı için tahtalarda bir şey görünmez."
+        if eski:
+            mesaj += f" {eski} tahtada ajan güncellenmeli; güncellenmeyen tahtada ad görünmez."
+        return yonlendir(adres, mesaj)
+
     def otomatik_giris_kaydet(k, form, ip: str):
         """Ayarlar › Kilit ve güvenlik › Otomatik giriş (bolum=otomatik_giris, 0.22.0; kural 39).
 
@@ -1954,6 +1987,8 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             return acilis_kilidi_kaydet(k, form, istemci_ip(istek))
         if bolum == "otomatik_giris":
             return otomatik_giris_kaydet(k, form, istemci_ip(istek))
+        if bolum == "kilit_ogretmen_adi":
+            return kilit_ogretmen_adi_kaydet(k, form, istemci_ip(istek))
         if bolum == "usb_anahtar":
             return usb_anahtar_kaydet(k, form, istemci_ip(istek))
         if bolum == "guncelleme":
@@ -2161,8 +2196,10 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             # 0.11.0: durum tabanlı, YALNIZ açık/kapalı (anahtar listesi, özet, PIN ayarı tahtaya inmez).
             "usb_anahtar": usb_anahtar.ajan_gorunumu(b),
         }
-        if "gun_programi" in acil.yetenekler(guncel):
-            sonuc["gun_programi"] = kilit_program.ajan_gorunumu(b, guncel, vt.simdi())
+        if kilit_program.YETENEK in acil.yetenekler(guncel):
+            # 0.24.0: öğretmen adı yalnız ayar açıkken ve `gun_programi_ogretmen` yeteneğini bildiren ajana gider
+            # (`tahta_kipi`). `saat_sn` bu çağrının anıdır: uzun beklemede ajan_ayari yanıttan hemen önce yeniden kurulur.
+            sonuc["gun_programi"] = kilit_program.ajan_gorunumu(b, guncel, vt.simdi(), kilit_program.tahta_kipi(b, guncel))
         # 0.22.0 (kural 39): otomatik giriş durumdur; "dokunma"da alan HİÇ gönderilmez (ajan tahtadaki ayara dokunmaz).
         # Yalnız yeteneği bildiren ajana gider; eski ajan alanı zaten yok sayardı.
         giris = otomatik_giris.ajan_gorunumu(b)

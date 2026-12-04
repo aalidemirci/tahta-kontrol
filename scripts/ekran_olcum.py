@@ -10,6 +10,11 @@ göndereceği biçimde UYDURMA bir durum iletisi verir, sayfa çizilince şunlar
   yalnız uzun liste/metin senaryolarında kabul), "TAŞTI" (en sığmaz ya da kısa içerik kaydırılıyor),
   "OYNADI" (kilit ekranındaki gün programında sayfa değişince tuş takımı ya da Önceki/Sonraki
   düğmeleri yer değiştirdi; kilit-program-* senaryoları bütün sayfaları gezerek ölçer).
+- şimdiki/sıradaki ders (0.24.0; kilit-ders-* senaryoları): saatin altındaki özet bloğu beklenen sayıda blokla
+  görünmeli (yoksa "TAŞTI"); dakika ilerleyince ("12 dk kaldı" → "2 dk kaldı") tuş takımı ve program kutusu yer
+  değiştirmemeli (yoksa "OYNADI"). Senaryonun "şimdi"si tahtanın saatine eklenen farkla sabitlenir (`simdi_ayari`):
+  betik günün hangi saatinde çalışırsa çalışsın aynı durumu ölçer. Satır sonuna blok sayısı ve kesilen ("…") etiket
+  sayısı yazılır (uzun ad senaryolarında kesilme beklenir).
 - ders yoklaması (0.14.0; "ky" işaretli senaryolar): seçim ve liste görünümü KAYDIRMASIZDIR. Sayfada
   görünen kaydırma alanı olmamalı; her düğmenin yerleşimi sayfanın içinde ve alt çubuğun üstünde kalmalı,
   düğme boyu en küçük dokunma ölçüsünün altına inmemeli, hiçbir etiket "…" ile kesilmemeli. Aksi "TAŞTI"dır
@@ -149,14 +154,64 @@ def liste(n, sayfa=0, goruldu=True, adlar=None, ilk_no=101, **ek) -> dict:
                    sayfa_sayisi=max(1, -(-n // 56)), tum_sayfalar_goruldu=goruldu, **ek)  # fmt: skip
 
 
-def gun_programi(ders_sayisi=10, ileti="") -> dict:
-    """Kilit ekranındaki gün programı (0.13.0): yalnız şube/ders/saat; tarih bugündür ("Bugünün ..." başlığı)."""
-    adlar = ["Türk Dili ve Edebiyatı", "Seçmeli Peygamberimizin Hayatı / Seçmeli Temel Dini Bilgiler", "Coğrafya",
-             "Beden Eğitimi ve Spor", "Matematik"]  # fmt: skip
+def _sar(fark: int) -> int:
+    """Gün sarması: farkı −43200..43199 aralığına getirir (ekranın kabul ettiği aralık; `ekran.kilit_saat_farki`)."""
+    return (fark + 43200) % 86400 - 43200
+
+
+def simdi_ayari(saat: str, tahta_an: float | None = None) -> dict:
+    """Senaryonun "şimdi"si: tahtanın saatine eklenecek fark (servisin `saat_farki` alanı) ve o anın tarihi.
+
+    Ekran "şimdi"yi tahtanın saati + fark olarak hesaplar (`ekran.duzeltilmis_an`); fark burada betiğin çalıştığı ana
+    göre seçilir ki ölçülen durum (ders içi, teneffüs, dersler bitti) günün saatinden bağımsız olsun.
+    `tahta_an` yalnız test içindir (verilmezse şimdi)."""
+    yerel = time.localtime(tahta_an)
+    hedef = int(saat[:2]) * 3600 + int(saat[3:]) * 60 + 20
+    fark = _sar(hedef - (yerel.tm_hour * 3600 + yerel.tm_min * 60 + yerel.tm_sec))
+    return {"saat_farki": fark, "tarih": ekran.duzeltilmis_an(fark, tahta_an)[0]}
+
+
+def simdiyi_ilerlet(veri: dict, saniye: int, tahta_an: float | None = None) -> tuple[int, str]:
+    """Gün programının "şimdi"sini `saniye` kadar ileri alır (saf; `veri` yerinde değişir) ve geri almak için eski
+    (saat_farki, tarih) ikilisini döndürür.
+
+    Fark `simdi_ayari` ile AYNI sarmayla hesaplanır ve `tarih` birlikte güncellenir. Düz toplama (`+= 600`) fark
+    43200'ü aşınca ekranın farkı bozuk sayıp 0 almasına yol açıyordu: betik 21:05–21:15 arasında çalışınca "10 dk
+    sonrası" yerine özet bloklarının tümden kalktığı durum ölçülüyordu (yanlış "OYNADI")."""
+    eski = (veri["saat_farki"], veri["tarih"])
+    yeni = _sar(eski[0] + saniye)
+    veri["saat_farki"], veri["tarih"] = yeni, ekran.duzeltilmis_an(yeni, tahta_an)[0]
+    return eski
+
+
+DERS_ADLARI = ["Türk Dili ve Edebiyatı", "Seçmeli Peygamberimizin Hayatı / Seçmeli Temel Dini Bilgiler", "Coğrafya",
+               "Beden Eğitimi ve Spor", "Matematik"]  # fmt: skip
+# Uydurma öğretmen adları (kilit ekranında öğretmen adı, 0.24.0). Üçüncüsü seçmeli gruplar: üç ad, 60 karakter sınırında.
+OGRETMEN_ADLARI = ["Ayşe Yapay", "Ali Uydurma", "Çağla Yapay, Zeki Uydurma, Mehmet Ali Örnek, Ayşe Nur Kişi", "İlker Örnek",
+                   "Abdurrahman Selahattin Uydurmaoğlu"]  # fmt: skip
+
+
+def gun_programi(ders_sayisi=10, ileti="", simdi="09:05", tek_sube="", ogretmenli=False, adlar=None) -> dict:
+    """Kilit ekranındaki gün programı (0.13.0): şube/ders/saat (0.24.0: istenirse dersin öğretmeni). Dersler 08:00'den
+    başlar (40 dk ders, 10 dk teneffüs); `simdi` senaryonun saatidir (varsayılan 09:05: 2. ders sürüyor)."""
+    adlar = adlar or DERS_ADLARI
     dersler = [{"ders_no": i + 1, "baslangic": f"{8 + (i * 50) // 60:02d}:{(i * 50) % 60:02d}",
                 "bitis": f"{8 + (i * 50 + 40) // 60:02d}:{(i * 50 + 40) % 60:02d}",
-                "sube": f"{9 + i % 4}/{'ABC'[i % 3]}", "ders_adi": adlar[i % len(adlar)]} for i in range(ders_sayisi)]  # fmt: skip
-    return {"tarih": time.strftime("%Y-%m-%d"), "dersler": dersler, "ileti": ileti}
+                "sube": tek_sube or f"{9 + i % 4}/{'ABC'[i % 3]}", "ders_adi": adlar[i % len(adlar)]} for i in range(ders_sayisi)]  # fmt: skip
+    if ogretmenli:
+        for i, ders in enumerate(dersler):
+            ders["ogretmen"] = OGRETMEN_ADLARI[i % len(OGRETMEN_ADLARI)]
+    return {"dersler": dersler, "ileti": ileti, **simdi_ayari(simdi)}
+
+
+KISA_DERSLER = ["Matematik", "Fizik", "Coğrafya", "Kimya", "Biyoloji", "Tarih", "Felsefe", "Almanca"]
+# kilit-ders-* senaryolarında beklenen özet bloğu sayısı (ŞİMDİ + SIRADAKİ = 2; yalnız SIRADAKİ ya da "bitti" = 1).
+OZET_BLOKLARI = {
+    "kilit-program": 2, "kilit-program-tam": 2, "kilit-program-kodsuz": 2,
+    "kilit-ders-icinde": 2, "kilit-ders-adsiz": 2, "kilit-ders-teneffus": 1, "kilit-ders-once": 1, "kilit-ders-son": 1,
+    "kilit-ders-bitti": 1, "kilit-ders-uzun": 2, "kilit-ders-cok-sube": 2, "kilit-ders-kodsuz": 2, "kilit-ders-tam": 2,
+    "kilit-ders-cevrimdisi": 2,
+}
 
 
 ESKI_BICIM = [{"id": i + 1, "etiket": ADLAR[i % len(ADLAR)]} for i in range(40)]  # "ad + soyad baş harfi" (çakışma ekli)
@@ -181,6 +236,51 @@ SENARYOLAR = [
      "kilit", False, "program_sayfalari"),  # fmt: skip
     ("kilit-program-kodsuz", taban(kilitli=True, kod_var=False, gun_programi=gun_programi(3)), "kilit", False,
      "program_sayfalari"),
+    # ---- şimdiki/sıradaki ders ve öğretmen adı (0.24.0); "şimdi" simdi_ayari ile sabitlenir ----
+    # Ders içinde, tek şube, kısa adlar, öğretmen adlı: ŞİMDİ + SIRADAKİ; şube başlıkta, şimdiki satır vurgulu.
+    ("kilit-ders-icinde", taban(kilitli=True, gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
+     "kilit", False, "program_sayfalari"),
+    # Ayar kapalı (öğretmen alanı yok): aynı düzen, adsız.
+    ("kilit-ders-adsiz", taban(kilitli=True, gun_programi=gun_programi(8, tek_sube="9/A", adlar=KISA_DERSLER)),
+     "kilit", False, "program_sayfalari"),
+    # Teneffüs + program kilidi satırı: yalnız SIRADAKİ.
+    ("kilit-ders-teneffus", taban(kilitli=True, kilit_kaynak="program", kilit_neden="Teneffüs", kilit_acilis="09:40",
+                                  gun_programi=gun_programi(8, simdi="09:33", tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
+     "kilit", False, "program_sayfalari"),  # fmt: skip
+    # İlk dersten önce: yalnız SIRADAKİ.
+    ("kilit-ders-once", taban(kilitli=True, gun_programi=gun_programi(8, simdi="07:20", tek_sube="9/A", ogretmenli=True,
+                                                                     adlar=KISA_DERSLER)),
+     "kilit", False, "program_sayfalari"),  # fmt: skip
+    # Son ders sürüyor: yalnız ŞİMDİ (sıradaki yok).
+    ("kilit-ders-son", taban(kilitli=True, gun_programi=gun_programi(8, simdi="14:00", tek_sube="9/A", ogretmenli=True,
+                                                                    adlar=KISA_DERSLER)),
+     "kilit", False, "program_sayfalari"),  # fmt: skip
+    # Dersler bitti: tek satır.
+    ("kilit-ders-bitti", taban(kilitli=True, gun_programi=gun_programi(8, simdi="16:30", tek_sube="9/A", ogretmenli=True,
+                                                                      adlar=KISA_DERSLER)),
+     "kilit", False, "program_sayfalari"),  # fmt: skip
+    # Uzun ders adı (seçmeli iki grup) ve 60 karakterlik çok öğretmenli ayrıntı: başlık ve ayrıntı ikişer satır.
+    ("kilit-ders-uzun", taban(kilitli=True, gun_programi=gun_programi(10, tek_sube="Hazırlık/G", ogretmenli=True)),
+     "kilit", False, "program_sayfalari"),
+    # Birden çok şubesi olan tahta: şube özet başlığında ve satırda kalır.
+    ("kilit-ders-cok-sube", taban(kilitli=True, gun_programi=gun_programi(10, ogretmenli=True, adlar=KISA_DERSLER)),
+     "kilit", False, "program_sayfalari"),
+    # Kilit kodu yok: sağ sütunda yalnız program kutusu.
+    ("kilit-ders-kodsuz", taban(kilitli=True, kod_var=False, gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True,
+                                                                                      adlar=KISA_DERSLER)),
+     "kilit", False, "program_sayfalari"),  # fmt: skip
+    # En dolu durum: iki satırlık program kilidi nedeni + USB + uzun adlar + çok öğretmen + ileti + sayfalı liste.
+    ("kilit-ders-tam", taban(kilitli=True, kilit_kaynak="program", kilit_neden="Bu saatte bu derslikte ders yok",
+                             kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True},
+                             gun_programi=gun_programi(10, "Bugün 5. ve 6. derslerde ortak sınav vardır; sınav salonları "
+                                                           "ve oturma düzeni için koridordaki listeye bakınız.",
+                                                       tek_sube="Hazırlık/G", ogretmenli=True)),
+     "kilit", False, "program_sayfalari"),  # fmt: skip
+    # Sunucuya ulaşılamıyor: sol sütunda iki satırlık bilgi + "Kilidi aç" düğmesi + özet (program bellekte kalır).
+    # Servis çevrimdışıyken öğretmen adlarını ekrana göndermez; senaryo en geniş yerleşimi ölçmek için adlı bırakıldı.
+    ("kilit-ders-cevrimdisi", taban(kilitli=True, cevrimdisi=True, gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True,
+                                                                                            adlar=KISA_DERSLER)),
+     "kilit", False, "program_sayfalari"),  # fmt: skip
     ("duyuru", taban(duyuru={"baslik": "Zümre toplantısı", "metin": UZUN_METIN, "kalan": 600, "kapatilabilir": True}),
      "duyuru", False, None),
     ("duyuru-liste", taban(duyuru={"baslik": "Oturma listesi", "metin": OTURMA, "kalan": 600, "kapatilabilir": True}),
@@ -407,6 +507,46 @@ def program_sayfalari_oynadi_mi(nesne) -> bool:
     return False
 
 
+def ders_ozeti_denetle(nesne, ad) -> tuple[str, str]:
+    """Şimdiki/sıradaki ders bloğu (0.24.0): ("" | "TAŞTI" | "OYNADI", satır sonuna yazılacak ek).
+
+    - blok sayısı beklenenle aynı ve bloklar görünür (yoksa "TAŞTI");
+    - dakika ilerleyince (aynı dersin içinde 10 dk: "N dk kaldı" kısalır) tuş takımı, program kutusu ve gezgin yer
+      değiştirmez (yoksa "OYNADI"). Deneme `simdiyi_ilerlet` ile yapılır (fark sarılır, tarih birlikte güncellenir);
+      ölçümden sonra fark ve tarih geri alınır.
+    """
+    beklenen = OZET_BLOKLARI.get(ad)
+    if beklenen is None:
+        return "", ""
+    gorunen = [b for b in nesne.kilit_ders_bloklari if b[0].get_mapped()]
+    kesik = sum(1 for _, baslik, ayrinti in gorunen for e in (baslik, ayrinti)
+                if e.get_mapped() and e.get_text() and e.get_layout().is_ellipsized())  # fmt: skip
+    kesik_satir = sum(1 for e in nesne.kilit_program_satirlari if e.get_mapped() and e.get_text() and e.get_layout().is_ellipsized())
+    ek = f"  özet {len(gorunen)} blok" + (f", {kesik} kesik" if kesik else "") + (f"; liste {kesik_satir} kesik" if kesik_satir else "")
+    if len(gorunen) != beklenen or not nesne.kilit_ders_kutu.get_mapped():
+        return "TAŞTI", ek + f"  [özet bloğu {beklenen} olmalıydı]"
+
+    def yerler():
+        return [(p.get_allocation().x, p.get_allocation().y, p.get_allocation().width, p.get_allocation().height)
+                for p in (nesne.kod_kutusu, nesne.kilit_program_kutu, nesne.kilit_program_gezgin) if p.get_mapped()]  # fmt: skip
+
+    veri = nesne.durum["gun_programi"]
+    ilk, onceki_metin = yerler(), gorunen[0][2].get_text()
+    if "dk kaldı" not in onceki_metin:  # ders içinde değil: dakika ilerleyince değişen metin yok
+        return "", ek
+    eski = simdiyi_ilerlet(veri, 600)  # 10 dk sonrası: senaryolarda aynı ders sürer, yalnız kalan dakika değişir
+    nesne._kilit_program_ciz()
+    pompala(0.4)
+    oynadi = yerler() != ilk
+    degisti = gorunen[0][2].get_text() != onceki_metin
+    veri["saat_farki"], veri["tarih"] = eski  # fark ve tarih birlikte geri alınır
+    nesne._kilit_program_ciz()
+    pompala(0.2)
+    if not degisti:
+        return "TAŞTI", ek + "  [kalan dakika güncellenmedi]"
+    return ("OYNADI" if oynadi else ""), ek + ("  [dakika değişince yerleşim oynadı]" if oynadi else "")
+
+
 def ekran_goruntusu(dizin, en, boy, ad):
     if dizin:
         subprocess.run(["import", "-window", "root", os.path.join(dizin, f"{en}x{boy}-{ad}.png")], check=False)
@@ -448,9 +588,10 @@ def ekran_olc(arg) -> int:
                     sonuc = "TAŞTI"
             ekran_goruntusu(arg.cikti, en, boy, ad)
             if is_ == "program_sayfalari":
-                if not nesne.kilit_program_kutu.get_mapped():
-                    sonuc = "TAŞTI"  # program kutusu görünmeliydi
-                elif program_sayfalari_oynadi_mi(nesne) and sonuc == "sığdı":
+                ozet_sonuc, ek = ders_ozeti_denetle(nesne, ad)
+                if not nesne.kilit_program_kutu.get_mapped() or ozet_sonuc == "TAŞTI":
+                    sonuc = "TAŞTI"  # program kutusu / özet bloğu görünmeliydi
+                elif (program_sayfalari_oynadi_mi(nesne) or ozet_sonuc == "OYNADI") and sonuc == "sığdı":
                     sonuc = "OYNADI"
                 ad_son = ad + "-son"
                 ekran_goruntusu(arg.cikti, en, boy, ad_son)

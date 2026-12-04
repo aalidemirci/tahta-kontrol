@@ -82,10 +82,15 @@ def kaydet(uygulama, y) -> None:
         "toplam": fark.toplam, "dokunulmayan_programli": [{"id","ad","derslik","devreler"}], "dersliksiz": [..],
         "dersliksiz_sayi", "sube_sayilari": [(şube, saat)], "yz_bandi", "esleme_gerekli", "asc_zil": None | {zil_onerisi,
         zil_gerekli, zil_onerilemez, zil_yalniz_fark}, "zil_etkisi", "sube_guncellemesi": [{"id","ad","eski_subeler",
-        "subeler","eski_derslik","derslik"}], "hatirlanan_sayisi"}}.
+        "subeler","eski_derslik","derslik"}], "hatirlanan_sayisi", "secenek_hatirlanan", "kendi_derslik": None (aSc
+        değilse) | {"ad", "acik", "durum": secildi|hatirlanan|"", "yazilan", "dolu", "birlesik", "tahtasiz"}}} (dört sayı
+        da tekil ders saatidir: program_aktar.esle; "dolu" = gerçekten başka sınıfın dersi, "birlesik" = yazılı satır bu
+        sınıfın da girdiği birleşik dersin ilk şubesi).
         Eşleme formu alan adları: d_<n> (derslik → tahta id | "" atla), s_<n> (sınıf → şube | "" şubesiz),
         p_<n> (aSc ders saati → "devre|no" | "yok"), t_<n> (şube → tahta id | ""), g_<n> (aSc devre grubu → devre | "yok"
-        | ""; 0.21.0, eski tek `devre_secimi`'nin yerine), donem; n = ilgili listedeki sıra (0'dan).
+        | ""; 0.21.0, eski tek `devre_secimi`'nin yerine), donem; n = ilgili listedeki sıra (0'dan). Yalnız aSc:
+        kendi_derslik=1 (işaret kutusu: "Dersleri sınıfın kendi dersliğinde de say") + nöbetçi kendi_derslik_formu=1
+        (nöbetçi yoksa kutu OKUNMAZ: işaretsiz kutu gönderilmediği için eksik gövde seçeneği kapatmasın).
         """
         saatler = program.ders_saatleri_oku(b)
         baglam = {
@@ -134,6 +139,9 @@ def kaydet(uygulama, y) -> None:
                 "asc_zil": sonuc["asc_zil"],
                 "sube_guncellemesi": sonuc["sube_guncellemesi"],
                 "hatirlanan_sayisi": program_aktar.hatirlanan_sayisi(b, program_aktar.hatirlanan_kaynagi(veri)),
+                "secenek_hatirlanan": program_aktar.secenek_hatirlanan(b, program_aktar.hatirlanan_kaynagi(veri)),
+                "kendi_derslik": ({**sonuc["kendi_derslik"], "ad": program_aktar.KENDI_DERSLIK_ADI}
+                                  if sonuc["kendi_derslik"] else None),  # fmt: skip
                 "tahtalar": sonuc["fark"]["tahtalar"],
                 "toplam": sonuc["fark"]["toplam"],
                 "dokunulmayan_programli": sonuc["fark"]["dokunulmayan_programli"],
@@ -407,7 +415,11 @@ def kaydet(uygulama, y) -> None:
     @uygulama.post("/program/aktar/unut")
     async def aktar_unut(istek: Request):
         """0.21.0: önizlemedeki kaynağın (aSc, e-Okul ya da tablo) hatırlanan bütün eşleşmelerini siler; onay kutusu
-        zorunludur. Bu oturumda eşleme ekranında yapılan seçimler durur. İşlem kaydına yalnız kaynak ve sayı."""
+        zorunludur. Bu oturumda eşleme ekranında yapılan seçimler (d_/s_/p_/t_/g_, dönem) durur. Tek istisna: hatırlanan
+        "kendi dersliğinde de say" seçimi unutuluyorsa önizleme kaydındaki oturum seçimi (`secimler["kendi_derslik"]`) de
+        kaldırılır; yoksa `coz` oturum seçimini öne alır, kutu işaretli kalır ve form metni ("kapalıya döner") ile ileti
+        ("seçimi de unutuldu") yanlış olurdu. Seçenek hatırlanmıyorsa oturum seçimine dokunulmaz. İşlem kaydına yalnız
+        kaynak ve sayı."""
         k = y.kullanici(istek)
         engel = yetkisiz(istek, k, "Hatırlanan ders programı eşleşmelerini silme")
         if engel:
@@ -421,11 +433,20 @@ def kaydet(uygulama, y) -> None:
             if form.get("onay") != "1":
                 return y.yonlendir(donus, "Hatırlanan eşleşmeleri silmek için onay kutusunu işaretleyin.", hata=True)
             kaynak = program_aktar.hatirlanan_kaynagi(kayit["veri"])
+            secenek = program_aktar.secenek_hatirlanan(b, kaynak)  # "kendi dersliğinde de say" (yalnız aSc)
             silinen = program_aktar.hatirlananlari_unut(b, kaynak)
+            secimler = kayit["veri"].get("secimler")
+            if secenek and isinstance(secimler, dict) and program_aktar.KENDI_DERSLIK in secimler:
+                del secimler[program_aktar.KENDI_DERSLIK]  # yalnız bu anahtar; öbür eşleme seçimleri durur
+                onizleme_guncelle(b, kayit, kayit["veri"])
             ad = {"asc": "aSc", "eokul": "e-Okul"}.get(kaynak, "CSV, Excel ve yapay zekâ")
-            vt.kayit_dus(b, k["ad"], "Hatırlanan ders programı eşleşmeleri silindi", f"{ad} · {silinen} eşleşme",
+            vt.kayit_dus(b, k["ad"], "Hatırlanan ders programı eşleşmeleri silindi",
+                         f"{ad} · {silinen} eşleşme" + (" · kendi dersliğinde say seçeneği" if secenek else ""),
                          y.istemci_ip(istek))  # fmt: skip
-        return y.yonlendir(donus, f"Hatırlanan {silinen} eşleşme silindi; eşleme dosyadan ve tahta bilgilerinden yeniden önerildi.")
+        ileti = f"Hatırlanan {silinen} eşleşme silindi; eşleme dosyadan ve tahta bilgilerinden yeniden önerildi."
+        if secenek:
+            ileti += f" “{program_aktar.KENDI_DERSLIK_ADI}” seçimi de unutuldu."
+        return y.yonlendir(donus, ileti)
 
     # ---- eşleme ------------------------------------------------------------------------------------------------
     def eokul_esle(istek, k, b, kayit: dict, veri: dict, sonuc: dict, form):
@@ -478,7 +499,7 @@ def kaydet(uygulama, y) -> None:
         engel = yetkisiz(istek, k, "Ders programı eşleme")
         if engel:
             return engel
-        form = await istek.form(max_files=0, max_fields=4 * program_aktar.ESLEME_EN_COK + 10)
+        form = await istek.form(max_files=0, max_fields=4 * program_aktar.ESLEME_EN_COK + 12)
         with vt.islem() as b:
             kayit = onizleme_al(b, "aktar", str(form.get("onizleme", "")), k)
             if not kayit:
@@ -505,9 +526,31 @@ def kaydet(uygulama, y) -> None:
                 if form.get(alan) is not None and str(form.get(alan)) != str(secimler.get(alan, "")):
                     secimler[alan] = str(form.get(alan))[:40]
                     degisen += 1
+            # aSc "Dersleri sınıfın kendi dersliğinde de say": işaretsiz kutu gönderilmez; kutu yalnız formun nöbetçi
+            # alanı varken okunur (eksik gövde, eski sekme ya da yalnız d_<n> yollayan istek seçeneği kapatmasın).
+            secenek_degisti = False
+            onceki_kendi = sonuc["kendi_derslik"]
+            if onceki_kendi is not None and form.get("kendi_derslik_formu") == "1":
+                istenen = form.get(program_aktar.KENDI_DERSLIK) == "1"
+                if istenen != onceki_kendi["acik"] or onceki_kendi["durum"] == "secildi":
+                    secimler[program_aktar.KENDI_DERSLIK] = "1" if istenen else "0"
+                if istenen != onceki_kendi["acik"]:
+                    degisen += 1
+                    secenek_degisti = True
             onizleme_guncelle(b, kayit, veri)
             if degisen:
                 vt.kayit_dus(b, k["ad"], "Ders programı eşlemesi değişti", f"{degisen} eşleme", y.istemci_ip(istek))
+            yeni_derslik = 0
+            if secenek_degisti and secimler.get(program_aktar.KENDI_DERSLIK) == "1":
+                # Seçenek açılınca eşleme listesine yeni derslik (sınıfın ana dersliği) gelebilir; tahtası
+                # bulunamayan varsa önizlemeden önce eşleme adımı bir kez daha gösterilir.
+                onceki = {e["anahtar"] for e in sonuc["cozum"]["eslesme"]["derslik"]}
+                yeni_derslik = sum(1 for e in program_aktar.coz(b, veri)["cozum"]["eslesme"]["derslik"]
+                                   if e["anahtar"] not in onceki and e["durum"] == "eslesmedi")  # fmt: skip
+        if yeni_derslik:
+            return y.yonlendir("/program/aktar?adim=esleme",
+                               f"“{program_aktar.KENDI_DERSLIK_ADI}” açıldı: eşleme listesine tahtası bulunamayan "
+                               f"{yeni_derslik} derslik eklendi. Tahtasını seçin ya da olduğu gibi bırakıp önizlemeye geçin.")  # fmt: skip
         return y.yonlendir("/program/aktar?adim=onizleme")
 
     # ---- onay ----------------------------------------------------------------------------------------------------
@@ -548,7 +591,9 @@ def kaydet(uygulama, y) -> None:
                 f"{program_aktar.BICIM_ADI.get(veri['bicim'], veri['bicim'])} · {t['tahta']} tahta · +{t['eklenen']} "
                 f"−{t['silinen']} ~{t['degisen']} · {sonuc['hata_sayisi']} hatalı satır atlandı"
                 + (f" · {len(temizle)} tahtanın devre programı temizlendi" if temizle else "")
-                + (f" · {sonuc_['sube_tahta']} tahtanın şube bilgisi güncellendi" if sonuc_["sube_tahta"] else ""),
+                + (f" · {sonuc_['sube_tahta']} tahtanın şube bilgisi güncellendi" if sonuc_["sube_tahta"] else "")
+                + (f" · sınıfın kendi dersliğinde de sayılan {sonuc['kendi_derslik']['yazilan']} ders saati"
+                   if sonuc["kendi_derslik"] and sonuc["kendi_derslik"]["acik"] else ""),
                 y.istemci_ip(istek),
             )  # fmt: skip
         ileti = f"{sonuc_['tahta']} tahtanın programı güncellendi. Önceki program “Önceki programlar” listesinden geri yüklenebilir."

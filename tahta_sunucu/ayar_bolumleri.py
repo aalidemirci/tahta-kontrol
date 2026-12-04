@@ -19,6 +19,7 @@ from . import (
     dugme,
     guncelleme,
     guvenlik,
+    kilit_program,
     maske,
     otomatik_giris,
     saklama,
@@ -38,8 +39,9 @@ BOLUMLER: list[dict] = [
      "aciklama": "Okul adı, renkler, logo ve önizleme", "yerler": ["ad", "kimlik", "logo"],
      "sozcukler": "okul adı renk logo marka tema görünüm amblem kontrast önizleme"},
     {"anahtar": "kilit", "baslik": "Kilit ve güvenlik", "kume": "Tahta davranışı", "simge": "s-kilit",
-     "aciklama": "Ortak kilit kodu, açılışta kilit, otomatik giriş", "yerler": ["kod", "acilis", "giris"],
-     "sozcukler": "kilit kodu şifre parola açılışta kilit güvenlik kodu kaldır değiştir otomatik giriş oturum öğretmen hesabı lightdm autologin ekran yardımcısı"},
+     "aciklama": "Ortak kilit kodu, açılışta kilit, otomatik giriş, kilit ekranında öğretmen adı",
+     "yerler": ["kod", "acilis", "giris", "ogretmen_adi"],
+     "sozcukler": "kilit kodu şifre parola açılışta kilit güvenlik kodu kaldır değiştir otomatik giriş oturum öğretmen hesabı lightdm autologin ekran yardımcısı kilit ekranı öğretmen adı ders öğretmeni şimdiki ders sıradaki ders"},
     {"anahtar": "gunsonu", "baslik": "Kapatma ve gün sonu", "kume": "Tahta davranışı", "simge": "a-guc",
      "aciklama": "Otomatik kapatma, oturum temizliği", "yerler": ["kapatma", "temizlik"],
      "sozcukler": "otomatik kapatma kapanma kapanış kapat enerji tasarruf saat saati hafta sonu oturum temizliği temizlik çerez tarayıcı gün sonu"},
@@ -221,12 +223,15 @@ def ozetler(b, bugun: date, ipler: list[str] | None = None) -> dict[str, dict]:
     sonuc: dict[str, dict] = {}
     okul_adi = str(vt.ayar_al(b, "okul_adi", "") or "").strip()
     sonuc["okul"] = _ozet(okul_adi) if okul_adi else _ozet("Ad girilmedi", True)
+    # 0.24.0: yalnız açık/kapalı bilgisi (kişi adı özete girmez). Kilit koduna BAĞLI DEĞİLDİR: program ve idare kilidi
+    # kodsuz da kilit ekranı açar; herkese açık ekranda ad yayımlayan ayar kod tanımsızken de özette görünür.
+    ogretmen = " · kilit ekranında öğretmen adı" if kilit_program.ayar_al(b) != "kapali" else ""
     if vt.ayar_al(b, "kilit_kodu"):
         acilis = "açık" if acilis_kilidi.ayar_al(b) else "kapalı"
         giris = " · otomatik giriş" if otomatik_giris.ayar_al(b) == "ogretmen" else ""
-        sonuc["kilit"] = _ozet(f"Kod tanımlı · açılışta kilit {acilis}{giris}", kisa="Tanımlı")
+        sonuc["kilit"] = _ozet(f"Kod tanımlı · açılışta kilit {acilis}{giris}{ogretmen}", kisa="Tanımlı")
     else:  # kod yokken açılışta kilit uygulanmaz; ayrıca yazılmaz
-        sonuc["kilit"] = _ozet("Kod tanımsız", True, kisa="Tanımsız")
+        sonuc["kilit"] = _ozet(f"Kod tanımsız{ogretmen}", True, kisa="Tanımsız")
 
     metin = kapatma_ozeti(vt.ayar_al(b, "otomatik_kapatma"))
     if temizlik.ayar_al(b)["etkin"]:

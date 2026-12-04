@@ -20,6 +20,11 @@ girmez): gün maskesi Pazartesi'den başlar (tek günlük `daysdef` adlarından 
 ayrı karttır (`n*ppc == ppw` genişlemesi yalnız eski/başka dışa aktarımlar için durur), `class@classroomids` sınıfın
 kendi (ana) dersliğidir. İkili eğitimde ders saatleri "S1…S8" / "Ö1…Ö8" gibi önekle adlandırılır; önek devre, sayı
 devre içindeki ders numarasıdır (K1, kural 25; `asc_devre_gruplari`).
+
+"Dersleri sınıfın kendi dersliğinde de say" (aSc; `secimler["kendi_derslik"]`, varsayılan kapalı): açıkken her ders,
+kartın/dersin dersliğine EK OLARAK derse giren her sınıfın ana dersliğine de (yalnız o sınıfın şubesiyle) yazılır. Ek
+yerleşimler `"ek": 1` taşır ve ara biçimin SONUNDA durur: asıl kartlar önce yazılır, ek yerleşim dolu ders saatini ezmez.
+Kapalıyken ara biçim ve çözüm eskisiyle aynıdır. Seçim onayda hatırlanır (`program_eslesme`, tur 'secenek').
 """
 
 from __future__ import annotations
@@ -79,6 +84,15 @@ ASC_IZINLI = {
 }  # fmt: skip
 # İçi hiç okunmayan bölümler (kişi ve ders adı taşır).
 ASC_ATLA = {"teachers", "subjects", "students", "studentsubjects", "classroomsupervisions"}
+# Hatırlanan aSc seçeneği (`program_eslesme`: tur 'secenek'; eşleşme sayımına girmez, "unut" onu da siler).
+SECENEK_TURU = "secenek"
+KENDI_DERSLIK = "kendi_derslik"
+KENDI_DERSLIK_ADI = "Dersleri sınıfın kendi dersliğinde de say"
+
+
+def secenek_acik(deger) -> bool:
+    """Seçenek değeri (form "1", önizleme kaydı "1"/"0", hatırlanan "1") açık mı."""
+    return deger is True or str(deger if deger is not None else "").strip() == "1"
 
 
 def _ids(deger) -> list[str]:
@@ -369,7 +383,14 @@ def asc_ara(asc: dict, secimler: dict) -> dict:
     """aSc kartlarını ara biçime çevirir (şartname §3.3). Döndürür {"ara", "bilgi", "hatalar", "hata_sayisi",
     "uyarilar", "kart_sayisi", "donemler", "secili_donem", "devre_gruplari", "gunler"}; `bilgi["saat"]` girdileri
     devre grubunu ("grup") ve devre içindeki numarayı ("no") taşır, `bilgi["devre_grup"]` grupların listesidir,
-    `bilgi["sinif_dersligi"]` sınıf anahtarı → ana derslik anahtarıdır (yalnız tek ana dersliği olan sınıflar)."""
+    `bilgi["sinif_dersligi"]` sınıf anahtarı → ana derslik anahtarıdır (yalnız tek ana dersliği olan sınıflar).
+
+    `secimler["kendi_derslik"]` açıksa ("1"): her kart, kendi dersliğine ek olarak derse giren HER sınıfın ana dersliğine
+    (class@classroomids, tek derslik) de yerleşir; ek yerleşim yalnız o sınıfı taşır, `"ek": 1` ile işaretlidir ve
+    `ara`'nın sonuna eklenir (asıl kartlar önce işlenir). Kartın dersliği zaten o derslikse ek yerleşim üretilmez. Ana
+    dersliği olmayan ya da birden çok dersliği olan sınıf için bir şey değişmez. Kapalıyken çıktı eskisiyle aynıdır.
+    Ek alanlar: "kendi_derslik" (açık mı), "ek_sayisi" (ek yerleşim sayısı)."""
+    kendi = secenek_acik(secimler.get(KENDI_DERSLIK))
     hatalar: list[str] = []
     uyarilar: list[str] = list(asc.get("uyarilar") or [])
     gun_haritasi, gun_uyarisi = asc_gunleri(asc)
@@ -425,6 +446,7 @@ def asc_ara(asc: dict, secimler: dict) -> dict:
     bilgi: dict ={"derslik": {}, "sinif": {}, "saat": {}, "devre_grup": devre["gruplar"], "sinif_dersligi": {}}
     grup_adi = {g["anahtar"]: g["ad"] for g in devre["gruplar"]}
     ara: list[dict] = []
+    ek_ara: list[dict] = []  # "kendi dersliğinde de say": asıl yerleşimlerden SONRA işlenir
     gunler: set[int] = set()
     iki_haftalik = 0
     coklu_gun = 0
@@ -491,6 +513,15 @@ def asc_ara(asc: dict, secimler: dict) -> dict:
             if len(sinif_odalari) == 1 and derslik_anahtari(sinif_odalari[0]):
                 derslikler = [derslik_anahtari(sinif_odalari[0])]
         siniflar = [a for a in (sinif_anahtari(c) for c in sinif_idleri) if a]
+        ek_derslikler: list[tuple[str, str]] = []  # (ana derslik, sınıf): kartın dersliği dışındaki ana derslikler
+        if kendi:
+            for cid in sinif_idleri:
+                sinif_odalari = _ids((classes.get(cid) or {}).get("classroomids"))
+                if len(sinif_odalari) != 1:
+                    continue
+                d_ek, s_ek = derslik_anahtari(sinif_odalari[0]), sinif_anahtari(cid)
+                if d_ek and s_ek and d_ek not in derslikler and (d_ek, s_ek) not in ek_derslikler:
+                    ek_derslikler.append((d_ek, s_ek))
         for konum in konumlar:
             gun = gun_haritasi.get(konum, konum)
             if not 0 <= gun <= 6:
@@ -508,6 +539,8 @@ def asc_ara(asc: dict, secimler: dict) -> dict:
                                               "grup": grup_, "grup_adi": grup_adi.get(grup_, ""), "no": no}  # fmt: skip
                 for d in derslikler or [""]:
                     ara.append({"d": d, "s": siniflar, "g": gun, "p": anahtar, "n": sira})
+                for d_ek, s_ek in ek_derslikler:
+                    ek_ara.append({"d": d_ek, "s": [s_ek], "g": gun, "p": anahtar, "n": sira, "ek": 1})
     if coklu_gun:
         uyarilar.append(f"{coklu_gun} kartın gün maskesinde birden çok gün var; her gün ayrı sayıldı.")
     if iki_haftalik:
@@ -529,9 +562,11 @@ def asc_ara(asc: dict, secimler: dict) -> dict:
         d_anahtar = metin.derslik_anahtari(" ".join(str(r.get("name") or r.get("short") or "").split())[:60]) or f"#{odalar[0]}"
         if s_anahtar in bilgi["sinif"] and d_anahtar in bilgi["derslik"]:
             bilgi["sinif_dersligi"][s_anahtar] = d_anahtar
+    ara.extend(ek_ara)
     return {"ara": ara, "bilgi": bilgi, "hatalar": hatalar[:HATA_GOSTERIM], "hata_sayisi": len(hatalar),
             "uyarilar": uyarilar, "kart_sayisi": len(asc["cards"]), "donemler": donemler, "secili_donem": secili_donem,
-            "devre_gruplari": devre["gruplar"], "gunler": sorted(gunler)}  # fmt: skip
+            "devre_gruplari": devre["gruplar"], "gunler": sorted(gunler), "kendi_derslik": kendi,
+            "ek_sayisi": len(ek_ara)}  # fmt: skip
 
 
 # ==== 2. Tahta Kontrol şablonu (CSV/XLSX/XLS) ve yapay zekâ çıktısı ========================================
@@ -729,12 +764,22 @@ def hatirlanan_oku(b, kaynak: str) -> dict[tuple[str, str], dict]:
 
 
 def hatirlananlari_unut(b, kaynak: str) -> int:
-    """Bir kaynağın (asc | eokul | tablo) hatırlanan bütün eşleşmelerini siler (0.21.0); silinen satır sayısı."""
+    """Bir kaynağın (asc | eokul | tablo) hatırlanan bütün eşleşmelerini siler (0.21.0); silinen EŞLEŞME sayısı.
+    Hatırlanan seçenek ("kendi dersliğinde de say") de silinir ama sayıya girmez (`secenek_hatirlanan` ile sorulur)."""
+    b.execute("DELETE FROM program_eslesme WHERE kaynak = ? AND tur = ?", (kaynak, SECENEK_TURU))
     return b.execute("DELETE FROM program_eslesme WHERE kaynak = ?", (kaynak,)).rowcount
 
 
 def hatirlanan_sayisi(b, kaynak: str) -> int:
-    return b.execute("SELECT COUNT(*) FROM program_eslesme WHERE kaynak = ?", (kaynak,)).fetchone()[0]
+    """Hatırlanan eşleşme sayısı (seçenek satırı eşleşme değildir, sayılmaz)."""
+    return b.execute("SELECT COUNT(*) FROM program_eslesme WHERE kaynak = ? AND tur != ?", (kaynak, SECENEK_TURU)).fetchone()[0]
+
+
+def secenek_hatirlanan(b, kaynak: str, ad: str = KENDI_DERSLIK) -> bool:
+    """Kaynağın hatırlanan seçeneği açık mı (yalnız aSc'de yazılır; satır yoksa kapalı)."""
+    satir = b.execute("SELECT deger FROM program_eslesme WHERE kaynak = ? AND tur = ? AND anahtar = ?",
+                      (kaynak, SECENEK_TURU, ad)).fetchone()  # fmt: skip
+    return bool(satir) and secenek_acik(satir["deger"])
 
 
 def _saat_onerisi(bilgi_: dict, saatler: list[tuple], devre_secimi: str) -> str | None:
@@ -782,7 +827,20 @@ def esle(veri: dict, saatler: list[tuple], tahtalar: list[dict], hatirlanan: dic
     Döndürür {"satirlar": {tahta_id: {(gun, devre, no): sube}}, "kapsam": {(tahta_id, devre)}, "hatalar", "hata_sayisi",
     "uyarilar", "eslesme": {tur: [satır]}, "dersliksiz": [..], "dersliksiz_sayi", "atlanan", "yerlesim_sayisi",
     "derslik_tahtalari": {derslik anahtarı: [tahta id]}, "sinif_subeleri": {sınıf anahtarı: şube},
-    "saat_farki": {grup anahtarı: [(ad, bas)]} (zil çizelgesinden 5 dk'dan çok farklı ders saatleri)}.
+    "saat_farki": {grup anahtarı: [(ad, bas)]} (zil çizelgesinden 5 dk'dan çok farklı ders saatleri),
+    "ek_yazilan", "ek_dolu", "ek_birlesik", "ek_tahtasiz"}.
+
+    Ek yerleşim (`"ek": 1`; aSc "kendi dersliğinde de say"): asıl yerleşimlerden sonra gelir ve dolu ders saatini EZMEZ.
+    Aynı şube zaten yazılıysa çift kayıt olmaz; başka şube yazılıysa o kalır ("çakışma" uyarısı sayılmaz). Dört sayaç da
+    TEKİL ders saati sayar (önizlemedeki "N ders saati" birimi); aynı sınıfın aynı saatteki iki kartı (bölünmüş grup) ya
+    da birleşik dersin birden çok kartı aynı yeri bir kez sayar:
+    `ek_yazilan`  = seçenek sayesinde yeni yazılan (tahta, ders saati) sayısı;
+    `ek_dolu`     = ana derslikte o saatte GERÇEKTEN başka bir sınıfın dersi yazılı olan (tahta, ders saati) sayısı;
+    `ek_birlesik` = yazılı satır bu sınıfın da girdiği birleşik dersin İLK şubesi olan (tahta, ders saati) sayısı
+                    (asıl kart o tahtaya düzey sırasındaki ilk şubeyi yazmıştır; satır değişmez, `ek_dolu`'ya girmez);
+    `ek_tahtasiz` = ana dersliği tahtaya eşlenmediği için yazılamayan (ana derslik, ders saati) sayısı.
+    Ek yerleşim hata, atlanan ve yerleşim sayılarına girmez. Dersliği belli olmayan bir ders, sınıfın kendi dersliğine
+    yazıldıysa "dersliksiz" sayılmaz.
 
     aSc'de ders saati → (devre, no) (0.21.0): dosya birden çok devre grubuna ayrıldıysa (`asc_devre_gruplari`) her grup
     bir zil devresine eşlenir (seçim > hatırlanan > devre sayıları eşitse başlangıç sırası > ilk dersin saati), ders
@@ -981,26 +1039,60 @@ def esle(veri: dict, saatler: list[tuple], tahtalar: list[dict], hatirlanan: dic
     cakisma = 0
     tekrar = 0
     eslesmeyen_saat = 0
+    ek_yazilan = 0
+    # Ek sayaçları küme ile tutulur: birim ek yerleşim değil tekil ders saatidir (docstring).
+    ek_dolu: set[tuple] = set()  # (tahta, gün, devre, no): o saatte gerçekten başka bir sınıfın dersi yazılı
+    ek_birlesik: set[tuple] = set()  # (tahta, gün, devre, no): yazılı olan, bu sınıfın da girdiği birleşik dersin ilk şubesi
+    ek_tahtasiz: set[tuple] = set()  # (ana derslik, gün, devre, no): ana derslik bir tahtaya eşlenmedi
+    birlesik_subeler: dict[tuple, set[str]] = {}  # (tahta, gün, devre, no) → satırı yazan birleşik asıl kart(lar)ın şubeleri
+    ek_kapsanan: set[tuple] = set()  # (kart, gün, saat anahtarı): sınıfın kendi dersliğine yazılan dersler
+    dersliksiz_aday: list[tuple[tuple, str, str, int]] = []  # (kart anahtarı, etiket başı, devre, no)
     for y in veri["ara"]:
+        ek = bool(y.get("ek"))  # aSc "kendi dersliğinde de say": hata/atlanan sayılarına girmez (asıl kart sayıldı)
         hedef = saat_sonuc.get(y["p"])
         if not hedef:
-            eslesmeyen_saat += 1
+            if not ek:
+                eslesmeyen_saat += 1
             continue
         if hedef == "yok":
-            atlanan += 1
+            if not ek:
+                atlanan += 1
             continue
         devre, _, no_s = hedef.partition("|")
         if not no_s.isdigit():
-            eslesmeyen_saat += 1
+            if not ek:
+                eslesmeyen_saat += 1
             continue
         no = int(no_s)
         gun = int(y["g"])
         if (gun, devre, no) not in nolar:
-            hatalar.append(f"{y['n']}. {'blok' if kaynak == 'eokul' else 'kart'}: {program.GUN_ADLARI[gun]} {no}. ders "
-                           "zil çizelgesinde yok.")
+            if not ek:
+                hatalar.append(f"{y['n']}. {'blok' if kaynak == 'eokul' else 'kart'}: {program.GUN_ADLARI[gun]} {no}. ders "
+                               "zil çizelgesinde yok.")
             continue
         subeler = sorted({sinif_sonuc.get(s) or "" for s in y["s"]} - {""}, key=sube_sira_anahtari)
         sube = subeler[0] if subeler else ""
+        if ek:
+            idler = derslik_sonuc.get(y["d"])
+            if not idler:
+                ek_tahtasiz.add((y["d"], gun, devre, no))
+                continue
+            for tahta_id in idler:
+                kayit = sonuc.setdefault(tahta_id, {})
+                anahtar = (gun, devre, no)
+                if anahtar in kayit:
+                    if kayit[anahtar] != sube:
+                        # Dolu ders saati EZİLMEZ (kullanıcı kuralı): yazılı satır kalır, yalnız nedeni ayrı sayılır.
+                        # Satırı yazan asıl kart bu sınıfı da içeren birleşik dersse "başka sınıfın dersi" değildir.
+                        yer = (tahta_id, *anahtar)
+                        (ek_birlesik if sube and sube in birlesik_subeler.get(yer, ()) else ek_dolu).add(yer)
+                        continue
+                else:
+                    kayit[anahtar] = sube
+                    kapsam.add((tahta_id, devre))
+                    ek_yazilan += 1
+                ek_kapsanan.add((y["n"], gun, y["p"]))
+            continue
         if y["d"]:
             idler = derslik_sonuc.get(y["d"])
             if idler is None or not idler:
@@ -1008,10 +1100,8 @@ def esle(veri: dict, saatler: list[tuple], tahtalar: list[dict], hatirlanan: dic
                 continue
         else:
             if not sube:
-                dersliksiz_sayi += 1
-                if len(dersliksiz) < HATA_GOSTERIM:
-                    sinif_adi = ", ".join(bilgi["sinif"].get(s, {}).get("ad", s) for s in y["s"]) or "şubesiz"
-                    dersliksiz.append(f"{sinif_adi} · {program.GUN_ADLARI[gun]} {devre_adlari.get(devre, devre)} {no}. ders")
+                sinif_adi = ", ".join(bilgi["sinif"].get(s, {}).get("ad", s) for s in y["s"]) or "şubesiz"
+                dersliksiz_aday.append(((y["n"], gun, y["p"]), sinif_adi, devre, no))
                 continue
             if sube not in sube_ihtiyaci:
                 # Öncelik: bu oturumda seçilen > tahta.subeler'de TEK tahta (güncel gerçek) > hatırlanan > yok.
@@ -1033,9 +1123,7 @@ def esle(veri: dict, saatler: list[tuple], tahtalar: list[dict], hatirlanan: dic
                 eslesme["sube"].append({"anahtar": sube, "ad": sube, "durum": durum, "deger": str(deger[0]) if deger else ""})
             idler = sube_ihtiyaci[sube]
             if idler is None:  # (e) şubenin tahtası da yok: dersliksiz (eşleme adımında tahta seçilebilir)
-                dersliksiz_sayi += 1
-                if len(dersliksiz) < HATA_GOSTERIM:
-                    dersliksiz.append(f"{sube} · {program.GUN_ADLARI[gun]} {devre_adlari.get(devre, devre)} {no}. ders")
+                dersliksiz_aday.append(((y["n"], gun, y["p"]), sube, devre, no))
                 continue
             if not idler:
                 atlanan += 1
@@ -1048,6 +1136,10 @@ def esle(veri: dict, saatler: list[tuple], tahtalar: list[dict], hatirlanan: dic
         for tahta_id in idler:
             kayit = sonuc.setdefault(tahta_id, {})
             anahtar = (gun, devre, no)
+            if len(subeler) > 1 and kayit.get(anahtar, sube) == sube:
+                # birleşik ders bu satırı yazıyor (ya da aynı ilk şubeyle yineliyor): öbür şubeleri ek yerleşim için
+                # saklanır (`ek_birlesik`); yazılan satır ve uyarılar değişmez
+                birlesik_subeler.setdefault((tahta_id, *anahtar), set()).update(subeler)
             if anahtar in kayit and kayit[anahtar] != sube:
                 if kaynak == "tablo":
                     tekrar += 1
@@ -1061,6 +1153,14 @@ def esle(veri: dict, saatler: list[tuple], tahtalar: list[dict], hatirlanan: dic
                 continue
             kayit[anahtar] = sube
             kapsam.add((tahta_id, devre))
+    # Dersliksiz sayımı döngüden sonra: sınıfın kendi dersliğine (ek yerleşimle) yazılan ders "hiçbir tahtaya
+    # yazılmadı" sayılmaz. Ek yerleşim yoksa (seçenek kapalı, başka kaynak) liste ve sayı eskisiyle aynıdır.
+    for kart_anahtari, etiket, devre, no in dersliksiz_aday:
+        if kart_anahtari in ek_kapsanan:
+            continue
+        dersliksiz_sayi += 1
+        if len(dersliksiz) < HATA_GOSTERIM:
+            dersliksiz.append(f"{etiket} · {program.GUN_ADLARI[kart_anahtari[1]]} {devre_adlari.get(devre, devre)} {no}. ders")
     if tekrar:
         uyarilar.append(f"{tekrar} ders saati dosyada birden çok kez geçiyor; son satır geçerli sayıldı.")
     if cakisma:
@@ -1081,11 +1181,15 @@ def esle(veri: dict, saatler: list[tuple], tahtalar: list[dict], hatirlanan: dic
         "dersliksiz": dersliksiz,
         "dersliksiz_sayi": dersliksiz_sayi,
         "atlanan": atlanan,
-        "yerlesim_sayisi": len(veri["ara"]),
+        "yerlesim_sayisi": sum(1 for y in veri["ara"] if not y.get("ek")),
         "eslesmedi_sayisi": sum(1 for liste in eslesme.values() for e in liste if e["durum"] == "eslesmedi"),
         "derslik_tahtalari": {a: list(d) for a, d in derslik_sonuc.items() if d},
         "sinif_subeleri": {a: s for a, s in sinif_sonuc.items() if s},
         "saat_farki": saat_farki,
+        "ek_yazilan": ek_yazilan,
+        "ek_dolu": len(ek_dolu),
+        "ek_birlesik": len(ek_birlesik),
+        "ek_tahtasiz": len(ek_tahtasiz),
     }
 
 
@@ -1276,6 +1380,16 @@ def eslesmeleri_yaz(b, kaynak: str, cozum: dict) -> int:
                 (kaynak, tur, e["anahtar"], tahta_id, deger, an),
             )
             sayi += 1
+    # aSc seçeneği: açıksa hatırlanır, kapalıysa hatırlanan satır silinir (kapalı = satır yok; eşleşme sayılmaz)
+    for ad, acik in (cozum.get("secenekler") or {}).items():
+        if acik:
+            b.execute(
+                "INSERT INTO program_eslesme (kaynak, tur, anahtar, tahta_id, deger, guncelleme) VALUES (?, ?, ?, NULL, '1', ?) "
+                "ON CONFLICT(kaynak, tur, anahtar) DO UPDATE SET tahta_id = NULL, deger = '1', guncelleme = excluded.guncelleme",
+                (kaynak, SECENEK_TURU, ad, an),
+            )
+        else:
+            b.execute("DELETE FROM program_eslesme WHERE kaynak = ? AND tur = ? AND anahtar = ?", (kaynak, SECENEK_TURU, ad))
     return sayi
 
 
@@ -1607,7 +1721,11 @@ def coz(b, veri: dict) -> dict:
         kaynak_uyarilari = veri["kaynak_uyarilari"] + eokul_["uyarilar"]
         donemler, secili_donem = [], None
     elif veri["kaynak"] == "asc":
-        okunan = asc_ara(veri["asc"], secimler)
+        # "kendi dersliğinde de say": bu oturumun seçimi > hatırlanan (son onaylanan aktarım) > kapalı
+        kendi_hatirlanan = secenek_acik((hatirlanan.get((SECENEK_TURU, KENDI_DERSLIK)) or {}).get("deger"))
+        kendi_secildi = KENDI_DERSLIK in secimler
+        kendi = secenek_acik(secimler[KENDI_DERSLIK]) if kendi_secildi else kendi_hatirlanan
+        okunan = asc_ara(veri["asc"], {**secimler, KENDI_DERSLIK: "1" if kendi else "0"})
         girdi = {"kaynak": "asc", "ara": okunan["ara"], "bilgi": okunan["bilgi"]}
         kaynak_hatalari, kaynak_hata_sayisi = okunan["hatalar"], okunan["hata_sayisi"]
         kaynak_uyarilari = okunan["uyarilar"]
@@ -1622,6 +1740,12 @@ def coz(b, veri: dict) -> dict:
     if eokul_ is not None:  # onayda hatırlanacak blok → şube eşlemesi (eslesmeleri_yaz) ve blok sayısı
         cozum["eslesme"]["blok"] = eokul_["bloklar"]
         cozum["eslesme"]["blok_sayisi"] = [{"anahtar": "-", "deger": str(len(eokul_["bloklar"])), "durum": "otomatik"}]
+    kendi_derslik = None
+    if okunan is not None:
+        cozum["secenekler"] = {KENDI_DERSLIK: kendi}  # onayda hatırlanır (eslesmeleri_yaz)
+        kendi_derslik = {"acik": kendi, "durum": "secildi" if kendi_secildi else "hatirlanan" if kendi_hatirlanan else "",
+                         "yazilan": cozum["ek_yazilan"], "dolu": cozum["ek_dolu"], "birlesik": cozum["ek_birlesik"],
+                         "tahtasiz": cozum["ek_tahtasiz"]}  # fmt: skip
     asc_zil = asc_zil_hazirla(okunan, saatler, cozum) if okunan is not None else None
     f = fark(b, cozum, saatler)
     hata_sayisi = kaynak_hata_sayisi + cozum["hata_sayisi"]
@@ -1656,4 +1780,7 @@ def coz(b, veri: dict) -> dict:
         "eokul": eokul_,
         "asc_zil": asc_zil,
         "sube_guncellemesi": subeler,
+        # yalnız aSc: {"acik", "durum": secildi|hatirlanan|"", "yazilan", "dolu", "birlesik", "tahtasiz"} (dört sayı da
+        # tekil ders saati; `esle` docstring'i); başka kaynakta None
+        "kendi_derslik": kendi_derslik,
     }
