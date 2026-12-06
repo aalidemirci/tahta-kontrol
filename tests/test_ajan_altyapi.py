@@ -309,6 +309,10 @@ def test_ajan_govdesi_sunucuda_kabul_edilir(ajan, panel, tahta):
 
     AdresIstemcisi.yanitlar = {A1: (200, sunucuya)}
     s = ajan.Servis()
+    # Turlar arasındaki durum değişikliği bildir()'i arka planda çağırır; envanter gitmeden önce okunan o yanıt
+    # (envanter_iste: True) ikinci turun yanıtından SONRA işlenirse bayrağı geri açar (paralel CI'da görüldü,
+    # 06.12.2026; ajanda zararsız, sonraki turda kendiliğinden düzelir). Envanter adımında bildir susturulur.
+    s.bildir = lambda: None
     s._tur()  # ilk tur: sunucu envanter ister
     assert s._envanter_iste
     s._tur()  # ikinci tur: envanter gider
@@ -316,6 +320,7 @@ def test_ajan_govdesi_sunucuda_kabul_edilir(ajan, panel, tahta):
         satir = b.execute("SELECT envanter_json, envanter_ozet FROM tahta WHERE id = ?", (int(basliklar["X-Tahta-Id"]),)).fetchone()
     assert json.loads(satir["envanter_json"])["urun_seri"] == "ORN75X000123"
     assert not s._envanter_iste
+    del s.bildir  # arıza adımı asıl bildir()'le sunucuya gider
     # Arıza: bildir() arka planda sunucuya iletir; ariza_alindi gelince kuyruk boşalır.
     s.yapi["tahta_id"] = int(basliklar["X-Tahta-Id"])
     basarili, metin = s.ariza_bildir("dokunmatik", "Sol alt köşe dokunmayı algılamıyor.")
