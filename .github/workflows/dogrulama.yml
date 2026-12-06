@@ -46,4 +46,58 @@ jobs:
       - name: Statik kod kontrolü
         run: uv run --no-sync ruff check .
       - name: Birim ve uygulama testleri
-        run: uv run --no-sync pytest -q -n auto
+        run: uv run --no-sync pytest -q -n auto -rs
+      - name: POSIX izin testleri atlanmadan geçti mi
+        if: runner.os == 'Linux'
+        # Gizli dosyanın baştan 0600 ve O_NOFOLLOW açılması (0.24.1) yalnız POSIX'te sınanır; Linux'ta atlanırsa iş düşer.
+        run: |
+          uv run --no-sync pytest -q -rs tests/test_ajan_yerel_soket.py -k bastan_0600 | tee posix.txt
+          grep -q "1 passed" posix.txt && ! grep -qi skipped posix.txt
+
+  ekran:
+    # Tahta ekranının (tahta_ajan.ekran, GTK3) her sayfası Xvfb'de dört çözünürlükte ölçülür: TAŞTI ya da OYNADI çıkarsa
+    # iş düşer. Sistem python3'ü ve sistem GTK3'ü kullanılır (ajan tahtada da böyle çalışır; uv ortamı gerekmez).
+    # Bütün veriler uydurmadır; ekran görüntüleri iş çıktısı olarak saklanır.
+    name: Tahta ekranı ölçümü / ${{ matrix.cozunurluk }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cozunurluk: ["1024x768", "1366x768", "1920x1080", "3840x2160"]
+    env:
+      PYTHONUTF8: "1"
+      TAHTA_AJAN_BENZETIM: "1"
+    steps:
+      - name: Kaynak kodunu al
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: GTK3, Xvfb, openbox ve ImageMagick kur
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 xvfb xauth openbox imagemagick fonts-dejavu-core
+      - name: Ekran sayfalarını ölç
+        run: |
+          mkdir -p ekran-cikti
+          xvfb-run -a -s "-screen 0 ${{ matrix.cozunurluk }}x24" sh -c '
+            openbox >/dev/null 2>&1 &
+            sleep 2
+            python3 scripts/ekran_olcum.py --cikti ekran-cikti
+          ' | tee ekran-cikti/olcum.txt
+          test "${PIPESTATUS[0]}" -eq 0
+        shell: bash
+      - name: Arıza penceresini ölç
+        run: |
+          xvfb-run -a -s "-screen 0 ${{ matrix.cozunurluk }}x24" sh -c '
+            openbox >/dev/null 2>&1 &
+            sleep 2
+            python3 scripts/ekran_olcum.py --ariza
+          '
+      - name: Ölçüm çıktısını sakla
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ekran-olcumu-${{ matrix.cozunurluk }}
+          path: ekran-cikti
+          retention-days: 14
