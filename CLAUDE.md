@@ -615,7 +615,8 @@ scripts/ekran_olcum.py  Docker/Xvfb'de her tahta sayfasının ekrana sığıp s�
                 yoklama senaryoları (yk-secim-*, yk-liste-*), kaydırmasızlık ve dokunma ölçüsü denetimi, `--yalniz`;
                 0.24.0: `kilit-ders-*` (11 senaryo) ve `ders_ozeti_denetle` (blok sayısı, kesik metin, dakika değişince
                 OYNADI); `kilit-program-*` 09:05'e sabit. CI'da `ekran` işi (`.github/workflows/dogrulama.yml`) dört
-                çözünürlükte BÜTÜN senaryoları ve `--ariza`'yı çalıştırır; TAŞTI/OYNADI işi düşürür, görüntüler iş çıktısıdır
+                çözünürlükte BÜTÜN senaryoları ve `--ariza`'yı çalıştırır; TAŞTI/OYNADI işi düşürür, görüntüler iş çıktısıdır; aynı iş `tests/test_yuzer_gtk.py`'yi sistem
+                python3-gi + Xvfb ile koşar (`--noconftest`; uv ortamında `gi` yok, orada iki test atlanır)
   __main__.py   komut satırı; `tahta-ajan yoklama` ("Yoklama Al" kısayolu) servise yoklama_ac yollar;
                 `tahta-ajan ariza` (pencere), `tahta-ajan sunucu ADRES` (parmak izi tutarsa yazar)
   ayar.py       yapılandırma, varsayılan tahta paleti, logonun servis tarafında saklanması, adres doğrulama/sırası

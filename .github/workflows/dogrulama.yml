@@ -76,7 +76,7 @@ jobs:
       - name: GTK3, Xvfb, openbox ve ImageMagick kur
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 xvfb xauth openbox imagemagick fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 python3-pytest xvfb xauth openbox imagemagick fonts-dejavu-core
       - name: Ekran sayfalarını ölç
         run: |
           mkdir -p ekran-cikti
@@ -86,6 +86,13 @@ jobs:
             python3 scripts/ekran_olcum.py --cikti ekran-cikti
           ' | tee ekran-cikti/olcum.txt
           test "${PIPESTATUS[0]}" -eq 0
+        shell: bash
+      - name: Yüzer düğme testleri gerçek GTK ile (atlanmadan)
+        # tests/test_yuzer_gtk.py'nin iki gerçek GTK testi uv ortamında `gi` olmadığı için atlanır; burada sistem
+        # python3-gi ve sanal ekranla koşar. conftest sunucu bağımlılıklarını içe aktardığı için --noconftest.
+        run: |
+          xvfb-run -a -s "-screen 0 ${{ matrix.cozunurluk }}x24" python3 -m pytest -q -rs -p no:cacheprovider --noconftest tests/test_yuzer_gtk.py | tee yuzer.txt
+          ! grep -qi skipped yuzer.txt
         shell: bash
       - name: Arıza penceresini ölç
         run: |
