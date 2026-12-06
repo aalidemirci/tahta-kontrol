@@ -376,9 +376,12 @@ def test_uygulama_aninda_yeniden_denetlenir(servis):
 
 def test_otuz_dakikada_bitmezse_uygulanmaz(servis, monkeypatch):
     s, durum, servis_mod = servis
-    s.komut_uygula({"tur": "kapat", "veri": {}})
-    saat = [s.guc_bekleyen["baslangic"] + servis_mod.GUC_ERTELEME_EN_UZUN_SN]
+    # Saat sabit tam değerden başlar: gerçek monotonic'ten (ör. 450.075282468) türetilen `(a + 1800) - a` kayan noktada
+    # 1799.999… çıkıp sınırı tutturmuyordu (CI, 06.12.2026; sonuç makinenin açık kalma süresine bağlıydı).
+    saat = [5000.0]
     monkeypatch.setattr(servis_mod.time, "monotonic", lambda: saat[0])
+    s.komut_uygula({"tur": "kapat", "veri": {}})
+    saat[0] += servis_mod.GUC_ERTELEME_EN_UZUN_SN
     s._guc_bekleyen_denetle()
     assert s.guc_bekleyen is None and durum["guc"] == [] and s.zamanlanan == []
     assert any("30 dakikada bitmedi" in o for o in s.olaylar)
