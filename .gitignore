@@ -20,3 +20,5 @@ saha/
 work/
 # Arayüz taslağı (prototip, ekran görüntüleri, üretim betikleri): yerel çalışma, depoya girmez
 taslak/
+# Elle deneme betikleri (ör. otomatik-giris.sh; 0.22.0'dan beri ayar sunucudan yapılır): yerel, depoya girmez
+araclar/
