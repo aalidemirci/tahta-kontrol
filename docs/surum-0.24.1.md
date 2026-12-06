@@ -1,6 +1,7 @@
 # 0.24.1 — Ajanın yerel bağlantısı ve gizli dosyaların yazımı
 
-6 Aralık 2026. Yerel geliştirme; yayımlanmadı, okuldaki kurulu sunucu ve tahtalar değiştirilmedi. Gerçek bir ETAP
+6 Aralık 2026. GitHub'da v0.24.1 olarak yayımlandı; dosyalar indir.okulapp.org'da, okulapp.org kartı güncel.
+Okuldaki kurulu sunucu ve tahtalar değiştirilmedi. Gerçek bir ETAP
 tahtasında denenmedi.
 
 ## Neden

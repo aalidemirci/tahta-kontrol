@@ -2,11 +2,11 @@
 
 Kilit, duyuru, yoklama, sınav: okulun tahtaları tek panelde.
 
-Yerel geliştirme **0.24.1**: tahtadaki ajanın sağlamlaştırılması. Ajanın ekran yardımcısıyla konuştuğu yerel
+**0.24.1**: tahtadaki ajanın sağlamlaştırılması. Ajanın ekran yardımcısıyla konuştuğu yerel
 bağlantıya satır, süre ve bağlantı sayısı sınırı; kısa ömürlü yardımcı programlar (Yoklama Al kısayolu, arıza
 penceresi) yalnız kendi işlerini yapabilir. Tahtanın anahtarını ve kilit kodu özetini taşıyan dosyalar baştan
 yalnız yöneticinin okuyabileceği izinle ve diske indirilerek yazılır (tahta şalterden kapatılsa da bozulmaz).
-[Sürüm notları](docs/surum-0.24.1.md). Yayımlanmadı; gerçek tahtada denenmedi.
+[Sürüm notları](docs/surum-0.24.1.md). 6 Aralık 2026'da yayımlandı; gerçek tahtada denenmedi.
 
 **0.24.0** (4 Aralık 2026'da yayımlandı; 0.23.0'ı da içerir): kilit ekranında şimdiki ve sıradaki ders,
 isteğe bağlı olarak dersin öğretmeni (varsayılan kapalı); aSc'den aktarımda "dersleri sınıfın kendi dersliğinde
@@ -80,7 +80,7 @@ Bu değişiklikler henüz kurulu sunucuya/istemciye dağıtılmadı.
 Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. İnternet
 gerektirmez; veri okulda kalır, dışarıya hiçbir şey gönderilmez.
 
-> **Durum: 0.24.0 yayımlandı; deneme aşamasında.** Debian 12 ve Pardus 25 masaüstünde denendi. Gerçek
+> **Durum: 0.24.1 yayımlandı; deneme aşamasında.** Debian 12 ve Pardus 25 masaüstünde denendi. Gerçek
 > Pardus ETAP tahtalarında: 0.8.0 ve 0.14.0 kısa denemeleri (yüzer düğme, kilit ve ders yoklaması çalıştı),
 > 0.20.0 bir okulda 24 tahtada kullanıldı, 0.22.0'ın otomatik girişi bir tahtada denendi. 0.21.0–0.24.0'ın
 > öteki yenilikleri (sınıf başkanı anahtarı, ETAP güncelleme koruması, kilit ekranındaki ders özeti) gerçek

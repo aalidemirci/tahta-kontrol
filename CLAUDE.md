@@ -5,7 +5,8 @@ satır sınırı 64 KB, yarım ilk satıra 3 sn, en çok 32 bağlantı; komut is
 `KOMUT_ILETILERI`'ni gönderir (kilit kodu vb. reddedilir, sonradan ekran diye tanıtamaz). Gizli dosyalar
 `ayar.atomik_yaz` ile baştan 0600 + `O_EXCL|O_NOFOLLOW` + fsync (ajan.json, durum.json, logo; `kur.sh` de).
 Oturum kimliği denetimi ekran iletilerine EKLENMEDİ (yanlış ret kural 3'ü bozar). Ajan değişti, göç yok.
-`docs/surum-0.24.1.md`. Yalnız Windows'ta testlerle denendi (POSIX izin testi atlandı); yayımlanmadı.
+`docs/surum-0.24.1.md`. Yalnız Windows'ta testlerle denendi (POSIX izin testi atlandı). GitHub'da v0.24.1 olarak
+yayımlandı (06.12.2026, kullanıcı "Evet, yayınla"; dosyalar indir.okulapp.org'da, okulapp.org kartı güncel).
 
 Yerel geliştirme 0.24.0 (kullanıcı isteği 04.12.2026, "Kilit ekranı dersi"): üç parça.
 (1) **Kilit ekranında ŞİMDİ / SIRADAKİ ders özeti** (`ekran.ders_ozeti`; sol sütunda saatin altında; süren dersin
@@ -182,7 +183,8 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.24.0, GitHub'da yayımlandı (04.12.2026; kilit ekranında şimdiki/sıradaki ders ve öğretmen adı — kural 41,
+- Durum: **0.24.1, GitHub'da yayımlandı (06.12.2026; ajanın yerel soket sınırları ve gizli dosyaların atomik yazımı;
+  ajan değişti, göç yok; gerçek ETAP'ta denenmedi). 0.24.0, GitHub'da yayımlandı (04.12.2026; kilit ekranında şimdiki/sıradaki ders ve öğretmen adı — kural 41,
   tasarım §12.5; aSc "kendi dersliğinde de say" — §12.3; ajan değişti, göç yok; kilit ekranı düzeni ÖLÇÜLMEDİ,
   gerçek ETAP'ta denenmedi). 0.23.0 (02.12.2026; ayrı yayımlanmadı, v0.24.0'ın içinde; ETAP güncellemesi: kapatma koruması ve durum raporu, kural 40,
   tasarım §9.0; ajan değişti, göç yok; gerçek ETAP'ta denenmedi). 0.22.0, GitHub'da yayımlandı
