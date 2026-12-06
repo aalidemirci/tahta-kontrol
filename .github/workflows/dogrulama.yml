@@ -46,4 +46,4 @@ jobs:
       - name: Statik kod kontrolü
         run: uv run --no-sync ruff check .
       - name: Birim ve uygulama testleri
-        run: uv run --no-sync pytest -q
+        run: uv run --no-sync pytest -q -n auto

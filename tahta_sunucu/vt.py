@@ -560,6 +560,11 @@ GOC_ONCESI_KALAN = 3
 KILIT = threading.Lock()
 
 
+# Her işlem diske kesin yazılır (elektrik kesintisinde son kayıt kaybolmasın). Yalnız test takımı OFF yapar
+# (tests/conftest.py; geçici veritabanı, süre için); programda değiştirilmez.
+SENKRON = "FULL"
+
+
 def yol():
     return ayar.veri_dizini() / "tahta-kontrol.db"
 
@@ -569,7 +574,7 @@ def baglan() -> sqlite3.Connection:
     baglanti.row_factory = sqlite3.Row
     baglanti.execute("PRAGMA foreign_keys = ON")
     baglanti.execute("PRAGMA journal_mode = WAL")
-    baglanti.execute("PRAGMA synchronous = FULL")
+    baglanti.execute(f"PRAGMA synchronous = {SENKRON}")
     # Silinen kişisel veri (sınav listesi, A5 yoklama) dosyada eski sayfalarda kalmasın.
     baglanti.execute("PRAGMA secure_delete = ON")
     return baglanti

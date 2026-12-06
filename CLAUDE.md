@@ -265,7 +265,7 @@ uv run python -m tahta_sunucu pencere --gizli   # yalnız durum simgesi; gelişt
 uv run python -m tahta_sunucu paket x.deb # ajan paketini dosyaya yaz
 uv run python -m tahta_sunucu hizmet --konsol   # hizmet kipini uçbirimde dene (Ctrl+C); hizmet KURMAZ
 uv run python -m tahta_sunucu tasi --hedef D --kaynak K   # eski veriyi kopyala (kurucunun yaptığı)
-uv run pytest -q                          # testler
+uv run pytest -q -n auto                  # testler, paralel (~1 dk; sırayla `uv run pytest -q` ~4 dk)
 uv run ruff check .                       # biçim denetimi
 powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1   # Windows kurucusu
 ```
@@ -991,6 +991,11 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
 
 ## Bilinen tuzaklar
 
+- **Test takımında scrypt ve SQLite hafifletilir (06.12.2026):** `tests/conftest.py::hizli_test` (autouse) scrypt'i
+  n=2**8, `vt.SENKRON`'u OFF yapar; programın değerleri (2**14, FULL) değişmez ve `tests/test_guvenlik_degistirgeleri.py`
+  denetler. Asıl scrypt değeriyle çalışması gereken test `@pytest.mark.gercek_scrypt` ile işaretlenir. Testler
+  `-n auto` (pytest-xdist) ile paralel koşar: yeni test süreçler arası paylaşılan dosya/kapı/ortam durumuna
+  güvenmez (`tmp_path` ve monkeypatch kullanır).
 - **Kilit programının sınırları üç yerdedir (0.24.0):** sunucu `kilit_program.EN_COK_SATIR`/`DERS_ADI_EN_UZUN`/
   `OGRETMEN_EN_UZUN`, ajan `gun_programi.*_EN_*`, ekran `KILIT_PROGRAM_*_SINIRI`; testler eşler ve
   `tests/test_gun_programi_zincir.py` sunucudan ekrana bütün zinciri dener. Birini değiştirince üçünü de değiştir.

@@ -47,6 +47,24 @@ def tahta(uygulama):
 
 
 @pytest.fixture(autouse=True)
+def hizli_test(request, monkeypatch):
+    """Test takımının süresi için iki pahalı işi hafifletir (programın davranışı değişmez):
+
+    - Parola/PIN özeti (scrypt) n=2**8 ile hesaplanır. Özet biçimi ve doğrulama aynıdır; değiştirge özete yazılmadığı
+      için aynı test içinde üretilen her özet aynı değerle doğrulanır. Üretim değerini sınayan test
+      `@pytest.mark.gercek_scrypt` ile işaretlenir ve hafifletilmez.
+    - SQLite `synchronous` OFF: geçici veritabanında her işlemde diske kesin yazma beklenmez.
+
+    Ölçüm (06.12.2026, Windows): kurulum süresinin ~%25'i scrypt'ti; CI Windows işi 30 dk sınırına yaklaşıyordu.
+    """
+    from tahta_sunucu import guvenlik, vt
+
+    if request.node.get_closest_marker("gercek_scrypt") is None:
+        monkeypatch.setattr(guvenlik, "_N", 2**8)
+    monkeypatch.setattr(vt, "SENKRON", "OFF")
+
+
+@pytest.fixture(autouse=True)
 def ag_kapali(monkeypatch):
     """Test takımı GERÇEK AĞA ÇIKMAZ: GitHub sürüm denetiminin ağ kapısı her testte sahtesiyle değişir.
 

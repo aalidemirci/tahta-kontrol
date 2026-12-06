@@ -16,7 +16,12 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.7"]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+    "ruff>=0.7",
+    "pytest-xdist>=3.6",
+]
 
 [tool.uv]
 package = false
@@ -35,3 +40,4 @@ ignore = ["E501", "S101", "S603", "S606", "S607", "S104", "S110", "S608"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["gercek_scrypt: test scrypt'in programdaki asıl değeriyle çalışır (conftest hafifletmez)"]
