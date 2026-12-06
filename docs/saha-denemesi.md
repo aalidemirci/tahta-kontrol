@@ -1,4 +1,4 @@
-# Saha denemesi kılavuzu (0.24.0)
+# Saha denemesi kılavuzu (0.24.1)
 
 Amaç: yazılımı tek bir tahtada deneyip Pardus ETAP hakkındaki varsayımları
 ölçmek. Tek tahta yeter; sorunsuzsa ikinci ve üçüncü tahta eklenir.
@@ -58,12 +58,15 @@ Amaç: yazılımı tek bir tahtada deneyip Pardus ETAP hakkındaki varsayımlar�
 | Yenilenen panel (0.15.0–0.20.0): sol menü, Ayarlar bölümleri, tahta listesi, Bugün, bölüm sekmeleri ve duyuru formu, genel arama | Deneme sunucusu (ayrı veri klasörü, 8797), başsız Edge; 1366 ve 390 px, açık/koyu, JavaScript açık ve kapalı; uydurma veri ve benzetilmiş ajanlar | Çalıştı |
 | **Yenilenen panel okul bilgisayarında, gerçek telefonda, ekran okuyucuyla ve gerçek tahtalarla** | — | **Denenmedi** |
 | **Gerçek ETAP tahtası** | — | İlk deneme 16.11.2026 (0.8.0): bulgular G1–G3, `docs/tasarim.md` §5.1. İkinci kısa deneme 18.11.2026 (0.14.0), yukarıda |
+| 0.20.0 okulda | 24 gerçek ETAP tahtası, 21.11.2026'ya kadar (kullanıcı bildirimi) | Sorunsuz çalıştı; 0.21.0'ın beş isteği bu kullanımdan çıktı |
+| Açılışta otomatik giriş (0.22.0) | Okulda bir gerçek ETAP tahtası, 27.11.2026 (kullanıcı bildirimi) | Çalıştı; §4'ün O4–O9'u denenmedi |
+| **0.21.0 sınıf başkanı anahtarı ve durum simgesi, 0.23.0 ETAP güncelleme koruması, 0.24.0 kilit ekranı ders özeti, 0.24.1 yerel soket sınırları** | — | **Gerçek ETAP'ta ve kurulu hizmette denenmedi** (§4.1, §4.2) |
 | Kurulum dosyasının başka bir bilgisayara kurulması | — | Denenmedi |
 | Gerçek kapatma / yeniden başlatma / uzaktan açma | — | Denenmedi (kapta benzetim) |
 
 ## 1. Sunucuyu kurun
 
-1. `tahta-kontrol-0.20.0-windows-kurulum.exe` dosyasını sunucu olacak
+1. `tahta-kontrol-<sürüm>-windows-kurulum.exe` dosyasını (ör. `tahta-kontrol-0.24.1-windows-kurulum.exe`) sunucu olacak
    idari bilgisayara kurun (yönetici izni ister). Kurucu sunucuyu **Windows hizmeti** olarak
    kaydedip başlatır (bilgisayar açılınca, oturum açılmadan çalışır), güvenlik duvarında 8788
    kapısını açar. Bitiş sayfasındaki metni okuyun (eski verinin taşınıp taşınmadığı orada yazar).

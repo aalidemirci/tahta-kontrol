@@ -1,6 +1,7 @@
 # Tahta Kontrol — tasarım
 
-Sürüm 0.5.0 · 16.11.2026
+İlk sürüm 0.5.0 · 16.11.2026 · 0.24.1'e kadar güncel (06.12.2026). Her bölüm, ilgili özelliğin geldiği sürümü
+başlığında ya da metninde yazar; sürüm notları `docs/surum-*.md`'dedir.
 
 ## 1. Amaç ve kapsam
 
@@ -1584,6 +1585,15 @@ kadar gün, varsayılan 14) daha taşır; Ayarlar ve Yedekler sayfası bunu yaza
 tahtadaki herhangi bir yerel süreç yoklama açıkken ekrandaki etiketleri alabilir (belirteç ve
 PIN yayına girmez; Unix soketine taşıma ayrı iş); PIN sınıf önünde girilir, gözetlenmeye karşı
 önlem kısa oturum ve deneme sınırıdır.
+
+**Yerel soket sınırları (0.24.1; `docs/surum-0.24.1.md`):** satır en çok 64 KB, başlamış ilk satır 3 sn içinde
+tamamlanmalı, aynı anda en çok 32 bağlantı. Kendini `arayuz: komut` diye tanıtan bağlantı yalnız `merhaba`,
+`ekran_durumu`, `yoklama_ac` ve `ariza` gönderebilir; sonradan ekran diye tanıtamaz. Ekran iletilerine oturum
+kimliği denetimi EKLENMEDİ: kilit kodunda, çevrimdışı açmada ya da kapatma iptalinde yanlış bir ret dersi rehin
+alır (kural 3). Unix soketine geçilmedi; aynı oturumdaki bir süreç ekran yardımcısıyla aynı kullanıcıdır ve onu
+zaten kapatabilir, kilit ekranı böyle bir sürece karşı koruma değildir. `ajan.json`, `durum.json` ve logo
+`ayar.atomik_yaz` ile yazılır (geçici dosya baştan 0600, `O_EXCL | O_NOFOLLOW`, `fsync`, `os.replace`, dizin
+`fsync`).
 
 Sonraya bırakılanlar (göç gerektirmez): e-Okul personel listesi (OOK01001R1) aktarımı
 (0.21.0'da geldi; yukarıda "Toplu öğretmen yükleme"); günlük ızgarada "programdaki öğretmenden farklı" işareti (Aşama 3

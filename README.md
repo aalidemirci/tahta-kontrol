@@ -2,6 +2,27 @@
 
 Kilit, duyuru, yoklama, sınav: okulun tahtaları tek panelde.
 
+Yerel geliştirme **0.24.1**: tahtadaki ajanın sağlamlaştırılması. Ajanın ekran yardımcısıyla konuştuğu yerel
+bağlantıya satır, süre ve bağlantı sayısı sınırı; kısa ömürlü yardımcı programlar (Yoklama Al kısayolu, arıza
+penceresi) yalnız kendi işlerini yapabilir. Tahtanın anahtarını ve kilit kodu özetini taşıyan dosyalar baştan
+yalnız yöneticinin okuyabileceği izinle ve diske indirilerek yazılır (tahta şalterden kapatılsa da bozulmaz).
+[Sürüm notları](docs/surum-0.24.1.md). Yayımlanmadı; gerçek tahtada denenmedi.
+
+**0.24.0** (4 Aralık 2026'da yayımlandı; 0.23.0'ı da içerir): kilit ekranında şimdiki ve sıradaki ders,
+isteğe bağlı olarak dersin öğretmeni (varsayılan kapalı); aSc'den aktarımda "dersleri sınıfın kendi dersliğinde
+de say" seçeneği. 0.23.0: tahtada ETAP güncellemesi kurulurken kapatma ve yeniden başlatma bekletilir (en çok
+30 dakika); güncelleme durumu tahta sayfasında ve envanterde görünür. Program ETAP'ı kendisi güncellemez.
+[0.24.0](docs/surum-0.24.0.md) · [0.23.0](docs/surum-0.23.0.md) sürüm notları. Kilit ekranının yeni düzeni ve
+güncelleme koruması gerçek ETAP tahtasında denenmedi.
+
+**0.22.0** (27 Kasım 2026'da yayımlandı): açılışta otomatik giriş — tahta açılınca ortak öğretmen hesabıyla
+kendiliğinden oturum açar (panelden ayarlanır; parola istenmez, yalnız kilit kodu ve açılışta kilit varken).
+Bir ETAP tahtasında denendi ve çalıştı. [Sürüm notları](docs/surum-0.22.0.md).
+
+**0.21.0**: sahadan beş istek — toplu öğretmen yükleme (aSc ya da e-Okul listesi), sınıf başkanı USB anahtarı
+(deneme; varsayılan kapalı), tahta numarası ve toplu adlandırma, Windows bildirim alanında durum simgesi, aSc
+içe aktarmada ikili eğitim ve şube düzeltmeleri. [Sürüm notları](docs/surum-0.21.0.md).
+
 Yerel geliştirme **0.20.0**: panel arayüzünün yeniden düzeninde 6. ve son aşama — genel arama. Yan menüde
 (telefonda üst çubuktaki büyüteçte) bir arama kutusu: sayfa, sekme, sık iş, ayar bölümü, tahta ve şube adı
 aranır; yazarken öneri verir, `/` tuşuyla açılır, JavaScript kapalıyken de çalışır. Sonuçlar role göre
@@ -59,11 +80,11 @@ Bu değişiklikler henüz kurulu sunucuya/istemciye dağıtılmadı.
 Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. İnternet
 gerektirmez; veri okulda kalır, dışarıya hiçbir şey gönderilmez.
 
-> **Durum: 0.20.0 yayımlandı; deneme aşamasında.** Debian 12 ve Pardus 25 masaüstünde denendi. Gerçek bir
-> Pardus ETAP tahtasında iki kısa deneme yapıldı: 0.8.0 (bulgular 0.9.0'da giderildi) ve 0.14.0 (yüzer düğme,
-> kilit ve ders yoklaması çalıştı). Bunlar kısa denemelerdir; derslerde günlerce kullanım değildir.
-> 0.15.0–0.20.0 yalnız yönetim panelini değiştirdi; yenilenen panel testlerle ve deneme sunucusunda uydurma
-> veriyle denendi, okul bilgisayarında, gerçek telefonda ve gerçek tahtalarla henüz denenmedi. Okul genelinde
+> **Durum: 0.24.0 yayımlandı; deneme aşamasında.** Debian 12 ve Pardus 25 masaüstünde denendi. Gerçek
+> Pardus ETAP tahtalarında: 0.8.0 ve 0.14.0 kısa denemeleri (yüzer düğme, kilit ve ders yoklaması çalıştı),
+> 0.20.0 bir okulda 24 tahtada kullanıldı, 0.22.0'ın otomatik girişi bir tahtada denendi. 0.21.0–0.24.0'ın
+> öteki yenilikleri (sınıf başkanı anahtarı, ETAP güncelleme koruması, kilit ekranındaki ders özeti) gerçek
+> tahtada henüz denenmedi. Okul genelinde
 > kullanmadan önce tek tahtada deneyin (`docs/saha-denemesi.md`). Tanıtım ve kılavuz:
 > [okulapp.org/tahta-kontrol](https://okulapp.org/tahta-kontrol/).
 

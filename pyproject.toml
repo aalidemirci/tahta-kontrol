@@ -23,6 +23,8 @@ package = false
 
 [tool.ruff]
 line-length = 110
+# Bilerek py311: sunucu 3.12'de çalışır ama tahta_ajan tahtanın kendi python3'üyle çalışır (Pardus ETAP 23,
+# Debian 12 tabanı: Python 3.11). 3.12'ye çekilirse UP kuralları ajana 3.11'de çalışmayan yazım önerir.
 target-version = "py311"
 extend-exclude = ["build", "dist"]
 
