@@ -51,7 +51,7 @@ jobs:
         if: runner.os == 'Linux'
         # Gizli dosyanın baştan 0600 ve O_NOFOLLOW açılması (0.24.1) yalnız POSIX'te sınanır; Linux'ta atlanırsa iş düşer.
         run: |
-          uv run --no-sync pytest -q -rs tests/test_ajan_yerel_soket.py -k bastan_0600 | tee posix.txt
+          uv run --no-sync pytest -q -rs "tests/test_ajan_yerel_soket.py::test_atomik_yaz_gizli_dosya_bastan_0600_ve_bag_izlenmez" | tee posix.txt
           grep -q "1 passed" posix.txt && ! grep -qi skipped posix.txt
 
   ekran:

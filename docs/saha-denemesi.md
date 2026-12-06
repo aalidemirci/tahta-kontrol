@@ -598,8 +598,9 @@ Güncelleyici'yi açın). Program bunu kendisi yapmaz.
 
 ### 4.2 Kilit ekranında şimdiki/sıradaki ders ve öğretmen adı; aSc "kendi dersliğinde de say" (0.24.0)
 
-**Önce tek tahtada bakın: kilit ekranının yeni düzeni hiçbir ekranda ölçülmedi** (geliştirme bilgisayarında
-Docker açılmadığı için Xvfb ölçümü yapılamadı; tasarım §12.5). 0.24.0 ajanını yalnız bir tahtaya kurun; öğretmen
+**Önce tek tahtada bakın: kilit ekranının yeni düzeni gerçek bir tahtada görülmedi.** 06.12.2026'dan beri GitHub
+üzerindeki otomatik denetimde sanal ekranda (Xvfb) dört çözünürlükte ölçülür ve sığdı; ama tahtanın yazı tipi ve
+pencere yöneticisi farklı olabilir (tasarım §12.5). 0.24.0 ajanını yalnız bir tahtaya kurun; öğretmen
 programı aktarılmış ve tahtanın şubesi tanımlı olmalı. Sorun görürseniz ajanı o tahtada eski sürüme döndürmek
 yeter; öbür tahtalar etkilenmez.
 

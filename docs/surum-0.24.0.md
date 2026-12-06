@@ -2,7 +2,8 @@
 
 4 Aralık 2026. GitHub'da v0.24.0 olarak yayımlandı (0.23.0'ı da içerir); okuldaki kurulu sunucu ve tahtalar
 değiştirilmedi. Denemeler
-uydurma veriyle yapıldı. **Kilit ekranının yeni düzeni hiçbir ekranda ölçülmedi** (aşağıda "Bilinen sınırlar");
+uydurma veriyle yapıldı. Kilit ekranının yeni düzeni yayım sırasında ölçülmedi; 06.12.2026'da otomatik denetimde sanal ekranda ölçüldü ve
+sığdı (aşağıda "Bilinen sınırlar");
 gerçek bir ETAP tahtasında denenmedi.
 
 ## Neden
@@ -130,10 +131,12 @@ Veritabanına göç eklenmedi (ayar `ayar` tablosunda, seçenek `program_eslesme
 
 ## Bilinen sınırlar
 
-- **Kilit ekranının yeni düzeni ölçülmedi.** Ekran ölçümü Debian kabında (Xvfb) yapılır; geliştirme
-  bilgisayarında Docker açılmadı. `scripts/ekran_olcum.py`'ye 11 yeni senaryo yazıldı ama hiç çalıştırılmadı.
-  Sığmama olasılığı en yüksek yer sol sütunun yüksekliğidir (saat, tarih, iki özet bloğu, kilit yazısı, program
-  kilidi gerekçesi). Dağıtmadan önce ölçülmeli ya da tek tahtada bakılmalıdır (`docs/saha-denemesi.md` §4.2).
+- **Kilit ekranının yeni düzeni yayım sırasında ölçülmedi** (geliştirme bilgisayarında Docker açılmadı). 06.12.2026'da
+  GitHub'daki otomatik denetime ekran ölçümü eklendi (Ubuntu, Xvfb + openbox, sistem GTK3): 1024x768, 1366x768,
+  1920x1080 ve 3840x2160'ta 11 yeni senaryonun hepsi sığdı, dakika değişince hiçbir şey oynamadı. Pay az: en dar
+  durum (program kilidi gerekçesi + USB satırı + ileti) 1366x768'de 767/768 px. Uzun ders ve öğretmen adları sağdaki
+  listede "…" ile kısalır, soldaki özette tam görünür (bilerek). Gerçek ETAP'ın yazı tipi ve pencere yöneticisiyle
+  bakılmadı: dağıtmadan önce tek tahtada bakılmalıdır (`docs/saha-denemesi.md` §4.2).
 - Öğretmen adı programdaki öğretmendir; değişiklik (nöbet, yerine giren) yansımaz.
 - Saat düzeltmesi yalnız "şimdiki ders" hesabındadır; program kilidi ve sınav zaten sunucu süreleriyle çalışır.
 - aSc seçeneği gerçek aSc dosyasıyla denenmedi (yalnız uydurma XML); okuldaki gerçek etkisi (N) görülmedi.

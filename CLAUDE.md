@@ -21,8 +21,8 @@ OLARAK sınıfın tek ana dersliğine de yazar; dolu saati ezmez; `program_esles
 uyarısı, yoklama önerisi ve sınıf başkanı anahtarının oda kısıtı (kural 37) o satırları da görür (§17 soru 171–172).
 Ajan DEĞİŞTİ (yetenek `gun_programi_ogretmen`, yeni ekran), göç YOK. Ayrıntılar VARSAYILDI (§17 soru 154–176).
 `docs/surum-0.24.0.md`. Testlerle denendi; bağımsız çok ajanlı incelemenin doğrulanan bulguları düzeltildi.
-**Kilit ekranının yeni düzeni ÖLÇÜLMEDİ** (Docker açılmadı; `scripts/ekran_olcum.py` senaryoları yazıldı,
-çalıştırılmadı); gerçek ETAP'ta ve gerçek aSc dosyasıyla denenmedi (saha denemesi §4.2, D1–D15). GitHub'da v0.24.0
+Kilit ekranının yeni düzeni yazılırken ölçülmedi (Docker açılmadı); 06.12.2026'dan beri CI'da (GitHub `ubuntu-latest`, Xvfb + openbox, sistem GTK3, DejaVu) dört çözünürlükte ölçülür; ilk ölçümde 11 `kilit-ders-*` senaryosunun hepsi sığdı, OYNADI yok (en dar: `kilit-ders-tam`
+1366x768'de 767/768 px). Gerçek ETAP'ta ve gerçek aSc dosyasıyla denenmedi (saha denemesi §4.2, D1–D15). GitHub'da v0.24.0
 olarak yayımlandı (04.12.2026, kullanıcı "Githuba gönder ve yayınla"; 0.23.0'ı da içerir, 0.23.0 ayrıca yayımlanmadı).
 
 Yerel geliştirme 0.23.0 (kullanıcı onayı 02.12.2026, "Evet, yaz"): **ETAP güncellemesine karşı kapatma koruması ve
@@ -185,7 +185,7 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
 - Durum: **0.24.1, GitHub'da yayımlandı (06.12.2026; ajanın yerel soket sınırları ve gizli dosyaların atomik yazımı;
   ajan değişti, göç yok; gerçek ETAP'ta denenmedi). 0.24.0, GitHub'da yayımlandı (04.12.2026; kilit ekranında şimdiki/sıradaki ders ve öğretmen adı — kural 41,
-  tasarım §12.5; aSc "kendi dersliğinde de say" — §12.3; ajan değişti, göç yok; kilit ekranı düzeni ÖLÇÜLMEDİ,
+  tasarım §12.5; aSc "kendi dersliğinde de say" — §12.3; ajan değişti, göç yok; kilit ekranı düzeni CI'da Xvfb'de ölçüldü ve sığdı,
   gerçek ETAP'ta denenmedi). 0.23.0 (02.12.2026; ayrı yayımlanmadı, v0.24.0'ın içinde; ETAP güncellemesi: kapatma koruması ve durum raporu, kural 40,
   tasarım §9.0; ajan değişti, göç yok; gerçek ETAP'ta denenmedi). 0.22.0, GitHub'da yayımlandı
   (27.11.2026); otomatik giriş okulda bir tahtada denendi ve çalıştı.**
@@ -614,7 +614,8 @@ scripts/durum_simgeleri.py  durum simgelerini üretir (0.21.0; saf Python ICO, P
 scripts/ekran_olcum.py  Docker/Xvfb'de her tahta sayfasının ekrana sığıp sığmadığını ölçer (uydurma veri); 0.14.0:
                 yoklama senaryoları (yk-secim-*, yk-liste-*), kaydırmasızlık ve dokunma ölçüsü denetimi, `--yalniz`;
                 0.24.0: `kilit-ders-*` (11 senaryo) ve `ders_ozeti_denetle` (blok sayısı, kesik metin, dakika değişince
-                OYNADI); `kilit-program-*` 09:05'e sabit. YAZILDI, HİÇ ÇALIŞTIRILMADI (Docker açılmadı)
+                OYNADI); `kilit-program-*` 09:05'e sabit. CI'da `ekran` işi (`.github/workflows/dogrulama.yml`) dört
+                çözünürlükte BÜTÜN senaryoları ve `--ariza`'yı çalıştırır; TAŞTI/OYNADI işi düşürür, görüntüler iş çıktısıdır
   __main__.py   komut satırı; `tahta-ajan yoklama` ("Yoklama Al" kısayolu) servise yoklama_ac yollar;
                 `tahta-ajan ariza` (pencere), `tahta-ajan sunucu ADRES` (parmak izi tutarsa yazar)
   ayar.py       yapılandırma, varsayılan tahta paleti, logonun servis tarafında saklanması, adres doğrulama/sırası
@@ -1008,8 +1009,10 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
 - **Kilit ekranında süren ders kalın yazıyla vurgulanmaz, özet etiketlerinin sabit eni kaldırılmaz (0.24.0):** kalın
   yazı satır enini, serbest etiket sütun enini değiştirir; dakika değişince tuş takımı ve düğmeler oynar. Vurgu arka
   plan şerididir (`#gunluk-program-satir.simdi`), özet blokları `set_width_chars(38/46)` + en çok iki satırdır.
-  **Bu düzen hiçbir ekranda ölçülmedi** (0.24.0 yazılırken Docker açılmadı): kilit sayfasına dokunmadan önce
-  `scripts/ekran_olcum.py --yalniz kilit`'i dört çözünürlükte çalıştır; "TAŞTI"/"OYNADI" çıkarsa önce onu düzelt.
+  Düzen CI'ın `ekran` işinde dört çözünürlükte ölçülür (06.12.2026 ilk ölçüm: hepsi sığdı). Pay yoktur:
+  `kilit-ders-tam` (program kilidi gerekçesi + USB satırı + ileti) 1366x768'de 767/768 px ister; sol sütuna ya da
+  program kutusuna satır eklersen önce CI'daki ölçüme bak. Ölçüm gerçek ETAP'ın yazı tipini ve pencere yöneticisini
+  (Muffin) BİLMEZ; Xvfb'de sığan düzen tahtada yine bakılmalıdır.
 - **Saat farkında önce oynama payı, sonra ölü bölge (0.24.0):** `gun_programi.saat_farki` önce 30 sn'lik oynama
   payını (eski değer kalır), sonra 90 sn'lik ölü bölgeyi (0 sayılır) uygular. Sırayı çevirme: sınırdaki fark her
   yanıtta 0 ile 90 arasında gidip gelir ve özet titrer. Fark gün sarmasıyla −43200…43200'e indirilir (gece yarısı).
