@@ -149,6 +149,16 @@ USB_ILETI_SN = 8
 USB_PIN_BOSTA_SN = 90
 # Ekran sayılmayan yerel bağlantılar: kitaplığı olmayan yardımcı ("yok") ve kısa ömürlü komut istemcisi.
 GORUNMEZ_ARAYUZ = (None, "yok", "komut")
+# Yerel soket sınırları (0.24.1): ekran yardımcısının en büyük iletisi birkaç KB'tır (arıza açıklaması 300
+# karakter, gözetmen listesi). Sınırı aşan satır ya da 3 sn'de tamamlanmayan ilk satır bağlantıyı kapatır;
+# eşzamanlı bağlantı sayısı sınırlıdır (root servis bellek ya da dosya tanıtıcısı tüketilerek düşürülmesin).
+YEREL_SATIR_EN_COK = 64 * 1024
+YEREL_BAGLANTI_EN_COK = 32
+YEREL_ILK_SATIR_SN = 3
+# Kısa ömürlü komut istemcisinin (`arayuz: komut`: "Yoklama Al" kısayolu, arıza penceresi) gönderebileceği
+# iletiler. Kilit kodu, duyuru/kapatma/temizlik iptali, çevrimdışı açma, gözetmen ve yoklama adımları yalnız
+# ekran yardımcısından gelir.
+KOMUT_ILETILERI = ("merhaba", "ekran_durumu", "yoklama_ac", "ariza")
 
 
 class Servis:
@@ -273,6 +283,7 @@ class Servis:
         self.olaylar: list[str] = ilk_olaylar
         self.ekranlar: dict[int, dict] = {}  # istemci no -> {"gonder": işlev, "bilgi": {...}}
         self._ekran_no = 0
+        self._yerel_baglanti = 0  # yerel sokette o an açık bağlantı sayısı (YEREL_BAGLANTI_EN_COK)
         self.hatali_deneme = 0
         self.bekleme_bitis = 0.0
         self._son_cevrimdisi = None
@@ -1962,12 +1973,27 @@ class Servis:
         }
 
     # ---- ekran yardımcısından gelenler -------------------------------------
+    def _komut_istemcisi(self, no: int) -> bool:
+        """Bağlantı kendini kısa ömürlü komut istemcisi olarak tanıttı mı (ilk satırda `arayuz: komut`)?"""
+        with self.kilit:
+            ekran = self.ekranlar.get(no)
+            return ekran is not None and (bool(ekran.get("komut")) or ekran["bilgi"].get("arayuz") == "komut")
+
     def ekran_mesaji(self, no: int, mesaj: dict):
         tur = mesaj.get("tur")
+        if (
+            isinstance(tur, str) and tur not in KOMUT_ILETILERI
+            and not tur.startswith(("yerel_", "usb_kilit_ac", "usb_pin"))  # bunlar kendi reddini yanıtlar
+            and self._komut_istemcisi(no)
+        ):  # fmt: skip
+            gunluk.warning("Yerel ileti reddedildi (no %s): komut istemcisi bu iletiyi gönderemez.", no)
+            return
         if tur in ("merhaba", "ekran_durumu"):
             with self.kilit:
                 if no in self.ekranlar:
                     bilgi = {k: v for k, v in mesaj.items() if k not in ("tur", "oturum_baslangic")}
+                    if self.ekranlar[no].get("komut"):
+                        bilgi["arayuz"] = "komut"  # komut istemcisi sonradan kendini ekran diye tanıtamaz
                     self.ekranlar[no]["bilgi"].update(bilgi)
             if tur == "merhaba" and mesaj.get("arayuz") not in GORUNMEZ_ARAYUZ and self._etkin_oturumdan(no):
                 self._oturum_gor(mesaj.get("oturum_baslangic"))
@@ -3079,16 +3105,52 @@ class Servis:
                     except OSError:
                         pass
 
+                with servis.kilit:
+                    if servis._yerel_baglanti >= YEREL_BAGLANTI_EN_COK:
+                        dolu = True
+                    else:
+                        dolu = False
+                        servis._yerel_baglanti += 1
+                if dolu:
+                    gunluk.warning("Yerel bağlantı reddedildi: en çok %s eşzamanlı bağlantı.", YEREL_BAGLANTI_EN_COK)
+                    return
+                try:
+                    self._isle(gonder)
+                finally:
+                    with servis.kilit:
+                        servis._yerel_baglanti -= 1
+
+            def _satir(self) -> bytes | None:
+                """Bir satır okur; YEREL_SATIR_EN_COK'u aşan satırda None (bağlantı kapatılır)."""
+                satir = self.rfile.readline(YEREL_SATIR_EN_COK + 1)
+                if len(satir) > YEREL_SATIR_EN_COK:
+                    gunluk.warning("Yerel bağlantı kapatıldı: satır %s baytı aşıyor.", YEREL_SATIR_EN_COK)
+                    return None
+                return satir
+
+            def _isle(self, gonder):
                 # İlk satır beklenir (yardımcılar bağlanır bağlanmaz "merhaba" yollar): kısa ömürlü komut
                 # istemcisi (`arayuz: komut`, A5) kendini tanıtır ve ona durum yayını hiç gitmez. 3 sn
                 # içinde satır gelmezse bağlantı ekran yardımcısı sayılır (eski davranış).
                 ilk = None
                 try:
-                    if select.select([self.request], [], [], 3)[0]:
-                        ilk = json.loads(self.rfile.readline().decode("utf-8") or "null")
+                    if select.select([self.request], [], [], YEREL_ILK_SATIR_SN)[0]:
+                        # Gelen ilk satır 3 sn içinde tamamlanmalı: yarım satırla bağlantıyı tutan süreç iş parçacığını
+                        # sonsuza dek bekletmesin. Yardımcılar "merhaba"yı tek parça hemen yollar.
+                        self.request.settimeout(YEREL_ILK_SATIR_SN)
+                        try:
+                            satir = self._satir()
+                        finally:
+                            self.request.settimeout(None)
+                        if satir is None:
+                            return
+                        ilk = json.loads(satir.decode("utf-8") or "null")
+                except TimeoutError:
+                    gunluk.warning("Yerel bağlantı kapatıldı: ilk satır 3 sn'de tamamlanmadı.")
+                    return
                 except (OSError, ValueError):
                     ilk = None
-                komut = isinstance(ilk, dict) and ilk.get("tur") == "merhaba" and ilk.get("arayuz") == "komut"
+                komut =isinstance(ilk, dict) and ilk.get("tur") == "merhaba" and ilk.get("arayuz") == "komut"
                 # Bağlananın kullanıcı kimliği çekirdekten okunur (yardımcının kendi beyanına güvenilmez):
                 # oturum temizliği pencere adımını yalnız temizlenen oturumun yardımcısına yollar.
                 try:
@@ -3098,7 +3160,9 @@ class Servis:
                 with servis.kilit:
                     servis._ekran_no += 1
                     no = servis._ekran_no
-                    servis.ekranlar[no] = {"gonder": gonder, "bilgi": {"arayuz": "komut"} if komut else {}, "uid": uid}
+                    servis.ekranlar[no] = {
+                        "gonder": gonder, "bilgi": {"arayuz": "komut"} if komut else {}, "uid": uid, "komut": komut,
+                    }  # fmt: skip
                     kilit_metni = "kilitli" if servis.kilitli else "açık"
                 if not komut:
                     # Saha tanılaması (G2): oturum açılınca yardımcının bağlanıp bağlanmadığı ve o anki kilit
@@ -3113,7 +3177,10 @@ class Servis:
                         gonder(servis.gorunum())
                     if isinstance(ilk, dict):
                         servis.ekran_mesaji(no, ilk)
-                    for satir in self.rfile:
+                    while True:
+                        satir = self._satir()
+                        if not satir:  # bağlantı kapandı ya da satır sınırı aşıldı
+                            break
                         try:
                             mesaj = json.loads(satir.decode("utf-8"))
                         except ValueError:

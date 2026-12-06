@@ -55,13 +55,48 @@ def _json_oku(yol: Path) -> dict:
     return veri if isinstance(veri, dict) else {}
 
 
-def _json_yaz(yol: Path, veri: dict, gizli: bool) -> None:
+def atomik_yaz(yol: Path, icerik: bytes, gecici: Path, gizli: bool) -> None:
+    """Dosyayı elektrik kesintisine ve okumaya karşı güvenli yazar.
+
+    Geçici dosya baştan 0600 (gizli) ya da 0644 izniyle, O_EXCL + O_NOFOLLOW ile açılır: gizli içerik hiçbir an
+    başkasınca okunabilir izinle diskte durmaz (önce yazıp sonra chmod etmek kısa bir pencere bırakıyordu) ve
+    sembolik bağ izlenmez. Veri fsync'le diske indikten sonra os.replace yapılır, ardından dizin de fsync'lenir:
+    tahta şalterden kapatılsa da ajan.json/durum.json yarım ya da boş kalmaz (ajan.json boşalırsa tahtanın
+    anahtarı gider ve tahta sunucudan kopar).
+    """
     yol.parent.mkdir(parents=True, exist_ok=True)
-    gecici = yol.with_suffix(".yeni")
-    gecici.write_text(json.dumps(veri, ensure_ascii=False, indent=1), encoding="utf-8")
-    if gizli and not _windows():
-        os.chmod(gecici, 0o600)
+    try:
+        os.unlink(gecici)  # önceki yarım yazımdan kalan (ya da yerine konmuş bağ): O_EXCL için temizlenir
+    except FileNotFoundError:
+        pass
+    bayrak = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    fd = os.open(gecici, bayrak, 0o600 if gizli else 0o644)
+    try:
+        with os.fdopen(fd, "wb") as dosya:
+            dosya.write(icerik)
+            dosya.flush()
+            os.fsync(dosya.fileno())
+    except BaseException:
+        try:
+            os.unlink(gecici)
+        except OSError:
+            pass
+        raise
     os.replace(gecici, yol)
+    if not _windows():
+        try:
+            dizin = os.open(yol.parent, os.O_RDONLY)
+            try:
+                os.fsync(dizin)
+            finally:
+                os.close(dizin)
+        except OSError:
+            pass  # dizin fsync'i destekleyen dosya sistemi yoksa veri yine yerindedir
+
+
+def _json_yaz(yol: Path, veri: dict, gizli: bool) -> None:
+    icerik = json.dumps(veri, ensure_ascii=False, indent=1).encode("utf-8")
+    atomik_yaz(yol, icerik, yol.with_suffix(".yeni"), gizli)
 
 
 def oku() -> dict:
@@ -219,12 +254,7 @@ def logo_oku() -> bytes | None:
 
 def logo_yaz(veri: bytes) -> None:
     yol = logo_yolu()
-    yol.parent.mkdir(parents=True, exist_ok=True)
-    gecici = yol.with_name("logo.yeni")
-    gecici.write_bytes(veri)
-    if not _windows():
-        os.chmod(gecici, 0o600)
-    os.replace(gecici, yol)
+    atomik_yaz(yol, veri, yol.with_name("logo.yeni"), gizli=True)
 
 
 def logo_sil() -> None:

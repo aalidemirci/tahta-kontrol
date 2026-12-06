@@ -165,10 +165,18 @@ if sunucular:
 if eski.get("parmak_izi") == yeni["parmak_izi"] and eski.get("tahta_id"):
     yeni["tahta_id"] = eski["tahta_id"]
     yeni["anahtar"] = eski.get("anahtar", "")
-with open(yol + ".yeni", "w", encoding="utf-8") as dosya:
+# Gecici dosya bastan 0600 acilir (anahtar hicbir an herkese okunur durmaz), bag izlenmez, diske indirilir.
+gecici = yol + ".yeni"
+try:
+    os.unlink(gecici)
+except FileNotFoundError:
+    pass
+fd = os.open(gecici, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+with os.fdopen(fd, "w", encoding="utf-8") as dosya:
     json.dump(yeni, dosya)
-os.chmod(yol + ".yeni", 0o600)
-os.replace(yol + ".yeni", yol)
+    dosya.flush()
+    os.fsync(dosya.fileno())
+os.replace(gecici, yol)
 PY
 
 echo "Paket kuruluyor."

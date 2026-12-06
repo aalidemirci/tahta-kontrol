@@ -82,7 +82,10 @@ def logo_yaz(veri: bytes) -> None:
     hedef = logo_yolu()
     hedef.parent.mkdir(parents=True, exist_ok=True)
     gecici = hedef.with_name("logo.yeni")
-    gecici.write_bytes(veri)
+    with open(gecici, "wb") as dosya:
+        dosya.write(veri)
+        dosya.flush()
+        os.fsync(dosya.fileno())  # elektrik kesilirse yarım logo dosyası kalmasın
     os.replace(gecici, hedef)
 
 

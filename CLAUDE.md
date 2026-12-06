@@ -1,5 +1,12 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.24.1 (kullanıcı isteği 06.12.2026, bağımsız incelemenin 1. ve 2. bulgusu): ajanın yerel soketinde
+satır sınırı 64 KB, yarım ilk satıra 3 sn, en çok 32 bağlantı; komut istemcisi (`arayuz: komut`) yalnız
+`KOMUT_ILETILERI`'ni gönderir (kilit kodu vb. reddedilir, sonradan ekran diye tanıtamaz). Gizli dosyalar
+`ayar.atomik_yaz` ile baştan 0600 + `O_EXCL|O_NOFOLLOW` + fsync (ajan.json, durum.json, logo; `kur.sh` de).
+Oturum kimliği denetimi ekran iletilerine EKLENMEDİ (yanlış ret kural 3'ü bozar). Ajan değişti, göç yok.
+`docs/surum-0.24.1.md`. Yalnız Windows'ta testlerle denendi (POSIX izin testi atlandı); yayımlanmadı.
+
 Yerel geliştirme 0.24.0 (kullanıcı isteği 04.12.2026, "Kilit ekranı dersi"): üç parça.
 (1) **Kilit ekranında ŞİMDİ / SIRADAKİ ders özeti** (`ekran.ders_ozeti`; sol sütunda saatin altında; süren dersin
 satırı şeritle vurgulu). Tahtanın saati yanlış olabilir: sunucu `gun_programi.saat_sn` yollar, ajan farkı bellekte
