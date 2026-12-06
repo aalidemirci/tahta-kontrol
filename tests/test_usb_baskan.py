@@ -22,6 +22,7 @@ from test_yoklama import (  # noqa: F401
     hazir,
     ogrenci_id,
     ogrenci_yukle,
+    pin_metinde,
     tum_metin,
 )
 from yardimci import an, bekle, gir, ileti, kullanici_ekle, sorgu, tahta_ekle
@@ -183,7 +184,7 @@ def test_tek_sube_uretimi_pusula_ve_duz_dosya(panel, tahta, usb_hazir):
     satir = sorgu("SELECT * FROM usb_anahtar")[0]
     assert (satir["sahip_turu"], satir["sube"], satir["kullanici_id"], satir["ogretmen_id"]) == ("sube", "10/A", None, None)
     assert satir["pin_ozet"].startswith("scrypt$") and satir["etiket"] == "Deneme"
-    assert pinler[0] not in tum_metin()
+    assert not pin_metinde(pinler[0])
     kayitlar = [s["ayrinti"] for s in sorgu("SELECT ayrinti FROM kayit WHERE islem LIKE 'USB anahtar %'")]
     assert any("şube 10/A (başkan)" in k for k in kayitlar)
 

@@ -10,7 +10,17 @@ import sqlite3
 from datetime import date
 
 import pytest
-from test_yoklama import ajan, ayar_kaydet, baslat, hazir, ogrenci_id, ogretmen_ekle, pin_uret, tum_metin  # noqa: F401
+from test_yoklama import (  # noqa: F401
+    ajan,
+    ayar_kaydet,
+    baslat,
+    hazir,
+    ogrenci_id,
+    ogretmen_ekle,
+    pin_metinde,
+    pin_uret,
+    tum_metin,
+)
 from yardimci import an, bekle, gir, ileti, kimlik, kullanici_ekle, sorgu, tahta_ekle, yeni_ajan_durumu
 
 from tahta_sunucu import sinav, vt
@@ -131,7 +141,7 @@ def test_usb_uretim_satiri_indirmeden_once_yazilmaz(panel, tahta, usb_hazir):
     assert indirme.headers["content-type"] == "application/octet-stream"
     satir = sorgu("SELECT * FROM usb_anahtar")[0]
     assert satir["sahip_turu"] == "kullanici" and satir["pin_ozet"].startswith("scrypt$") and satir["durum"] == "etkin"
-    assert pin not in tum_metin()
+    assert not pin_metinde(pin)
 
 
 def test_usb_indirme_tek_seferlik_ve_bes_dakika(panel, tahta, usb_hazir, saat):

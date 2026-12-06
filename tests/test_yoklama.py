@@ -102,6 +102,12 @@ def tum_metin() -> str:
         return "\n".join(repr(tuple(s)) for t in tablolar for s in b.execute(f"SELECT * FROM {t}"))
 
 
+def pin_metinde(pin: str) -> bool:
+    """PIN veritabanında AYRI bir değer olarak geçiyor mu? Özet ve belirteç (onaltılık, base64) içindeki rastlantısal
+    altı rakam sayılmaz: rastgele PIN uzun özet metninde ara sıra kendiliğinden geçiyordu (CI, 06.12.2026)."""
+    return re.search(rf"(?<![0-9A-Za-z+/]){re.escape(pin)}(?![0-9A-Za-z+/=])", tum_metin()) is not None
+
+
 def ders_saatleri_yaz(gun: int = 0, devre: str = "normal", saatler=None) -> None:
     saatler = saatler or [("08:20", "09:00"), ("09:10", "09:50"), ("10:00", "10:40"), ("10:50", "11:30")]
     with vt.islem() as b:
@@ -170,11 +176,11 @@ def test_yoklama_kapaliyken_ajan_uclari_409_doner(panel, tahta):
 def test_pin_uretimi_ozeti_saklar_duz_pini_saklamaz(panel, tahta, hazir):
     pin = hazir["pin"]
     assert len(pin) == 6 and pin.isdigit()
-    assert pin not in tum_metin()
+    assert not pin_metinde(pin)
     yanit = panel.post("/ogretmenler", data={"eylem": "pin_uret", "id": str(hazir["ogretmen_id"])})
     yeni = re.search(r'class="pusula-pin">(\d{3}) (\d{3})<', yanit.text).expand(r"\1\2")
     assert yanit.headers["cache-control"] == "no-store" and "location" not in yanit.headers
-    assert yeni not in tum_metin() and "pin" not in str(yanit.url).lower().split("?")[-1]
+    assert not pin_metinde(yeni) and "pin" not in str(yanit.url).lower().split("?")[-1]
     assert sorgu("SELECT pin_ozet FROM ogretmen_pin")[0]["pin_ozet"].startswith("scrypt$")
 
 
