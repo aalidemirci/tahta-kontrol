@@ -5,7 +5,7 @@ satır sınırı 64 KB, yarım ilk satıra 3 sn, en çok 32 bağlantı; komut is
 `KOMUT_ILETILERI`'ni gönderir (kilit kodu vb. reddedilir, sonradan ekran diye tanıtamaz). Gizli dosyalar
 `ayar.atomik_yaz` ile baştan 0600 + `O_EXCL|O_NOFOLLOW` + fsync (ajan.json, durum.json, logo; `kur.sh` de).
 Oturum kimliği denetimi ekran iletilerine EKLENMEDİ (yanlış ret kural 3'ü bozar). Ajan değişti, göç yok.
-`docs/surum-0.24.1.md`. Yalnız Windows'ta testlerle denendi (POSIX izin testi atlandı). GitHub'da v0.24.1 olarak
+`docs/surum-0.24.1.md`. Windows'ta testlerle denendi; POSIX izin testi 06.12.2026'dan beri Ubuntu CI'da atlanmadan geçer. GitHub'da v0.24.1 olarak
 yayımlandı (06.12.2026, kullanıcı "Evet, yayınla"; dosyalar indir.okulapp.org'da, okulapp.org kartı güncel).
 
 Yerel geliştirme 0.24.0 (kullanıcı isteği 04.12.2026, "Kilit ekranı dersi"): üç parça.

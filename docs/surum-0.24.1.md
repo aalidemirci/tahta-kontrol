@@ -53,7 +53,8 @@ Programın bağımsız bir incelemesi (06.12.2026) iki bulguyu öncelikli saydı
 - 32 bağlantı sınırını dolduran bir süreç, yeni açılan ekran yardımcısının bağlanmasını engelleyebilir. Sınır
   olmadan da dosya tanıtıcıları tükenerek aynı sonuç (ve sunucu bağlantısının kopması) olurdu.
 - 0600 izni ve sembolik bağın izlenmemesi testi yalnız POSIX'te çalışır; bu sürüm Windows'ta yazıldı ve o test
-  burada atlandı (Docker açık değildi). Gerçek ETAP'ta denenmedi.
+  orada atlandı. 06.12.2026'dan beri CI'da (GitHub `ubuntu-latest`) ayrı adımda atlanmadan geçer; atlanırsa iş
+  düşer. Gerçek ETAP'ta denenmedi.
 
 ## Ajan, göç
 
