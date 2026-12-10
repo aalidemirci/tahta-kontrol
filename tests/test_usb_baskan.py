@@ -492,6 +492,27 @@ def test_iptal_oturumu_dusurur(panel, tahta, baskan_hazir):
     assert usb(tahta, h["basliklar"], "tani", h["anahtar"]).json()["neden"] == "iptal"
 
 
+def test_iptal_edilen_anahtar_kime_ait_olursa_olsun_calismaz(panel, tahta, baskan_hazir):
+    """Kullanıcı kararı 10.12.2026 (§17 soru 134): idare, öğretmen ya da şube anahtarı — iptal edilen hiçbir uçta çalışmaz."""
+    h = baskan_hazir
+    idare, _ = anahtar_al(panel)
+    ogretmen, _ = anahtar_al(panel, "ogretmen", h["ogretmen_id"])
+    anahtarlar = [idare, ogretmen, h["anahtar"]]
+    for a in anahtarlar:
+        anahtar_id = sorgu("SELECT id FROM usb_anahtar WHERE kimlik = ?", a["kimlik"])[0]["id"]
+        panel.post("/usb-anahtarlar", data={"eylem": "iptal", "id": str(anahtar_id)})
+    assert sorgu("SELECT COUNT(*) AS n FROM usb_anahtar WHERE durum = 'iptal'")[0]["n"] == 3
+    for a in anahtarlar:
+        for uc in ("tani", "yoklama", "kilit_ac"):
+            yanit = usb(tahta, h["basliklar"], uc, a, pin="000000")
+            assert yanit.status_code == 410 and yanit.json()["neden"] == "iptal", (uc, yanit.text)
+    # Başkan ayarı sonradan kapatılsa da iptal edilen şube anahtarı "iptal" olarak reddedilir.
+    with vt.islem() as b:
+        vt.ayar_yaz(b, ua.AYAR_ANAHTARI, {**ua.ayar_al(b), "baskan": False})
+    assert usb(tahta, h["basliklar"], "tani", h["anahtar"]).json()["neden"] == "iptal"
+    assert sorgu("SELECT COUNT(*) AS n FROM yoklama_belirtec")[0]["n"] == 0
+
+
 # ---- panel görünümü --------------------------------------------------------------------------------------------------
 def test_panelde_sinif_baskani_olarak_gorunur(panel, tahta, baskan_hazir):
     h = baskan_hazir

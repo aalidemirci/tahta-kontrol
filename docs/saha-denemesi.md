@@ -60,7 +60,8 @@ Amaç: yazılımı tek bir tahtada deneyip Pardus ETAP hakkındaki varsayımlar�
 | **Gerçek ETAP tahtası** | — | İlk deneme 16.11.2026 (0.8.0): bulgular G1–G3, `docs/tasarim.md` §5.1. İkinci kısa deneme 18.11.2026 (0.14.0), yukarıda |
 | 0.20.0 okulda | 24 gerçek ETAP tahtası, 21.11.2026'ya kadar (kullanıcı bildirimi) | Sorunsuz çalıştı; 0.21.0'ın beş isteği bu kullanımdan çıktı |
 | Açılışta otomatik giriş (0.22.0) | Okulda bir gerçek ETAP tahtası, 27.11.2026 (kullanıcı bildirimi) | Çalıştı; §4'ün O4–O9'u denenmedi |
-| **0.21.0 sınıf başkanı anahtarı ve durum simgesi, 0.23.0 ETAP güncelleme koruması, 0.24.0 kilit ekranı ders özeti, 0.24.1 yerel soket sınırları** | — | **Gerçek ETAP'ta ve kurulu hizmette denenmedi** (§4.1, §4.2) |
+| Son sürüm okulda (v0.24.1 olduğu varsayıldı; kullanıcı "güncellemeler" dedi, sürüm numarası vermedi) | 24 gerçek ETAP tahtası, 07.12.2026 Pazartesi'den beri (kullanıcı bildirimi, 10.12.2026) | Sorunsuz çalışıyor. §4.1 (E1–E9) ve §4.2 (D1–D15) adımları tek tek işaretlenmedi; sınıf başkanı anahtarının açılıp açılmadığı bildirilmedi |
+| **0.21.0 sınıf başkanı anahtarı ve durum simgesi, 0.23.0 ETAP güncelleme koruması, 0.24.0 kilit ekranı ders özeti, 0.24.1 yerel soket sınırları — adım adım** | — | **Okulda kurulu ve genel olarak sorunsuz (yukarıda); özelliklere özgü adımlar tek tek denenmedi** (§4.1, §4.2) |
 | Kurulum dosyasının başka bir bilgisayara kurulması | — | Denenmedi |
 | Gerçek kapatma / yeniden başlatma / uzaktan açma | — | Denenmedi (kapta benzetim) |
 

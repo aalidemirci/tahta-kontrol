@@ -189,8 +189,11 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
   gerçek ETAP'ta denenmedi). 0.23.0 (02.12.2026; ayrı yayımlanmadı, v0.24.0'ın içinde; ETAP güncellemesi: kapatma koruması ve durum raporu, kural 40,
   tasarım §9.0; ajan değişti, göç yok; gerçek ETAP'ta denenmedi). 0.22.0, GitHub'da yayımlandı
   (27.11.2026); otomatik giriş okulda bir tahtada denendi ve çalıştı.**
-  21.11.2026'da okulda 0.20.0 kuruluydu (24 ETAP tahtası); 0.22.0 denemesinin hangi sunucuyla yapıldığı
-  ve okulda şu an hangi sürümün kurulu olduğu bildirilmedi. 0.22.0: açılışta otomatik giriş (kural 39, tasarım §5.2;
+  **10.12.2026 kullanıcı bildirimi: güncellemeler 07.12.2026 Pazartesi'den beri okuldaki 24 ETAP tahtasında kurulu
+  ve sorunsuz çalışıyor** (sürüm numarası söylenmedi; son yayım v0.24.1; özelliklere özgü saha adımları — E1–E9,
+  D1–D15 — tek tek işaretlenmedi). Aynı gün: iptal edilen USB anahtar kime ait olursa olsun çalışmaz (§17 soru 134
+  kapandı; kod zaten böyleydi, testle sabitlendi); sınıf başkanı anahtarı yoklama hizmetini öğretmenlere yaymadan
+  önceki bir pilottur, temel kullanım yolu değildir (soru 135'e not). 21.11.2026'da okulda 0.20.0 kuruluydu. 0.22.0: açılışta otomatik giriş (kural 39, tasarım §5.2;
   ajan değişti, göç yok; bir ETAP tahtasında denendi, çalıştı; O4–O9 açık). 0.21.0: sahadan beş talep — toplu öğretmen yükleme, sınıf başkanı USB anahtarı (kural 37),
   tahta numarası ve toplu adlandırma, bildirim alanı durum simgesi, aSc ikili eğitim/I-İ/zil önerisi/şube bilgisi.
   Yalnız sunucu değişti, ajan değişmedi. Testlerle, başsız tarayıcıyla ve gerçek dosyalarla yerelde denendi; gerçek

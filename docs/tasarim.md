@@ -2609,10 +2609,16 @@ kararıdır):
     takılırsa konum izi birikebilir. Seçenekler:
     - yalnız dokunuşla başlayan uçlarda yazmak;
     - yıl sonunda silmek yerine iptal edip iptal edilmiş şube anahtarını kayıtsız reddetmek.
-    **Değiştirilmedi; soru açıktır.**
+    **Kapandı (kullanıcı kararı 10.12.2026): "iptal edilen USB kime ait olursa olsun çalışmasın."** Kod
+    0.11.0'dan beri böyledir: `usb_anahtar.tani` iptali sahip türüne (idare, öğretmen, şube) ve başkan ayarına
+    bakmadan önce denetler; tanıma, yoklama ve kilit açma 410 `iptal` döner. Karar
+    `test_iptal_edilen_anahtar_kime_ait_olursa_olsun_calismaz` ile sabitlendi. Reddin işlem kaydına yazılması
+    değişmedi (kullanıcı ayrıca istemedi).
 135. **Aydınlatma (başkan):** okulun aydınlatma metni, ders yoklamasının sınıf başkanınca tahtadan alınmasını ve
     öğrencinin arkadaşlarının devam verisini okul adına işlemesini kapsıyor mu? Velilere bilgi verilecek mi?
-    (Soru 33 ve 68'in devamı; dayanak §18.)
+    (Soru 33 ve 68'in devamı; dayanak §18.) Kullanıcı 10.12.2026: başkan anahtarı, yoklama hizmetini
+    öğretmenlere yaymadan önce denemek için eklenen bir **pilottur**; temel kullanım yolu olarak düşünülmüyor
+    (varsayılan kapalı kalır). Aydınlatma sorusu, ayar okulda açılırsa yine yanıtlanmalıdır; açıktır.
 
 Otomatik giriş (0.22.0, §5.2). Kullanıcı "sunucudan ayarlansın" dedi (27.11.2026); ayrıntılar önerildiği gibi
 **varsayıldı**, kullanıcı ayrıca yanıtlamadı:
