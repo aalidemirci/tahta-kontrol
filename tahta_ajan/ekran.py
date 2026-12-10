@@ -151,11 +151,11 @@ STIL_OLCU = b"""
 #duyuru-metin.uzun { font-size: 40px; }
 #duyuru-metin.cok-uzun { font-size: 32px; }
 #duyuru-ust { font-size: 34px; font-weight: 600; }
-#duran-kutu { border-left-width: 6px; border-left-style: solid; padding: 8px 0px 8px 36px; }
-#duran-baslik { font-size: 40px; font-weight: 700; }
-#duran-metin { font-size: 36px; }
-#duran-metin.orta { font-size: 30px; }
-#duran-metin.kucuk { font-size: 26px; }
+#duran-kutu { border-left-width: 6px; border-left-style: solid; padding: 8px 0px 8px 24px; }
+#duran-baslik { font-size: 34px; font-weight: 700; }
+#duran-metin { font-size: 30px; }
+#duran-metin.orta { font-size: 26px; }
+#duran-metin.kucuk { font-size: 22px; }
 #duran-gezgin button { font-size: 22px; padding: 4px 14px; }
 #duran-sayfa { font-size: 24px; }
 #kapatma-baslik { font-size: 64px; font-weight: 700; }
@@ -807,14 +807,20 @@ KILIT_OZET_BASLIK_ENI = 38  # şimdiki/sıradaki ders bloğunun başlık ve ayr�
 KILIT_OZET_AYRINTI_ENI = 46
 # Kilit ekranında duran duyurular (0.25.0, kural 42). Sütun sabit ölçülüdür (1920x1080 pikseli): metin ya da sayfa
 # değişince tuş takımı ve saat oynamaz. Uzun metin satır sınırında "…" ile kesilir; tamamı panelde ve tam ekrandadır.
-DURAN_SUTUN_EN = 560
+# Sütun eni 1920 pikselde: sol sütun (~800) + tuş takımı (470) + iki aralık + kenar payları ekranı doldurur; geri kalan
+# budur (CI ölçümü, 10.12.2026). Yazıların eni karakterle değil pikselle sabitlenir: karakter eni doğal eni sınırlamadı,
+# uzun başlık pencereyi büyüttü ve sayfa değişince yerleşim oynadı.
+DURAN_SUTUN_EN = 440
 DURAN_SUTUN_BOY = 720
-DURAN_BASLIK_ENI = 26  # başlığın karakter eni (en çok iki satır)
+DURAN_SOL_PAY = 24  # #duran-kutu sol dolgusu (CSS ile aynı)
+DURAN_CIZGI = 6  # #duran-kutu sol çizgisi (CSS ile aynı)
+DURAN_YAZI_EN = DURAN_SUTUN_EN - DURAN_SOL_PAY - DURAN_CIZGI
 DURAN_BASLIK_SATIRI = 2
 DURAN_ELLE_SN = 60  # Önceki/Sonraki ile seçilen duyuru bu kadar kalır, sonra en yenisine döner
-DURAN_KIP_ARALIGI = 56  # duyuru sütunu varken sütunlar arası boşluk (yoksa 140)
+DURAN_KIP_ARALIGI = 32  # duyuru sütunu varken sütunlar arası boşluk (yoksa 140)
 # Düz metin uzunluğuna göre yazı sınıfı: (en çok karakter, sınıf, karakter eni, satır sınırı)
-DURAN_METIN_SINIFLARI = ((160, "", 28, 11), (360, "orta", 34, 14), (None, "kucuk", 40, 16))
+# (düz metin uzunluğu sınırı, CSS sınıfı, satır sınırı); yazı boyları STIL_OLCU'da (30 / 26 / 22).
+DURAN_METIN_SINIFLARI = ((160, "", 13), (360, "orta", 16), (None, "kucuk", 19))
 _YARIM_GUN_SN = 43200
 
 
@@ -914,37 +920,35 @@ def kilit_program_satir_metni(satir: dict, tek_sube: bool, en: int = KILIT_PROGR
     return yazi
 
 
-def duran_metin_sinifi(metin: str) -> tuple[str, int, int]:
-    """Duran duyuru metninin (sınıf, karakter eni, satır sınırı); uzunluk biçim işaretleri atılmış metinden."""
+def duran_metin_sinifi(metin: str) -> tuple[str, int]:
+    """Duran duyuru metninin (sınıf, satır sınırı); uzunluk biçim işaretleri atılmış metinden."""
     uzunluk = len(bicim.duz(metin))
-    for sinir, sinif, en, satir in DURAN_METIN_SINIFLARI:
+    for sinir, sinif, satir in DURAN_METIN_SINIFLARI:
         if sinir is None or uzunluk <= sinir:
-            return sinif, en, satir
+            return sinif, satir
     return DURAN_METIN_SINIFLARI[-1][1:]  # pragma: no cover
 
 
 def duran_duyuru_gorunumu(durum: dict, sayfa: int | None = 0, vurgu: str = "") -> dict:
     """Kilit ekranının duyuru sütunu (saf; test edilir). `sayfa` None ise en yenisi (ilk öğe).
 
-    Dönen: {"gorunur", "baslik", "pango", "sinif", "en", "satir", "sayfa", "sayfa_sayisi", "sayfa_metni"}. Eski servis
+    Dönen: {"gorunur", "baslik", "pango", "sinif", "satir", "sayfa", "sayfa_sayisi", "sayfa_metni"}. Eski servis
     alanı göndermez ya da bozuk gönderirse sütun gizlidir. Başlık boşsa "Duyuru" yazılır."""
     ham = durum.get("duran_duyurular") if isinstance(durum, dict) else None
     liste = [d for d in ham if isinstance(d, dict) and isinstance(d.get("metin"), str) and d["metin"].strip()] \
         if isinstance(ham, list) else []
     if not liste:
-        return {"gorunur": False, "baslik": "", "pango": "", "sinif": "", "en": DURAN_METIN_SINIFLARI[0][2],
-                "satir": DURAN_METIN_SINIFLARI[0][3], "sayfa": 0, "sayfa_sayisi": 0, "sayfa_metni": ""}
+        return {"gorunur": False, "baslik": "", "pango": "", "sinif": "", "satir": DURAN_METIN_SINIFLARI[0][2], "sayfa": 0, "sayfa_sayisi": 0, "sayfa_metni": ""}
     sayi = len(liste)
     sayfa = 0 if sayfa is None else max(0, min(int(sayfa), sayi - 1))
     oge = liste[sayfa]
-    sinif, en, satir = duran_metin_sinifi(oge["metin"])
+    sinif, satir = duran_metin_sinifi(oge["metin"])
     baslik = oge.get("baslik") if isinstance(oge.get("baslik"), str) else ""
     return {
         "gorunur": True,
         "baslik": baslik.strip() or "Duyuru",
         "pango": bicim.pango(oge["metin"], vurgu),
         "sinif": sinif,
-        "en": en,
         "satir": satir,
         "sayfa": sayfa,
         "sayfa_sayisi": sayi,
@@ -1648,15 +1652,19 @@ def calistir() -> int:
             self.duran_baslik = self._etiket("duran-baslik")
             self.duran_baslik.set_xalign(0)
             self.duran_baslik.set_justify(Gtk.Justification.LEFT)
-            self.duran_baslik.set_width_chars(DURAN_BASLIK_ENI)
-            self.duran_baslik.set_max_width_chars(DURAN_BASLIK_ENI)
             self.duran_baslik.set_lines(DURAN_BASLIK_SATIRI)
-            self.duran_baslik.set_ellipsize(Pango.EllipsizeMode.END)
             self.duran_metin = self._etiket("duran-metin")
+            # Eni pikselle sabit: doğal en tek karaktere indirilir, yükseklik ayrılan ene göre hesaplanır. Boşluksuz uzun
+            # sözcük de bölünür (WORD_CHAR); fazlası "…" ile kesilir. Sütun metne göre büyümez, sayfa değişince oynamaz.
+            for etiket in (self.duran_baslik, self.duran_metin):
+                etiket.set_width_chars(1)
+                etiket.set_max_width_chars(1)
+                etiket.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+                etiket.set_ellipsize(Pango.EllipsizeMode.END)
+                self._olcu(etiket.set_size_request, DURAN_YAZI_EN, -1)
             self.duran_metin.set_xalign(0)
             self.duran_metin.set_yalign(0)
             self.duran_metin.set_justify(Gtk.Justification.LEFT)
-            self.duran_metin.set_ellipsize(Pango.EllipsizeMode.END)
             self.duran_metin.set_valign(Gtk.Align.START)
             kutu.pack_start(self.duran_baslik, False, False, 0)
             kutu.pack_start(self.duran_metin, True, True, 0)
@@ -1693,8 +1701,6 @@ def calistir() -> int:
                 self.duran_baslik.set_text(gorunum["baslik"])
                 for sinif in ("orta", "kucuk"):
                     self._sinif_ayarla(self.duran_metin, sinif, gorunum["sinif"] == sinif)
-                self.duran_metin.set_width_chars(gorunum["en"])
-                self.duran_metin.set_max_width_chars(gorunum["en"])
                 self.duran_metin.set_lines(gorunum["satir"])
                 self.duran_metin.set_markup(gorunum["pango"])
                 self.duran_gezgin.set_visible(gorunum["sayfa_sayisi"] > 1)

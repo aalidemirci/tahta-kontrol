@@ -336,7 +336,7 @@ renk: okulun vurgu rengi), aynı anda en çok 3 duyuru (en yenisi önde, Önceki
   yalnız tam ekran komutu). Ajan listeyi YALNIZ bellekte tutar; her öğe kendi kalan süresiyle (monotonik) kalkar,
   sunucuya ulaşılamasa da.
 - **Ekran:** kilit sayfası duyuru varken üç sütundur (sol aynı · tuş takımı · duyuru sütunu); sütun SABİT ölçülüdür
-  (1920x1080'de 560x720, `ekran.DURAN_*`), yazı boyu düz metin uzunluğundan üç sınıftan biridir, fazlası "…" ile
+  (1920x1080'de 440x720, `ekran.DURAN_*`), yazı boyu düz metin uzunluğundan üç sınıftan biridir, fazlası "…" ile
   kesilir. Ders listesi o sürede gizlidir. Düzen CI'daki `kilit-duran-*` senaryolarıyla ölçülür.
 - **KVKK:** duran duyuru da herkese açık ekrandadır; T.C. denetimi ve formdaki not aynıdır. Metin kilitli tahtada
   günlerce durabilir: kişisel bilgi yazmama notu daha da önemlidir.

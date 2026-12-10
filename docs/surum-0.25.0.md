@@ -48,7 +48,7 @@ duyuru + biçim"): duyuru kilitli tahtada da görünsün ve metin biçimlenebils
   sunucuya ulaşılamasa da kalkar.
 - Kilitliyken gelen duran duyuru tam ekran açılmaz ("Tahta kilitli; duyuru kilit ekranında duruyor.").
 - Kilit sayfası duyuru varken üç sütundur: sol sütun aynı · tuş takımı · sabit ölçülü duyuru sütunu (1920x1080'de
-  560x720; başlık en çok iki satır, metin üç yazı boyundan biri, fazlası "…"). Ders listesi o sürede gizlidir.
+  440x720; başlık en çok iki satır, metin üç yazı boyundan biri, fazlası "…"). Ders listesi o sürede gizlidir.
 - Biçimli tam ekran duyuru Pango işaretlemesiyle çizilir (bütün metin kaçırılır), sütunlara bölünmez.
 
 Sürüm yükseldi: tahtalar "güncelleme var" görür. Güncellenmeyen tahta duran duyuruyu yalnız bir kez tam ekran ve düz
