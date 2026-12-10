@@ -20,6 +20,11 @@ DUYURU_SURE_DK = (1, 240)
 PLAN_EN_UZUN_GUN = 366
 METIN_EN_UZUN = 4000
 BASLIK_EN_UZUN = 200
+# Kilit ekranında duran duyuru (0.25.0, kural 42): sınırlar ajandakiyle (`tahta_ajan.duran_duyuru`) eşlenir; test eder.
+DURAN_BASLIK_EN_UZUN = 80
+DURAN_METIN_EN_UZUN = 600
+DURAN_KALIS_SN = (3600, 30 * 86400)  # 1 saat – 30 gün
+KALIS_BIRIMI = {"saat": 3600, "gun": 86400}
 HAFTA_ICI = "0,1,2,3,4"
 HER_GUN = "0,1,2,3,4,5,6"
 
@@ -115,7 +120,8 @@ def ozet(plan) -> str:
 def form_coz(form, simdi: int) -> dict:
     """Duyuru formunu doğrular; plan/yayın sözlüğü döndürür, hatada iletiyle ValueError.
 
-    Form alanları: baslik, metin, sure_dk, kapatilabilir=1, zaman=hemen|bir_kez|tekrarli;
+    Form alanları: baslik, metin, sure_dk, kapatilabilir=1, kip=tam|duran (0.25.0; yoksa tam), duran için kalis +
+    kalis_birim=saat|gun; zaman=hemen|bir_kez|tekrarli;
     bir kez: bir_tarih, bir_saat; tekrarlı: siklik=gunluk|haftalik, hafta_sonu=1, gun (çoklu 0-6),
     tekrar_saat, baslangic, bitis. Hedef ayrıca hedef.formdan ile okunur.
     """
@@ -133,6 +139,23 @@ def form_coz(form, simdi: int) -> dict:
         raise ValueError("Süre 1-240 dakika olmalı.")
     if guvenlik.tc_kimlik_var(metin_) or guvenlik.tc_kimlik_var(baslik):
         raise ValueError(guvenlik.TC_KIMLIK_ILETISI)
+    kip = str(form.get("kip") or "tam")
+    if kip not in ("tam", "duran"):
+        raise ValueError("Duyurunun nerede görüneceğini seçin.")
+    kalis_sn = 0
+    if kip == "duran":
+        if len(baslik) > DURAN_BASLIK_EN_UZUN:
+            raise ValueError(f"Kilit ekranında kalan duyurunun başlığı en çok {DURAN_BASLIK_EN_UZUN} karakter olabilir.")
+        if len(metin_) > DURAN_METIN_EN_UZUN:
+            raise ValueError(f"Duyuru metni kilit ekranında kalacaksa en çok {DURAN_METIN_EN_UZUN} karakter olabilir.")
+        try:
+            kalis_sn = int(str(form.get("kalis", "")).strip()) * KALIS_BIRIMI.get(str(form.get("kalis_birim")), 0)
+        except ValueError:
+            kalis_sn = 0
+        if not DURAN_KALIS_SN[0] <= kalis_sn <= DURAN_KALIS_SN[1]:
+            raise ValueError("Süre kilit ekranında 1 saat ile 30 gün arasında olmalı.")
+        if kalis_sn < sure_dk * 60:
+            raise ValueError("Süre kilit ekranında, tam ekran süresinden kısa olamaz.")
     zaman = str(form.get("zaman", "hemen"))
     sonuc = {
         "baslik": baslik,
@@ -140,6 +163,8 @@ def form_coz(form, simdi: int) -> dict:
         "sure_sn": sure_dk * 60,
         "kapatilabilir": 1 if form.get("kapatilabilir") == "1" else 0,
         "zaman": zaman,
+        "kip": kip,
+        "kalis_sn": kalis_sn,
     }
     bugun = datetime.fromtimestamp(simdi, ISTANBUL).date()
     if zaman == "hemen":

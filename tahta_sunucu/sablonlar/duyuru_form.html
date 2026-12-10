@@ -1,5 +1,6 @@
 {% extends "taban.html" %}
 {% import "_serit.html" as serit_ %}
+{% import "_bicim.html" as bicim_ %}
 {% block baslik %}{{ 'Duyuru planı' if plan else 'Yeni duyuru' }} · Tahta Kontrol{% endblock %}
 {% block icerik %}
 {# 0.19.0 — tek sayfalık form, üç bölüm: 1. Ne yazılsın? · 2. Kime? · 3. Ne zaman? (DOM sırası = görsel sıra).
@@ -49,9 +50,29 @@
         <label for="baslik">Başlık (isteğe bağlı)</label>
         <input type="text" id="baslik" name="baslik" maxlength="200" value="{{ form.baslik }}" placeholder="DUYURU">
         <label for="metin">Duyuru metni</label>
-        <textarea id="metin" name="metin" maxlength="4000" rows="5" aria-describedby="metin-sayac">{{ form.metin }}</textarea>
+        {# 0.25.0: biçim düğmeleri yalnız JS ile görünür (seçili metni işaretlerle sarar); işaretler JS'siz de elle yazılır. #}
+        <p class="bicim-cubugu" data-bicim-cubugu hidden>
+          <button type="button" data-bicim="kalin" title="Kalın"><b>K</b> Kalın</button><button type="button" data-bicim="italik" title="İtalik"><i>İ</i> İtalik</button><button type="button" data-bicim="vurgu" title="Vurgu rengi">Vurgu</button><button type="button" data-bicim="baslik" title="Ara başlık">Ara başlık</button><button type="button" data-bicim="madde" title="Madde">• Madde</button>
+        </p>
+        <textarea id="metin" name="metin" maxlength="4000" rows="5" aria-describedby="metin-sayac bicim-ipucu">{{ form.metin }}</textarea>
         <p class="ipucu sayac" id="metin-sayac" data-sayac="metin">En çok 4000 karakter.</p>
-        <label for="sure_dk">Ekranda kalma süresi (dakika)</label>
+        <p class="ipucu" id="bicim-ipucu">Biçim: <code>**kalın**</code> · <code>*italik*</code> · <code>==vurgu==</code> · satır başında <code>## Ara başlık</code> ve <code>- madde</code>. Yıldızı düz yazmak için <code>\*</code>.</p>
+        <fieldset class="secim-grubu">
+          <legend>Nerede görünsün?</legend>
+          <div class="dugme-secim">
+            <label><input type="radio" name="kip" value="tam" {% if form.kip != 'duran' %}checked{% endif %}> Tam ekran</label>
+            <label><input type="radio" name="kip" value="duran" {% if form.kip == 'duran' %}checked{% endif %}> Kilit ekranında kalsın</label>
+          </div>
+        </fieldset>
+        <div class="kosullu" data-kosul="kip" data-deger="duran">
+          <label for="kalis">Kilit ekranında kalma süresi</label>
+          <div class="sure-satiri">
+            <input type="number" id="kalis" name="kalis" class="alan-dar" min="1" max="720" value="{{ form.kalis }}" aria-describedby="kalis-ipucu">
+            <select name="kalis_birim" aria-label="Birim"><option value="saat" {% if form.kalis_birim == 'saat' %}selected{% endif %}>saat</option><option value="gun" {% if form.kalis_birim != 'saat' %}selected{% endif %}>gün</option></select>
+          </div>
+          <p class="ipucu" id="kalis-ipucu">1 saat ile 30 gün arası. Kilitli tahtada duyuru kilit ekranının sağında durur (en çok 3 duyuru, en yenisi önde). Kilidi açık tahtada önce bir kez tam ekran görünür. Metin en çok 600, başlık en çok 80 karakter.</p>
+        </div>
+        <label for="sure_dk">Tam ekranda kalma süresi (dakika)</label>
         <div class="sure-satiri">
           <input type="number" id="sure_dk" name="sure_dk" class="alan-dar" min="{{ sure_siniri[0] }}" max="{{ sure_siniri[1] }}" value="{{ form.sure_dk }}" aria-describedby="sure-ipucu">
           {# Hızlı seçim: yalnız JS ile görünür (hidden'ı panel.js kaldırır); alan JS'siz de elle yazılır. #}
@@ -188,7 +209,7 @@
       <h2>Tahtada böyle görünür</h2>
       <div class="duyuru-oniz">
         <b data-alan="oniz-baslik">{{ form.baslik or 'DUYURU' }}</b>
-        <span data-alan="oniz-metin">{{ form.metin }}</span>
+        <span class="bicimli" data-alan="oniz-metin">{{ bicim_.ciz(oniz_bloklar) }}</span>
       </div>
       <p class="not">Yaklaşık önizleme.</p>
     </aside>

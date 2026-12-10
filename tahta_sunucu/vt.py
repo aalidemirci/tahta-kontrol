@@ -554,6 +554,21 @@ GOCLER = [
         SELECT belirtec_ozet, ogretmen_id, kullanici_id, anahtar_id, tahta_id, bitis, olusturma FROM yb_eski;
     DROP TABLE yb_eski;
     """,
+    # 0.25.0 — kilit ekranında duran duyuru ve biçimli metin (kural 42). Eski yayınlar ve planlar tam ekran, düz metin
+    # kalır (kip 'tam', bicim 0). duyuru_tahta yalnız duran yayınların yayımlandığı andaki hedef tahtalarıdır.
+    """
+    ALTER TABLE duyuru ADD COLUMN kip TEXT NOT NULL DEFAULT 'tam';
+    ALTER TABLE duyuru ADD COLUMN kalis_sn INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE duyuru ADD COLUMN bicim INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE duyuru_plani ADD COLUMN kip TEXT NOT NULL DEFAULT 'tam';
+    ALTER TABLE duyuru_plani ADD COLUMN kalis_sn INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE duyuru_plani ADD COLUMN bicim INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE duyuru_tahta (
+        duyuru_id INTEGER NOT NULL REFERENCES duyuru(id) ON DELETE CASCADE,
+        tahta_id INTEGER NOT NULL REFERENCES tahta(id) ON DELETE CASCADE,
+        PRIMARY KEY (duyuru_id, tahta_id)) WITHOUT ROWID;
+    CREATE INDEX duyuru_tahta_tahta ON duyuru_tahta (tahta_id);
+    """,
 ]
 GOC_ONCESI_KALAN = 3
 # Göç (ve göç öncesi kopya), yedek alma ve geri yükleme aynı anda çalışmaz (A6 K-B2).

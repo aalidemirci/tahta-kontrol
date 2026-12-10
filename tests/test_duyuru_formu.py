@@ -18,6 +18,7 @@ from yardimci import TZ, an, bekle, gir, ileti, kimlik, kullanici_ekle, kur_ve_g
 ALANLAR = {
     "baslik", "metin", "sure_dk", "kapatilabilir", "kime", "bina", "kat", "duzey", "devre", "grup", "hedef_tahta",
     "zaman", "bir_tarih", "bir_saat", "siklik", "hafta_sonu", "gun", "tekrar_saat", "baslangic", "bitis",
+    "kip", "kalis", "kalis_birim",  # 0.25.0: kilit ekranında duran duyuru
 }  # fmt: skip
 KVKK = "Tahta bütün sınıfa açık ekrandır. Öğrenci adı, numarası ya da kişisel bilgi yazmayın."
 YETENEK = {"kilitli": False, "yetenekler": ["acil", "duyuru_id"]}

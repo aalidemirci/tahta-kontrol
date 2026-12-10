@@ -86,7 +86,7 @@
     <td data-etiket="Zaman" class="tarih-hucre">{{ d.an | tarih }}</td>
     <td data-etiket="Başlık">{{ d.baslik or '—' }}</td>
     <td data-etiket="Metin" class="kirp">{{ d.metin }}</td>
-    <td data-etiket="Süre">{{ d.sure_dk }} dk{% if d.kapatilabilir %}<div class="not">kapatılabilir</div>{% endif %}</td>
+    <td data-etiket="Süre">{{ d.sure_dk }} dk{% if d.kapatilabilir %}<div class="not">kapatılabilir</div>{% endif %}{% if d.duran %}<div class="not" data-duran>kilit ekranında · bitiş {{ d.bitis | zaman }}</div>{% endif %}</td>
     <td data-etiket="Hedef">{{ d.hedef }}</td>
     <td data-etiket="Teslim">{{ d.teslim.ulasan }}/{{ d.teslim.toplam }}</td>
     <td data-etiket="Durum"><span class="rozet" data-durum="{{ YAYIN_RENGI.get(d.durum, 'bilgi') }}"><svg class="simge" aria-hidden="true"><use href="#{{ YAYIN_SIMGESI.get(d.durum, 's-bilgi') }}"/></svg>{{ yayin_durumu.get(d.durum, d.durum) }}</span></td>

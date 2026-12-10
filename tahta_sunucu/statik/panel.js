@@ -1866,12 +1866,72 @@
       if (kapat) alanYaz("ozet-kapat", kapat.checked ? "öğretmen kapatabilir" : "öğretmen kapatamaz");
     }
 
-    // Tahta önizlemesi: başlık boşsa tahtadaki varsayılan başlık.
-    function tahtaOnizle() {
-      var baslik = form.querySelector('input[name="baslik"]');
+    // Tahta önizlemesi: başlık boşsa tahtadaki varsayılan başlık. 0.25.0: metnin biçimi SUNUCUDA çözülür
+    // (/api/duyuru-bicim; tek çözücü tahta_ajan.bicim) ve yalnız createElement + textContent ile çizilir.
+    var bicimSira = 0, bicimBekleme = null;
+    function bicimCiz(bloklar) {
+      var kap = form.querySelector('[data-alan="oniz-metin"]');
+      if (!kap) return;
+      kap.textContent = "";
+      (bloklar || []).forEach(function (blok) {
+        var satir = document.createElement("span");
+        satir.className = "b-satir" + ({ baslik: " b-ara", madde: " b-madde", bos: " b-bos" }[blok.tur] || "");
+        (blok.parcalar || []).forEach(function (p) {
+          var parca = document.createElement("span");
+          parca.className = String(p[1] || "").split("").filter(function (b) { return "kiv".indexOf(b) >= 0; })
+            .map(function (b) { return "b-" + b; }).join(" ");
+          parca.textContent = String(p[0]);
+          satir.appendChild(parca);
+        });
+        kap.appendChild(satir);
+      });
+    }
+    function bicimIste() {
+      bicimBekleme = null;
       var metin = form.querySelector('textarea[name="metin"]');
+      if (!metin) return;
+      var benim = ++bicimSira;
+      var govde = new FormData();
+      govde.append("metin", metin.value);
+      fetch("/api/duyuru-bicim", { method: "POST", body: govde, credentials: "same-origin", cache: "no-store" })
+        .then(function (y) { return y.ok ? y.json() : null; })
+        .then(function (v) { if (v && benim === bicimSira) bicimCiz(v.bloklar); })
+        .catch(function () { /* önizleme yalnız yardımcıdır; eski görünüm kalır */ });
+    }
+    function tahtaOnizle(metinDegisti) {
+      var baslik = form.querySelector('input[name="baslik"]');
       if (baslik) alanYaz("oniz-baslik", baslik.value.trim() || "DUYURU");
-      if (metin) alanYaz("oniz-metin", metin.value);
+      if (metinDegisti) {
+        clearTimeout(bicimBekleme);
+        bicimBekleme = setTimeout(bicimIste, 250);
+      }
+    }
+
+    // Biçim düğmeleri: seçili metni işaretlerle sarar (satır içi) ya da seçili satırların başına ekler (başlık, madde).
+    var cubuk = form.querySelector("[data-bicim-cubugu]");
+    var metinAlani = form.querySelector('textarea[name="metin"]');
+    var SARMA = { kalin: "**", italik: "*", vurgu: "==" };
+    var SATIR = { baslik: "## ", madde: "- " };
+    if (cubuk && metinAlani && !metinAlani.disabled && metinAlani.setRangeText) {
+      cubuk.hidden = false;
+      cubuk.addEventListener("click", function (olay) {
+        var dugme = olay.target.closest ? olay.target.closest("[data-bicim]") : null;
+        if (!dugme) return;
+        var tur = dugme.getAttribute("data-bicim");
+        var bas = metinAlani.selectionStart, son = metinAlani.selectionEnd, deger = metinAlani.value;
+        if (SARMA[tur]) {
+          var isaret = SARMA[tur], secim = deger.slice(bas, son) || "metin";
+          metinAlani.setRangeText(isaret + secim + isaret, bas, son, "select");
+          metinAlani.setSelectionRange(bas + isaret.length, bas + isaret.length + secim.length);
+        } else if (SATIR[tur]) {
+          var satirBasi = deger.lastIndexOf("\n", bas - 1) + 1;
+          var parca = deger.slice(satirBasi, son);
+          var yeni = parca.split("\n").map(function (x) { return x.indexOf(SATIR[tur]) === 0 ? x : SATIR[tur] + x; }).join("\n");
+          metinAlani.setRangeText(yeni, satirBasi, son, "end");
+        }
+        metinAlani.focus();
+        metinAlani.dispatchEvent(new Event("input", { bubbles: true }));
+      });
     }
 
     // Hızlı süre düğmeleri (yalnız JS ile görünür).
@@ -2010,7 +2070,7 @@
     });
     form.addEventListener("input", function (olay) {
       var ad = olay.target && olay.target.name;
-      if (ad === "baslik" || ad === "metin") tahtaOnizle();
+      if (ad === "baslik" || ad === "metin") tahtaOnizle(ad === "metin");
       else ozetYaz(); // süre, tarih, saat: özet her tuşta güncel
       if (ad === "bir_tarih") gunDugmeleri();
     });

@@ -10,8 +10,10 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 
+from tahta_ajan import bicim as bicim_mod
+
+from . import acil, vt, zamanlama
 from . import hedef as hedef_mod
-from . import vt, zamanlama
 from .komut import komut_ekle
 
 KACIRMA_GERIYE_GUN = 7
@@ -22,6 +24,11 @@ YAYIN_DURUMU = {
     "hedefsiz": "Hedefsiz",
 }
 PLAN_DURUMU = {"etkin": "Etkin", "duraklatildi": "Duraklatıldı", "bitti": "Bitti", "silindi": "Silindi"}
+# 0.25.0 (kural 42): yetenekler ve tahtadaki sınırlar (ajanla eşlenir; test eder).
+BICIM_YETENEGI = "duyuru_bicim"
+DURAN_YETENEGI = "duran_duyuru"
+DURAN_EN_COK = 3  # bir tahtaya aynı anda giden en çok duran duyuru (en yenisi önde)
+KIP_ADI = {"tam": "Tam ekran", "duran": "Kilit ekranında kalır"}
 UZUN_KESINTI = "Sunucu 7 günden uzun kapalı kaldı; daha eski zamanlanmış duyurular raporlanmadı."
 
 
@@ -41,6 +48,9 @@ def duyuru_yayimla(
     kayit_ayrintisi: str = "",
     komut_metni: str | None = None,
     sinav_id: int | None = None,
+    kip: str = "tam",
+    kalis_sn: int = 0,
+    bicim: bool = False,
 ) -> tuple[int | None, list[int]]:
     """Yayın satırını yazar, hedefi çözer, her tahtaya 'duyuru' komutu ekler.
 
@@ -50,9 +60,17 @@ def duyuru_yayimla(
     Döndürür: (duyuru_id, tahta_idleri). Planlı yayın aynı an için ikinci kez yazılmaz
     (benzersiz dizin); o durumda (None, []) döner. Komut çevrimdışı tahtalara da yazılır:
     süre içinde açılan tahta kalan süreyle alır.
+
+    0.25.0 (kural 42): kip="duran" yayın `an + kalis_sn`'ye kadar kilit ekranında durur (`duran_gorunumu`; hedef
+    tahtalar `duyuru_tahta`'ya yazılır); tam ekran komutu yalnız `an + sure_sn`'ye kadar geçerlidir (kilitli tahta onu
+    göstermez). bicim=True metnin işaret taşıdığını söyler; `duyuru_bicim` bildirmeyen ajana işaretsiz metin gider.
+    Sınav duyurusu (komut_metni) biçimli DEĞİLDİR: maskeli adlardaki yıldızlar işaret sayılmasın.
     """
     simdi = vt.simdi() if simdi is None else int(simdi)
-    bitis = int(an) + int(sure_sn)
+    duran = kip == "duran"
+    bicim = bool(bicim) and komut_metni is None
+    tam_bitis = int(an) + int(sure_sn)
+    bitis = int(an) + int(kalis_sn) if duran else tam_bitis
     if bitis <= simdi:
         raise ValueError("Yayının süresi geçmiş.")
     tahtalar = hedef_mod.coz(b, hedef)
@@ -60,7 +78,7 @@ def duyuru_yayimla(
     imlec = b.execute(
         f"INSERT {'OR IGNORE ' if plan_id else ''}INTO duyuru "
         "(baslik, metin, sure_sn, kapatilabilir, hedef, olusturan, olusturma, plan_id, an, bitis, durum, "
-        "hedef_json, tahta_sayisi, sinav_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "hedef_json, tahta_sayisi, sinav_id, kip, kalis_sn, bicim) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             baslik,
             metin,
@@ -76,6 +94,9 @@ def duyuru_yayimla(
             json.dumps(hedef, ensure_ascii=False),
             len(tahtalar),
             sinav_id,
+            "duran" if duran else "tam",
+            int(kalis_sn) if duran else 0,
+            int(bicim),
         ),
     )
     if imlec.rowcount == 0:
@@ -87,12 +108,27 @@ def duyuru_yayimla(
         "metin": metin if komut_metni is None else komut_metni,
         "sure_sn": int(sure_sn),
         "kapatilabilir": bool(kapatilabilir),
-        "bitis_sunucu": bitis,
+        "bitis_sunucu": tam_bitis,
     }
+    duz_metin = bicim_mod.duz(metin) if bicim else None
     for t in tahtalar:
-        komut_ekle(b, t["id"], "duyuru", veri, olusturan, omur=bitis - simdi, duyuru_id=duyuru_id, simdi=simdi)
+        if duran:
+            b.execute("INSERT OR IGNORE INTO duyuru_tahta (duyuru_id, tahta_id) VALUES (?, ?)", (duyuru_id, t["id"]))
+        if tam_bitis <= simdi:
+            continue  # duran yayının tam ekran süresi geçti (geç işlenen plan): yalnız kilit ekranında durur
+        yetenek = acil.yetenekler(t)
+        tahta_veri = dict(veri)
+        if bicim and BICIM_YETENEGI in yetenek:
+            tahta_veri["bicim"] = True
+        elif bicim:
+            tahta_veri["metin"] = duz_metin
+        if duran and DURAN_YETENEGI in yetenek:
+            tahta_veri["duran"] = True
+        komut_ekle(b, t["id"], "duyuru", tahta_veri, olusturan, omur=tam_bitis - simdi, duyuru_id=duyuru_id, simdi=simdi)
     islem = "Zamanlanmış duyuru" if plan_id else "Duyuru"
     ayrinti = f"{len(tahtalar)} tahta: {ozet}" if tahtalar else f"Hedefsiz (şu an hiçbir tahtaya ulaşmıyor): {ozet}"
+    if duran:
+        ayrinti = f"kilit ekranında {zamanlama.an_yaz(bitis)}'e dek · {ayrinti}"
     if kayit_ayrintisi:
         ayrinti = f"{kayit_ayrintisi} · {ayrinti}"
     vt.kayit_dus(b, olusturan, islem, ayrinti, ip)
@@ -113,7 +149,7 @@ def kacirildi_yaz(b, plan, an: int, simdi: int) -> None:
             simdi,
             plan["id"],
             an,
-            an + plan["sure_sn"],
+            an + _kalis(plan),
             plan["hedef_json"],
         ),
     )
@@ -124,6 +160,11 @@ def kacirildi_yaz(b, plan, an: int, simdi: int) -> None:
             "Zamanlanmış duyuru kaçırıldı",
             f"{plan['baslik'] or plan['metin'][:60]} · {zamanlama.an_yaz(an)} · sunucu o saatte çalışmıyordu",
         )
+
+
+def _kalis(plan) -> int:
+    """Planın bir gösteriminin süresi: duran duyuruda kilit ekranında kalış, değilse tam ekran süresi."""
+    return plan["kalis_sn"] if plan["kip"] == "duran" else plan["sure_sn"]
 
 
 def _hedef(plan) -> dict:
@@ -153,7 +194,7 @@ def planlari_isle(b, simdi_yerel: datetime) -> tuple[int, set[int]]:
                 continue
             if b.execute("SELECT 1 FROM duyuru WHERE plan_id = ? AND an = ?", (plan["id"], an)).fetchone():
                 continue
-            if simdi < an + plan["sure_sn"]:
+            if simdi < an + _kalis(plan):
                 duyuru_id, idler = duyuru_yayimla(
                     b,
                     baslik=plan["baslik"],
@@ -166,6 +207,9 @@ def planlari_isle(b, simdi_yerel: datetime) -> tuple[int, set[int]]:
                     plan_id=plan["id"],
                     simdi=simdi,
                     kayit_ayrintisi=f"plan #{plan['id']} ({plan['olusturan']})",
+                    kip=plan["kip"],
+                    kalis_sn=plan["kalis_sn"],
+                    bicim=bool(plan["bicim"]),
                 )
                 if duyuru_id:
                     yayin += 1
@@ -212,10 +256,30 @@ def yayin_durdur(b, duyuru_id: int, kullanici_ad: str, simdi: int | None = None)
     ]
     for tahta_id in ulasan:
         komut_ekle(b, tahta_id, "duyuru_kaldir", {"duyuru_id": duyuru_id}, kullanici_ad)
+    uyandir = set(ulasan)
+    if yayin["kip"] == "duran":
+        # Kilit ekranındaki liste durumdur: hedef tahtalar uyandırılınca listeden düşer (komut gerekmez).
+        uyandir.update(s["tahta_id"] for s in b.execute("SELECT tahta_id FROM duyuru_tahta WHERE duyuru_id = ?", (duyuru_id,)))
     vt.kayit_dus(
-        b, kullanici_ad, "Duyuru durduruldu", f"#{duyuru_id} {yayin['baslik'] or yayin['metin'][:60]} · {len(ulasan)} tahtadan kaldırılıyor"
+        b, kullanici_ad, "Duyuru durduruldu", f"#{duyuru_id} {yayin['baslik'] or yayin['metin'][:60]} · {len(uyandir)} tahtadan kaldırılıyor"
     )
-    return ulasan
+    return sorted(uyandir)
+
+
+def duran_gorunumu(b, tahta_id: int, simdi: int) -> list[dict]:
+    """`ayar.duran_duyurular` (0.25.0, kural 42): o tahtanın şu an yayında olan duran duyuruları, en yenisi önde,
+    en çok DURAN_EN_COK. Durum tabanlıdır: durdurulan ya da süresi dolan yayın sonraki yanıtta listeden düşer."""
+    return [
+        {"id": s["id"], "baslik": s["baslik"][: zamanlama.DURAN_BASLIK_EN_UZUN],
+         "metin": s["metin"] if s["bicim"] else bicim_mod.kacir(s["metin"]),
+         "kalan_sn": s["bitis"] - simdi}
+        for s in b.execute(
+            "SELECT d.id, d.baslik, d.metin, d.bicim, d.bitis FROM duyuru d JOIN duyuru_tahta dt ON dt.duyuru_id = d.id "
+            "WHERE dt.tahta_id = ? AND d.kip = 'duran' AND d.durum = 'gonderildi' AND d.an <= ? AND d.bitis > ? "
+            "ORDER BY d.an DESC, d.id DESC LIMIT ?",
+            (tahta_id, simdi, simdi, DURAN_EN_COK),
+        )
+    ]  # fmt: skip
 
 
 def teslimler(b, duyuru_idler) -> dict[int, tuple[int, int]]:

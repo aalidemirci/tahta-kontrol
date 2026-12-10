@@ -308,6 +308,39 @@ tahtadan kapatabilir. Kalan süre sunucuda hesaplanır (tahta saatine güvenilme
   kimlikteyse kaldırır (yerine başka duyuru geçtiyse dokunmaz). Plan duraklatma ya da
   silme o an yayındaki gösterimi durdurmaz.
 
+### 6.0 Biçimli metin ve kilit ekranında duran duyuru (0.25.0, kural 42)
+
+Kullanıcı isteği (10.12.2026): duyuru kilitli tahtada da görünsün ve metin biçimlenebilsin. Kullanıcı kararları:
+büyük duyuru alanı (kilit ekranının sağında; ders listesi gizlenir, saat ve şimdiki/sıradaki ders özeti solda kalır),
+kilidi açık tahtada başlangıçta bir kez tam ekran, biçim olarak kalın/italik + madde + ara başlık + vurgu rengi (tek
+renk: okulun vurgu rengi), aynı anda en çok 3 duyuru (en yenisi önde, Önceki/Sonraki, kendiliğinden dönmez).
+
+- **Biçim dili** küçük ve kapalıdır: `**kalın**`, `*italik*`, `==vurgu==`; satır başında `## ` ara başlık, `- ` ya da
+  `• ` madde; ters bölü işareti düz yazdırır. İşaret yalnız aynı satırda açılıp kapanırsa sayılır; içi boşlukla
+  başlayan/biten işaret düz yazıdır ("2 * 3 * 4"). HTML, bağlantı, resim, serbest renk YOKTUR.
+- **Tek çözücü** `tahta_ajan/bicim.py`'dir (standart kitaplık). Sunucu da onu içe aktarır: panel önizlemesi
+  (`POST /api/duyuru-bicim`, `_bicim.html`), eski ajana giden düz metin (`duz`) ve tahtadaki Pango işaretlemesi
+  (`pango`; bütün metin kaçırılır) aynı koddan çıkar. JS'te ikinci çözücü yoktur; panel yalnız sunucunun bloklarını
+  `textContent` ile çizer.
+- **Hangi metin biçimlidir:** panel formundan çıkan bütün yeni yayın ve planlar (`bicim = 1`). Eski kayıtlar, acil
+  yayın ve sınav şube duyurusu biçimsizdir (maskeli adlardaki yıldızlar işaret sayılmasın).
+- **Duran duyuru** (`kip = 'duran'`, `kalis_sn` 1 saat – 30 gün; metin ≤ 600, başlık ≤ 80) DURUMDUR: her `/ajan/bekle`
+  yanıtında `ayar.duran_duyurular` yeniden hesaplanır (`duyuru.duran_gorunumu`): yayımlandığı andaki hedef tahtalar
+  (`duyuru_tahta`), yayında (`gonderildi`, `an ≤ şimdi < bitis`), en yenisi önde, en çok 3. Durdurulan ya da süresi
+  dolan yayın sonraki yanıtta düşer; durdurmada hedef tahtalar uyandırılır.
+- **Tam ekran bir kez:** duran yayının `duyuru` komutu yalnız `an + sure_sn`'ye kadar geçerlidir ve `duran: true`
+  taşır. Ajan kilitliyse onu tam ekran göstermez ("Tahta kilitli; duyuru kilit ekranında duruyor."); kilidi açıksa
+  bir kez tam ekran gösterir, süre ya da Kapat sonunda yalnız kilit ekranında kalır. Geç işlenen planda tam ekran
+  süresi geçmişse komut yazılmaz, duyuru yalnız kilit ekranında durur. Kaçırma kuralı duran duyuruda kalış süresidir.
+- **Yetenekler:** `duyuru_bicim` (bildirmeyen ajana işaretsiz metin), `duran_duyuru` (bildirmeyen ajana alan gitmez,
+  yalnız tam ekran komutu). Ajan listeyi YALNIZ bellekte tutar; her öğe kendi kalan süresiyle (monotonik) kalkar,
+  sunucuya ulaşılamasa da.
+- **Ekran:** kilit sayfası duyuru varken üç sütundur (sol aynı · tuş takımı · duyuru sütunu); sütun SABİT ölçülüdür
+  (1920x1080'de 560x720, `ekran.DURAN_*`), yazı boyu düz metin uzunluğundan üç sınıftan biridir, fazlası "…" ile
+  kesilir. Ders listesi o sürede gizlidir. Düzen CI'daki `kilit-duran-*` senaryolarıyla ölçülür.
+- **KVKK:** duran duyuru da herkese açık ekrandadır; T.C. denetimi ve formdaki not aynıdır. Metin kilitli tahtada
+  günlerce durabilir: kişisel bilgi yazmama notu daha da önemlidir.
+
 ### 6.1 Hedef
 
 Tahtaya dört yapısal nitelik verilir — **bina** (serbest metin), **kat** (2. bodrum …
@@ -2716,6 +2749,23 @@ gibi ele alma seçeneği olsa" dedi; ayrıntılar **varsayıldı**:
     (seçilen), kısa adı yinelemek ("A. Yapay, A. Yapay"), sayı yazmak ("2 öğretmen"). **Varsayıldı.**
 176. **"Hatırlanan eşleşmeleri unut" ve bu aktarımdaki kutu:** seçenek hatırlanıyorsa kutu da kalkar; hatırlanmıyorsa
     (unut onu anmadığı için) kutuya dokunulmaz. **Varsayıldı.**
+
+0.25.0 kilit ekranında duran duyuru ve biçimli metin (kullanıcı isteği 10.12.2026; dört karar kullanıcının, aşağıdakiler
+**varsayıldı**, kullanıcı ayrıca yanıtlamadı):
+
+177. **Biçim yazımı:** işaretli düz metin (`**`, `*`, `==`, `## `, `- `) + formda düğmeler; görsel (WYSIWYG) düzenleyici
+    yok. JS'siz de elle yazılır. **Varsayıldı.**
+178. **Kalış süresi:** 1 saat – 30 gün, varsayılan 1 gün. **Varsayıldı.**
+179. **Duran duyuruda metin sınırı** 600, başlık 80 karakter (sütun sabit ölçülü; fazlası kesilirdi). **Varsayıldı.**
+180. **Hedef yayımlanma anında sabitlenir:** gruba sonradan eklenen tahta duran duyuruyu almaz (tam ekran duyurudaki
+    gibi). **Varsayıldı.**
+181. **Kilitli tahtada tam ekran yok:** kilitliyken gelen duran duyuru tam ekran açılmaz; sonradan kilit açılınca da
+    tam ekran gösterilmez (yalnız kilit ekranındaydı). **Varsayıldı.**
+182. **Ders listesi duyuru varken gizlenir;** şimdiki/sıradaki ders özeti solda kalır. **Varsayıldı** (seçilen
+    görünüm böyleydi).
+183. **Seçilen duyuru 60 sn sonra en yenisine döner** (ders listesindeki kuralla aynı). **Varsayıldı.**
+184. **Sunucudan kaldırılan tahtada (401/403)** duran duyuru süresi dolana kadar kilit ekranında kalır (kişi verisi
+    taşımadığı sayıldı; öğretmen adındaki gibi silinmez). **Varsayıldı.**
 
 Altyapı (0.7.0 ve 6B):
 

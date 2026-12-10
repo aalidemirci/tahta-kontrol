@@ -50,7 +50,7 @@ import threading
 import time
 from datetime import date
 
-from . import __version__, ayar, sistem, usb_anahtar
+from . import __version__, ayar, bicim, sistem, usb_anahtar
 from .yoklama import SAYFA_BOYU as YOKLAMA_SAYFA_BOYU
 from .yoklama import sayfa_dilimi as yoklama_sayfa_dilimi
 from .yoklama import sonraki_durum
@@ -151,6 +151,13 @@ STIL_OLCU = b"""
 #duyuru-metin.uzun { font-size: 40px; }
 #duyuru-metin.cok-uzun { font-size: 32px; }
 #duyuru-ust { font-size: 34px; font-weight: 600; }
+#duran-kutu { border-left-width: 6px; border-left-style: solid; padding: 8px 0px 8px 36px; }
+#duran-baslik { font-size: 40px; font-weight: 700; }
+#duran-metin { font-size: 36px; }
+#duran-metin.orta { font-size: 30px; }
+#duran-metin.kucuk { font-size: 26px; }
+#duran-gezgin button { font-size: 22px; padding: 4px 14px; }
+#duran-sayfa { font-size: 24px; }
 #kapatma-baslik { font-size: 64px; font-weight: 700; }
 #kapatma-sayac { font-size: 170px; font-weight: 700; }
 #kapatma-neden { font-size: 30px; }
@@ -718,7 +725,9 @@ def renk_stili(palet: dict) -> str:
         f"#ders-ozet-baslik.simdi {{ color: {p['vurgu']}; }}\n"
         f"#ders-ozet-ayrinti.sonra {{ color: {p['soluk']}; }}\n"
         f"#gunluk-program-satir.simdi {{ background-color: {p['ana']}; color: {p['ana_metin']}; }}\n"
-        f"#duyuru-baslik {{ color: {p['vurgu']}; }}\n"
+        f"#duyuru-baslik, #duran-baslik {{ color: {p['vurgu']}; }}\n"
+        f"#duran-kutu {{ border-left-color: {p['vurgu']}; }}\n"
+        f"#duran-sayfa {{ color: {p['soluk']}; }}\n"
         "#kapatma-baslik { color: #fca5a5; }\n"
         f"button {{ background-color: {p['dugme']}; border-color: {p['dugme_kenar']}; }}\n"
         f"button label {{ color: {p['metin']}; }}\n"
@@ -796,6 +805,16 @@ KILIT_PROGRAM_BASLIK = "Bugünün ders programı"
 KILIT_DERSLER_BITTI = "Bugünün dersleri bitti."
 KILIT_OZET_BASLIK_ENI = 38  # şimdiki/sıradaki ders bloğunun başlık ve ayrıntı satırlarının karakter eni
 KILIT_OZET_AYRINTI_ENI = 46
+# Kilit ekranında duran duyurular (0.25.0, kural 42). Sütun sabit ölçülüdür (1920x1080 pikseli): metin ya da sayfa
+# değişince tuş takımı ve saat oynamaz. Uzun metin satır sınırında "…" ile kesilir; tamamı panelde ve tam ekrandadır.
+DURAN_SUTUN_EN = 560
+DURAN_SUTUN_BOY = 720
+DURAN_BASLIK_ENI = 26  # başlığın karakter eni (en çok iki satır)
+DURAN_BASLIK_SATIRI = 2
+DURAN_ELLE_SN = 60  # Önceki/Sonraki ile seçilen duyuru bu kadar kalır, sonra en yenisine döner
+DURAN_KIP_ARALIGI = 56  # duyuru sütunu varken sütunlar arası boşluk (yoksa 140)
+# Düz metin uzunluğuna göre yazı sınıfı: (en çok karakter, sınıf, karakter eni, satır sınırı)
+DURAN_METIN_SINIFLARI = ((160, "", 28, 11), (360, "orta", 34, 14), (None, "kucuk", 40, 16))
 _YARIM_GUN_SN = 43200
 
 
@@ -893,6 +912,44 @@ def kilit_program_satir_metni(satir: dict, tek_sube: bool, en: int = KILIT_PROGR
         if kalan >= 8:
             yazi = " · ".join([*on, ders[: kalan - 1].rstrip() + "…", *son])
     return yazi
+
+
+def duran_metin_sinifi(metin: str) -> tuple[str, int, int]:
+    """Duran duyuru metninin (sınıf, karakter eni, satır sınırı); uzunluk biçim işaretleri atılmış metinden."""
+    uzunluk = len(bicim.duz(metin))
+    for sinir, sinif, en, satir in DURAN_METIN_SINIFLARI:
+        if sinir is None or uzunluk <= sinir:
+            return sinif, en, satir
+    return DURAN_METIN_SINIFLARI[-1][1:]  # pragma: no cover
+
+
+def duran_duyuru_gorunumu(durum: dict, sayfa: int | None = 0, vurgu: str = "") -> dict:
+    """Kilit ekranının duyuru sütunu (saf; test edilir). `sayfa` None ise en yenisi (ilk öğe).
+
+    Dönen: {"gorunur", "baslik", "pango", "sinif", "en", "satir", "sayfa", "sayfa_sayisi", "sayfa_metni"}. Eski servis
+    alanı göndermez ya da bozuk gönderirse sütun gizlidir. Başlık boşsa "Duyuru" yazılır."""
+    ham = durum.get("duran_duyurular") if isinstance(durum, dict) else None
+    liste = [d for d in ham if isinstance(d, dict) and isinstance(d.get("metin"), str) and d["metin"].strip()] \
+        if isinstance(ham, list) else []
+    if not liste:
+        return {"gorunur": False, "baslik": "", "pango": "", "sinif": "", "en": DURAN_METIN_SINIFLARI[0][2],
+                "satir": DURAN_METIN_SINIFLARI[0][3], "sayfa": 0, "sayfa_sayisi": 0, "sayfa_metni": ""}
+    sayi = len(liste)
+    sayfa = 0 if sayfa is None else max(0, min(int(sayfa), sayi - 1))
+    oge = liste[sayfa]
+    sinif, en, satir = duran_metin_sinifi(oge["metin"])
+    baslik = oge.get("baslik") if isinstance(oge.get("baslik"), str) else ""
+    return {
+        "gorunur": True,
+        "baslik": baslik.strip() or "Duyuru",
+        "pango": bicim.pango(oge["metin"], vurgu),
+        "sinif": sinif,
+        "en": en,
+        "satir": satir,
+        "sayfa": sayfa,
+        "sayfa_sayisi": sayi,
+        "sayfa_metni": f"{sayfa + 1} / {sayi}" if sayi > 1 else "",
+    }
 
 
 def gunluk_program_gorunumu(durum: dict, sayfa: int | None = 0, bugun: str | None = None,
@@ -1173,6 +1230,9 @@ def calistir() -> int:
             self.kilit_program_sayfa = 0
             self.kilit_program_tarih = None
             self.kilit_program_elle_bitis = 0.0  # Önceki/Sonraki seçimi bu ana dek (monotonik) korunur
+            self.duran_sayfa = 0
+            self.duran_elle_bitis = 0.0  # Önceki/Sonraki seçimi bu ana dek (monotonik) korunur
+            self.duran_kipi = False  # kilit sayfasında duyuru sütunu görünüyor
             self.kilit_program_cizim = None  # son çizimin (tarih, dakika, elle seçim) anahtarı: _saniye yalnız değişince çizer
             # Ekran ölçeği: pencerenin bulunduğu ekranın (monitör) boyutundan. Piksel ölçüleri
             # _olcu() ile kaydedilir; ölçek değişince (başka monitör, çözünürlük değişimi) yeniden uygulanır.
@@ -1460,7 +1520,10 @@ def calistir() -> int:
             return izgara
 
         def _kilit_sayfasi(self):
-            govde = self._kutu(Gtk.Orientation.HORIZONTAL, 140, iki_sutun=True)
+            govde = self._kutu(Gtk.Orientation.HORIZONTAL, 0, iki_sutun=True)
+            self.kilit_govde = govde
+            # Sütun arası: duyuru sütunu varken (0.25.0) dar; ölçek değişince de o anki kipe göre uygulanır.
+            self._olcu(lambda genis, dar: govde.set_spacing(dar if self.duran_kipi else genis), 140, DURAN_KIP_ARALIGI)
             sol = self._kutu(Gtk.Orientation.VERTICAL, 8)
             sol.set_valign(Gtk.Align.CENTER)
             self.saat = self._etiket("saat")
@@ -1572,7 +1635,73 @@ def calistir() -> int:
             self._ekle(sag, self.kilit_program_kutu)
             govde.pack_start(sag, False, False, 0)
             self.kilit_sag = sag
+            govde.pack_start(self._duran_sutunu(), False, False, 0)
             return self._sayfa(govde)
+
+        def _duran_sutunu(self):
+            """Kilit ekranında duran duyurular (0.25.0, kural 42): sabit ölçülü sütun; başlık, biçimli metin, altta
+            "1 / 3 · Önceki · Sonraki". Duyuru yokken gizlidir ve sayfa eski düzenindedir."""
+            kutu = self._kutu(Gtk.Orientation.VERTICAL, 18)
+            kutu.set_name("duran-kutu")
+            kutu.set_valign(Gtk.Align.CENTER)
+            self._olcu(kutu.set_size_request, DURAN_SUTUN_EN, DURAN_SUTUN_BOY)
+            self.duran_baslik = self._etiket("duran-baslik")
+            self.duran_baslik.set_xalign(0)
+            self.duran_baslik.set_justify(Gtk.Justification.LEFT)
+            self.duran_baslik.set_width_chars(DURAN_BASLIK_ENI)
+            self.duran_baslik.set_max_width_chars(DURAN_BASLIK_ENI)
+            self.duran_baslik.set_lines(DURAN_BASLIK_SATIRI)
+            self.duran_baslik.set_ellipsize(Pango.EllipsizeMode.END)
+            self.duran_metin = self._etiket("duran-metin")
+            self.duran_metin.set_xalign(0)
+            self.duran_metin.set_yalign(0)
+            self.duran_metin.set_justify(Gtk.Justification.LEFT)
+            self.duran_metin.set_ellipsize(Pango.EllipsizeMode.END)
+            self.duran_metin.set_valign(Gtk.Align.START)
+            kutu.pack_start(self.duran_baslik, False, False, 0)
+            kutu.pack_start(self.duran_metin, True, True, 0)
+            self.duran_gezgin = self._kutu(Gtk.Orientation.HORIZONTAL, 12)
+            self.duran_gezgin.set_name("duran-gezgin")
+            self.duran_gezgin.set_halign(Gtk.Align.START)
+            self.duran_onceki = self._dugme("Önceki", lambda: self._duran_gec(-1))
+            self.duran_sayfa_etiketi = self._etiket("duran-sayfa")
+            self.duran_sayfa_etiketi.set_width_chars(5)  # "1 / 3" uzunluğu sabit: düğmeler kaymasın
+            self.duran_sonraki = self._dugme("Sonraki", lambda: self._duran_gec(1))
+            for parca in (self.duran_onceki, self.duran_sayfa_etiketi, self.duran_sonraki):
+                self.duran_gezgin.pack_start(parca, False, False, 0)
+            kutu.pack_end(self.duran_gezgin, False, False, 0)
+            self.duran_kutu = kutu
+            return kutu
+
+        def _duran_gec(self, fark):
+            self.duran_sayfa += fark
+            self.duran_elle_bitis = time.monotonic() + DURAN_ELLE_SN
+            self._duran_ciz()
+
+        def _duran_ciz(self) -> bool:
+            """Duyuru sütununu çizer; sütun görünüyorsa True. Program kutusu ve sütun aralığı bu kipe göre ayarlanır."""
+            elle = time.monotonic() < self.duran_elle_bitis
+            gorunum = duran_duyuru_gorunumu(self.durum or {}, self.duran_sayfa if elle else None,
+                                            self.palet.get("vurgu", ""))  # fmt: skip
+            self.duran_sayfa = gorunum["sayfa"]
+            kip = gorunum["gorunur"]
+            if kip != self.duran_kipi:
+                self.duran_kipi = kip
+                self.kilit_govde.set_spacing(self._o(DURAN_KIP_ARALIGI if kip else 140))
+            self.duran_kutu.set_visible(kip)
+            if kip:
+                self.duran_baslik.set_text(gorunum["baslik"])
+                for sinif in ("orta", "kucuk"):
+                    self._sinif_ayarla(self.duran_metin, sinif, gorunum["sinif"] == sinif)
+                self.duran_metin.set_width_chars(gorunum["en"])
+                self.duran_metin.set_max_width_chars(gorunum["en"])
+                self.duran_metin.set_lines(gorunum["satir"])
+                self.duran_metin.set_markup(gorunum["pango"])
+                self.duran_gezgin.set_visible(gorunum["sayfa_sayisi"] > 1)
+                self.duran_sayfa_etiketi.set_text(gorunum["sayfa_metni"])
+                self.duran_onceki.set_sensitive(gorunum["sayfa"] > 0)
+                self.duran_sonraki.set_sensitive(gorunum["sayfa"] + 1 < gorunum["sayfa_sayisi"])
+            return kip
 
         def _kilit_program_gec(self, fark):
             self.kilit_program_sayfa += fark
@@ -1590,7 +1719,8 @@ def calistir() -> int:
             self.kilit_program_cizim = self._kilit_program_anahtari(elle)
             gorunum = gunluk_program_gorunumu(self.durum or {}, self.kilit_program_sayfa if elle else None)
             self.kilit_program_sayfa = gorunum["sayfa"]
-            self.kilit_program_kutu.set_visible(gorunum["gorunur"])
+            # Duyuru sütunu varken (0.25.0) ders listesi gizlenir; şimdiki/sıradaki ders özeti sol sütunda kalır.
+            self.kilit_program_kutu.set_visible(gorunum["gorunur"] and not self.duran_kipi)
             self.kilit_program_baslik.set_text(gorunum["baslik"])
             cok_sayfa = gorunum["sayfa_sayisi"] > 1
             for i, etiket in enumerate(self.kilit_program_satirlari):
@@ -1621,7 +1751,7 @@ def calistir() -> int:
             # Gece yarısında program gizlenince boş sağ sütun da kalkar;
             # kod veya USB açma görünüyorsa sütun korunur.
             self.kilit_sag.set_visible(self.kod_kutusu.get_visible() or self.kilit_usb_dugmesi.get_visible()
-                                       or gorunum["gorunur"])
+                                       or self.kilit_program_kutu.get_visible())
 
         def _kilit_program_anahtari(self, elle):
             """Kilit programının yeniden çizilmesini gerektiren şey: düzeltilmiş tarih ve dakika, elle seçim durumu."""
@@ -1665,11 +1795,15 @@ def calistir() -> int:
             sayfa.pack_end(self.duyuru_kapat, False, False, 0)
             return sayfa
 
-        def _duyuru_metni_yaz(self, metin):
-            if metin == self.duyuru_imza:
+        def _duyuru_metni_yaz(self, metin, bicimli=False):
+            imza = (metin, bicimli, self.palet.get("vurgu"))
+            if imza == self.duyuru_imza:
                 return
-            self.duyuru_imza = metin
-            duzen = duyuru_duzeni(metin, self.ekran_boy, self.olcek, self.ekran_en)
+            self.duyuru_imza = imza
+            # Biçimli duyuru (0.25.0): sütunlara bölünmez; işaretler Pango'ya çevrilir (bütün metin kaçırılır).
+            duzen = duyuru_duzeni(bicim.duz(metin) if bicimli else metin, self.ekran_boy, self.olcek, self.ekran_en)
+            if bicimli:
+                duzen = dict(duzen, sutunlar=[], sinif=duzen["sinif"] or ("cok-uzun" if duzen["sutunlar"] else ""))
             baglam = self.duyuru_metin.get_style_context()
             for sinif in ("uzun", "cok-uzun"):
                 baglam.remove_class(sinif)
@@ -1678,7 +1812,13 @@ def calistir() -> int:
             if not duzen["sutunlar"]:
                 if duzen["sinif"]:
                     baglam.add_class(duzen["sinif"])
-                self.duyuru_metin.set_text(metin)
+                # Madde listesi ortalanmaz (madde işaretleri alt alta dursun).
+                madde = bicimli and any(b["tur"] == "madde" for b in bicim.coz(metin))
+                self.duyuru_metin.set_justify(Gtk.Justification.LEFT if madde else Gtk.Justification.CENTER)
+                if bicimli:
+                    self.duyuru_metin.set_markup(bicim.pango(metin, self.palet.get("vurgu", "")))
+                else:
+                    self.duyuru_metin.set_text(metin)
                 self.duyuru_metin.set_visible(bool(metin))
                 self.duyuru_ust.set_visible(False)
                 self.duyuru_sutunlar.set_visible(False)
@@ -2884,6 +3024,11 @@ def calistir() -> int:
                 elle = time.monotonic() < self.kilit_program_elle_bitis
                 if self._kilit_program_anahtari(elle) != self.kilit_program_cizim:
                     self._kilit_program_ciz()
+                # Elle seçilen duyurunun süresi dolunca en yenisine dönülür (bir kez).
+                if self.duran_elle_bitis and time.monotonic() >= self.duran_elle_bitis:
+                    self.duran_elle_bitis = 0.0
+                    self._duran_ciz()
+                    self._kilit_program_ciz()
             # Servis 10 saniyedir yoksa pencere kapanır (kilit rehin tutmaz); masaüstündeyken de eski durum
             # silinir ki yüzer düğme gizlensin (servis yokken "Kilitle" sessizce hiçbir şey yapmasın).
             if self.kopma_zamani and time.time() - self.kopma_zamani > 10 and (self.gorunur or self.durum is not None):
@@ -3063,7 +3208,7 @@ def calistir() -> int:
                 self._goster(kilit=True)
             elif duyuru:
                 self.duyuru_baslik.set_text(duyuru.get("baslik") or "DUYURU")
-                self._duyuru_metni_yaz(duyuru.get("metin") or "")
+                self._duyuru_metni_yaz(duyuru.get("metin") or "", duyuru.get("bicim") is True)
                 self.duyuru_kapat.set_visible(bool(duyuru.get("kapatilabilir")))
                 self.yigin.set_visible_child_name("duyuru")
                 # Sınav sürerken üstte görünen duyuru da klavyeyi bağlar (alttaki sınav ekranı aşılmasın).
@@ -3090,6 +3235,7 @@ def calistir() -> int:
                 # Uzun neden ("Bu saatte bu derslikte ders yok") saatin ortasından bölünmesin: iki satır.
                 self.program_bilgi.set_text(program.replace(" · ", "\n", 1) if len(program) > 40 else program)
                 self.program_bilgi.set_visible(bool(program))
+                self._duran_ciz()  # önce: program kutusu duyuru kipine göre gizlenir
                 self._kilit_program_ciz()
                 self.kod_kutusu.set_visible(kod_var and not bekleme and not cevrimdisi)
                 self.cevrimdisi_dugmesi.set_visible(cevrimdisi)

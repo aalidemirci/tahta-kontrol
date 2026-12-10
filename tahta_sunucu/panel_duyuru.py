@@ -13,6 +13,8 @@ from datetime import datetime
 from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from tahta_ajan import bicim
+
 from . import duyuru, guvenlik, hedef, metin, program, sinav, vt, zamanlama
 from .zamanlama import ISTANBUL
 
@@ -38,6 +40,10 @@ def bos_form() -> dict:
         "metin": "",
         "sure_dk": 5,
         "kapatilabilir": True,
+        # 0.25.0 (kural 42): tam ekran | duran (kilit ekranında kalır); kalış süresi saat ya da gün.
+        "kip": "tam",
+        "kalis": 1,
+        "kalis_birim": "gun",
         "zaman": "hemen",
         "bir_tarih": "",
         "bir_saat": "",
@@ -59,6 +65,15 @@ def _hedef_formu(ham: dict) -> dict:
     return {"kime": "secim", "hedef": {a: list(d) for a, d in ham.items() if isinstance(d, list)}}
 
 
+def _kalis_formu(kip: str, kalis_sn: int) -> dict:
+    """Kalış süresini formun iki alanına çevirir: tam gün ise gün, değilse saat."""
+    if kip != "duran" or kalis_sn <= 0:
+        return {"kip": "tam"}
+    if kalis_sn % 86400 == 0:
+        return {"kip": "duran", "kalis": kalis_sn // 86400, "kalis_birim": "gun"}
+    return {"kip": "duran", "kalis": max(1, kalis_sn // 3600), "kalis_birim": "saat"}
+
+
 def plandan_form(plan) -> dict:
     form = bos_form()
     form.update(
@@ -66,6 +81,7 @@ def plandan_form(plan) -> dict:
         metin=plan["metin"],
         sure_dk=plan["sure_sn"] // 60,
         kapatilabilir=bool(plan["kapatilabilir"]),
+        **_kalis_formu(plan["kip"], plan["kalis_sn"]),
     )
     if plan["tekrar"] == "tek":
         form.update(zaman="bir_kez", bir_tarih=plan["baslangic"], bir_saat=plan["saat"])
@@ -93,6 +109,7 @@ def yayindan_form(yayin) -> dict:
         metin=yayin["metin"],
         sure_dk=max(1, yayin["sure_sn"] // 60),
         kapatilabilir=bool(yayin["kapatilabilir"]),
+        **_kalis_formu(yayin["kip"], yayin["kalis_sn"]),
     )
     try:
         form.update(_hedef_formu(hedef.dogrula(yayin["hedef_json"])))
@@ -104,7 +121,8 @@ def yayindan_form(yayin) -> dict:
 def gonderilen_form(form) -> dict:
     """Hatalı gönderimde formu kullanıcının yazdıklarıyla yeniden doldurmak için."""
     sonuc = bos_form()
-    for ad in ("baslik", "metin", "zaman", "bir_tarih", "bir_saat", "siklik", "tekrar_saat", "baslangic", "bitis"):
+    for ad in ("baslik", "metin", "zaman", "bir_tarih", "bir_saat", "siklik", "tekrar_saat", "baslangic", "bitis",
+               "kip", "kalis", "kalis_birim"):
         if form.get(ad) is not None:
             sonuc[ad] = str(form.get(ad))
     try:
@@ -154,7 +172,7 @@ def secenekler(b) -> dict:
 
 
 # Duyuru metni/süre iletileri (zamanlama.form_coz bunları zaman alanlarından ÖNCE denetler).
-_ICERIK_HATALARI = ("Duyuru metni ", "Süre ")
+_ICERIK_HATALARI = ("Duyuru metni ", "Süre ", "Kilit ekranında ", "Duyurunun nerede ")
 
 
 def hata_yeri(hata: Exception) -> str:
@@ -195,6 +213,7 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
             on_secim=on_secim,
             bugun=_bugun(),
             sure_siniri=zamanlama.DUYURU_SURE_DK,
+            oniz_bloklar=bicim.coz(str(form.get("metin") or "")),
         )
 
     # ---- liste -------------------------------------------------------------------------
@@ -243,8 +262,9 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                 "an": d["an"],
                 "bitis": d["bitis"],
                 "baslik": d["baslik"],
-                "metin": d["metin"][:120],
+                "metin": bicim.duz(d["metin"])[:120] if d["bicim"] else d["metin"][:120],
                 "sure_dk": d["sure_sn"] // 60,
+                "duran": d["kip"] == "duran",
                 "kapatilabilir": bool(d["kapatilabilir"]),
                 "hedef": d["hedef"],
                 "teslim": {"ulasan": ulasan, "toplam": toplam},
@@ -364,6 +384,9 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                         an=simdi,
                         simdi=simdi,
                         ip=ip,
+                        kip=bilgi["kip"],
+                        kalis_sn=bilgi["kalis_sn"],
+                        bicim=True,
                     )
             if not sonuc:
                 return form_sayfasi(istek, k, gonderilen_form(form), hata=hata, durum_kodu=400, hata_yeri="kime")
@@ -372,7 +395,8 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
         with vt.islem() as b:
             plan_id = b.execute(
                 "INSERT INTO duyuru_plani (baslik, metin, sure_sn, kapatilabilir, hedef_json, tekrar, saat, baslangic, "
-                "bitis, gunler, durum, gecerlilik, olusturan, olusturma) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'etkin', ?, ?, ?)",
+                "bitis, gunler, durum, gecerlilik, olusturan, olusturma, kip, kalis_sn, bicim) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'etkin', ?, ?, ?, ?, ?, 1)",
                 (
                     bilgi["baslik"],
                     bilgi["metin"],
@@ -387,6 +411,8 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                     simdi,
                     k["ad"],
                     simdi,
+                    bilgi["kip"],
+                    bilgi["kalis_sn"],
                 ),
             ).lastrowid
             plan = b.execute("SELECT * FROM duyuru_plani WHERE id = ?", (plan_id,)).fetchone()
@@ -463,7 +489,7 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
             b.execute(
                 "UPDATE duyuru_plani SET baslik = ?, metin = ?, sure_sn = ?, kapatilabilir = ?, hedef_json = ?, tekrar = ?, "
                 "saat = ?, baslangic = ?, bitis = ?, gunler = ?, gecerlilik = ?, guncelleyen = ?, guncelleme = ?, "
-                "durum = CASE durum WHEN 'bitti' THEN 'etkin' ELSE durum END WHERE id = ?",
+                "kip = ?, kalis_sn = ?, bicim = 1, durum = CASE durum WHEN 'bitti' THEN 'etkin' ELSE durum END WHERE id = ?",
                 (
                     bilgi["baslik"],
                     bilgi["metin"],
@@ -478,6 +504,8 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                     simdi,
                     k["ad"],
                     simdi,
+                    bilgi["kip"],
+                    bilgi["kalis_sn"],
                     plan_id,
                 ),
             )
@@ -538,9 +566,22 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                 simdi=simdi,
                 ip=y.istemci_ip(istek),
                 kayit_ayrintisi=f"#{duyuru_id} yeniden gönderildi",
+                kip=yayin["kip"],
+                kalis_sn=yayin["kalis_sn"],
+                bicim=bool(yayin["bicim"]),
             )
         y.uyandir_hepsi(idler)
         return y.yonlendir("/duyurular", f"Duyuru yeniden gönderildi: {len(idler)} tahta.")
+
+    # ---- biçim önizlemesi (0.25.0) -------------------------------------------------------
+    @uygulama.post("/api/duyuru-bicim")
+    async def duyuru_bicim(istek: Request):
+        """Formdaki metnin blokları (önizleme; TEK çözücü `tahta_ajan.bicim`). Metin hiçbir yere yazılmaz."""
+        if not y.kullanici(istek):
+            return JSONResponse({"hata": "Oturum gerekli."}, status_code=401)
+        form = await istek.form()
+        metin_ = str(form.get("metin") or "")[: zamanlama.METIN_EN_UZUN]
+        return JSONResponse({"bloklar": bicim.coz(metin_)}, headers={"Cache-Control": "no-store"})
 
     # ---- hedef önizlemesi ---------------------------------------------------------------
     @uygulama.get("/api/hedef-onizleme")

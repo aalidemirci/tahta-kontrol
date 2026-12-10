@@ -1,0 +1,4 @@
+{# 0.25.0 — biçimli duyuru metninin panel önizlemesi. Bloklar `tahta_ajan.bicim.coz` çıktısıdır (TEK çözücü; JS aynı
+   yapıyı /api/duyuru-bicim'den alıp aynı sınıflarla çizer). Metin Jinja ile kaçırılır; HTML basılmaz. #}
+{% macro parcalar(blok) %}{% for yazi, bayrak in blok.parcalar %}<span class="{% for x in bayrak %}{{ ' ' if not loop.first }}b-{{ x }}{% endfor %}">{{ yazi }}</span>{% endfor %}{% endmacro %}
+{% macro ciz(bloklar) %}{% for blok in bloklar %}{% if blok.tur == 'baslik' %}<span class="b-satir b-ara">{{ parcalar(blok) }}</span>{% elif blok.tur == 'madde' %}<span class="b-satir b-madde">{{ parcalar(blok) }}</span>{% elif blok.tur == 'bos' %}<span class="b-satir b-bos"></span>{% else %}<span class="b-satir">{{ parcalar(blok) }}</span>{% endif %}{% endfor %}{% endmacro %}

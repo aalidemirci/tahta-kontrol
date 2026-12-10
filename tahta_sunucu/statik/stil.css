@@ -2038,6 +2038,19 @@
     overflow-wrap: anywhere; }
   .duyuru-oniz b { font-size: var(--yazi-l); }
   .duyuru-oniz span { font-size: var(--yazi-s); white-space: pre-wrap; max-block-size: 12rem; overflow: hidden; }
+  /* 0.25.0: biçimli önizleme (bloklar `tahta_ajan.bicim.coz`'dan; tahtadaki Pango çıktısının karşılığı). */
+  .duyuru-oniz .bicimli { display: block; white-space: normal; max-block-size: 14rem; }
+  .duyuru-oniz .bicimli span { font-size: inherit; max-block-size: none; overflow: visible; white-space: pre-wrap; }
+  .duyuru-oniz .bicimli .b-satir { display: block; }
+  .duyuru-oniz .bicimli .b-ara { font-size: 1.2em; font-weight: 700; }
+  .duyuru-oniz .bicimli .b-madde { text-align: start; }
+  .duyuru-oniz .bicimli .b-madde::before { content: "•  "; }
+  .duyuru-oniz .bicimli .b-bos { block-size: 0.6em; }
+  .duyuru-oniz .bicimli .b-k { font-weight: 700; }
+  .duyuru-oniz .bicimli .b-i { font-style: italic; }
+  .duyuru-oniz .bicimli .b-v { color: var(--t-vurgu); }
+  .bicim-cubugu { display: flex; flex-wrap: wrap; gap: var(--b2); margin-block: var(--b1); }
+  .bicim-cubugu button { min-block-size: var(--dokunma); }
   .duyuru-yan > .not { margin-block: var(--b2) 0; }
   @media (max-width: 71.99rem) {
     .duyuru-duzen { grid-template-columns: minmax(0, 1fr); }

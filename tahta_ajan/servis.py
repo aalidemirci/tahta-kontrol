@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 from . import (
     __version__,
     ayar,
+    duran_duyuru,
     envanter,
     etap_guncelleme,
     gun_programi,
@@ -48,7 +49,7 @@ LOGO_YENIDEN_DENEME_SN = 60
 YETENEKLER = [
     "acil", "duyuru_id", "program_kilidi", "sinav", "yoklama", "adres_listesi", "envanter", "ariza", "temizlik",
     "dugme", "acilis_kilidi", "usb_anahtar", "gun_programi", "yoklama_gec", "otomatik_giris", "etap_guncelleme",
-    "gun_programi_ogretmen",
+    "gun_programi_ogretmen", "duyuru_bicim", "duran_duyuru",
 ]  # fmt: skip
 # Otomatik giriş (0.22.0, kural 39): sunucu `ayar.otomatik_giris = {"hesap": "ogretmen" | None}` gönderir; alan yoksa
 # tahtadaki ayara dokunulmaz. İstek değişince hemen, değişmese de en geç bu kadar saniyede bir yeniden uygulanır
@@ -179,7 +180,11 @@ class Servis:
                 self.kilitli = False
             else:
                 self.kilit_kaynak = "idare"
-        self.duyuru = None  # {"id","baslik","metin","bitis","kapatilabilir"}; id = sunucudaki duyuru_id ya da None
+        self.duyuru = None  # {"id","baslik","metin","bitis","kapatilabilir","bicim"}; id = sunucudaki duyuru_id ya da None
+        # Kilit ekranında duran duyurular (0.25.0, kural 42): sunucunun her yanıtta verdiği DURUM
+        # (ayar.duran_duyurular). Yalnız bellekte; durum.json'a, günlüğe, tanılamaya yazılmaz. Öğe:
+        # {"id","baslik","metin","bitis"} (bitis: time.monotonic(); sunucuya ulaşılamasa da süresinde kalkar).
+        self.duran = []
         self.kapatma = None  # {"bitis","neden"}: uyarılı kapatma geri sayımı
         # Oturum temizliği (K7): geri sayım {"komut_id","bitis"}; sürerken True; ekran yardımcısının
         # pencere yanıtı için olay. Komutun sonucu temizlik bitince (ertelenmiş) sonuçlara eklenir.
@@ -1684,6 +1689,8 @@ class Servis:
                         "metin": duyuru["metin"],
                         "kalan": max(0, int(duyuru["bitis"] - time.time())),
                         "kapatilabilir": duyuru["kapatilabilir"],
+                        # 0.25.0: metin biçim işaretleri taşır (tahta_ajan.bicim); yoksa düz metin.
+                        "bicim": bool(duyuru.get("bicim")),
                     }
                     if duyuru
                     else None
@@ -1719,6 +1726,8 @@ class Servis:
                 "yoklama": self._yoklama_gorunumu(),
                 "yoklama_etkin": bool(self.yoklama_etkin),
                 "gun_programi": self._gun_programi_gorunumu(),
+                # 0.25.0: kilit ekranında duran duyurular (en yenisi önde, en çok 3). Ekran yalnız kilit sayfasında çizer.
+                "duran_duyurular": self._duran_gorunumu(),
                 "okul_adi": self.okul_adi,
                 "kod_var": bool(self.kilit_kodu),
                 "cevrimdisi": self.cevrimdisi(),
@@ -1762,6 +1771,34 @@ class Servis:
             if program is None or not any("ogretmen" in d for d in program["dersler"]):
                 return False
             self.gun_programi = dict(program, dersler=[_ogretmensiz(d) for d in program["dersler"]])
+            return True
+
+    def _duran_gorunumu(self) -> list[dict]:
+        """Ekrana giden duran duyurular (kopya): süresi dolan atlanır; kalan süre saniye."""
+        simdi = time.monotonic()
+        return [{"id": d["id"], "baslik": d["baslik"], "metin": d["metin"], "kalan": int(d["bitis"] - simdi)}
+                for d in self.duran if d["bitis"] > simdi]  # fmt: skip
+
+    def _duran_isle(self, ham) -> bool:
+        """`ayar.duran_duyurular`'ı uygular (anahtar varken çağrılır; None/boş liste temizler). Değiştiyse True.
+
+        Kalan süre her yanıtta yenilenir; görünen içerik (kimlik, başlık, metin, sıra) değişmedikçe yayın yapılmaz."""
+        liste = duran_duyuru.coz(ham)
+        simdi = time.monotonic()
+        with self.kilit:
+            onceki = [(d["id"], d["baslik"], d["metin"]) for d in self.duran if d["bitis"] > simdi]
+            self.duran = [{"id": d["id"], "baslik": d["baslik"], "metin": d["metin"], "bitis": simdi + d["kalan_sn"]}
+                          for d in liste]  # fmt: skip
+            return onceki != [(d["id"], d["baslik"], d["metin"]) for d in self.duran]
+
+    def _duran_suresi_denetle(self) -> bool:
+        """Süresi dolan duran duyuruyu bellekten atar (sunucuya ulaşılamasa da); attıysa True (yayınlanmalı)."""
+        simdi = time.monotonic()
+        with self.kilit:
+            kalan = [d for d in self.duran if d["bitis"] > simdi]
+            if len(kalan) == len(self.duran):
+                return False
+            self.duran = kalan
             return True
 
     def _gun_programi_suresi_denetle(self) -> bool:
@@ -2328,6 +2365,10 @@ class Servis:
         if tur == "duyuru":
             kimlik = veri.get("duyuru_id")
             with self.kilit:
+                # 0.25.0: duran duyurunun tam ekranı yalnız kilidi AÇIK tahtada bir kez görünür; kilitli tahtada
+                # duyuru kilit ekranında durur (ayar.duran_duyurular), ekranın üstüne tam ekran açılmaz.
+                if veri.get("duran") is True and self.kilitli:
+                    return True, "Tahta kilitli; duyuru kilit ekranında duruyor."
                 # Tek duyuru tutulur: sonra gelen öncekinin yerine geçer.
                 self.duyuru = {
                     "id": kimlik if isinstance(kimlik, int) and not isinstance(kimlik, bool) else None,
@@ -2335,6 +2376,7 @@ class Servis:
                     "metin": str(veri.get("metin", ""))[:4000],
                     "bitis": time.time() + max(5, int(veri.get("sure_sn", 60))),
                     "kapatilabilir": bool(veri.get("kapatilabilir", True)),
+                    "bicim": veri.get("bicim") is True,
                 }
                 acil_suruyor = self.acil is not None
             self.yayinla()
@@ -2685,6 +2727,9 @@ class Servis:
             self._adres_listesi_isle(ayarlar["sunucu_adresleri"])
         # Acil yayın durumu: anahtar hiç yoksa (eski sunucu) dokunulmaz; null gelirse temizlenir.
         acil_degisti = "acil" in ayarlar and self._acil_isle(ayarlar["acil"])
+        # Duran duyurular (0.25.0): anahtar hiç yoksa (eski sunucu) dokunulmaz; null ya da boş liste temizler.
+        # Ayrı bayrak: acil_degisti sunucuya erken bildirim de yapar; duran duyuru yalnız ekranı yeniler.
+        duran_degisti = "duran_duyurular" in ayarlar and self._duran_isle(ayarlar["duran_duyurular"])
         # Sınav durumu (A4): anahtar hiç yoksa (eski sunucu) dokunulmaz; null gelirse temizlenir.
         sinav_degisti = ("sinav" in ayarlar and self._sinav_isle(ayarlar["sinav"])) or yerel_sifirlandi
         acil_degisti = acil_degisti or sinav_degisti
@@ -2716,7 +2761,7 @@ class Servis:
                 self._kaydet()
         if logo_degisti:
             self.marka_yayinla()
-        if degisti or logo_degisti or acil_degisti:
+        if degisti or logo_degisti or acil_degisti or duran_degisti:
             self.yayinla()
         if acil_degisti:
             self.bildir()  # acil_id sunucuya beklemeden gitsin (teslim kaydı)
@@ -3084,8 +3129,9 @@ class Servis:
         self._yoklama_denetle()
         self._usb_denetle()
         program_bitti = self._gun_programi_suresi_denetle()
+        duran_bitti = self._duran_suresi_denetle()
         durum =(self.cevrimdisi(), self.duyuru is not None and self.duyuru["bitis"] <= time.time())
-        if durum != self._son_cevrimdisi or durum[1] or acil_bitti or program_bitti:
+        if durum != self._son_cevrimdisi or durum[1] or acil_bitti or program_bitti or duran_bitti:
             self._son_cevrimdisi = durum
             self.yayinla()
 

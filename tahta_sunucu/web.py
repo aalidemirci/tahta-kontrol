@@ -2200,6 +2200,10 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             # 0.24.0: öğretmen adı yalnız ayar açıkken ve `gun_programi_ogretmen` yeteneğini bildiren ajana gider
             # (`tahta_kipi`). `saat_sn` bu çağrının anıdır: uzun beklemede ajan_ayari yanıttan hemen önce yeniden kurulur.
             sonuc["gun_programi"] = kilit_program.ajan_gorunumu(b, guncel, vt.simdi(), kilit_program.tahta_kipi(b, guncel))
+        # 0.25.0 (kural 42): kilit ekranında duran duyurular durumdur; yalnız `duran_duyuru` bildiren ajana gider (eski ajan
+        # duyuruyu yalnız tam ekran komutuyla görür). Boş liste de gönderilir: durdurulan duyuru tahtadan düşsün.
+        if duyuru.DURAN_YETENEGI in acil.yetenekler(guncel):
+            sonuc["duran_duyurular"] = duyuru.duran_gorunumu(b, tahta["id"], vt.simdi())
         # 0.22.0 (kural 39): otomatik giriş durumdur; "dokunma"da alan HİÇ gönderilmez (ajan tahtadaki ayara dokunmaz).
         # Yalnız yeteneği bildiren ajana gider; eski ajan alanı zaten yok sayardı.
         giris = otomatik_giris.ajan_gorunumu(b)

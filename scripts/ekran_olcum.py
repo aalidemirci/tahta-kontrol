@@ -211,7 +211,17 @@ OZET_BLOKLARI = {
     "kilit-ders-icinde": 2, "kilit-ders-adsiz": 2, "kilit-ders-teneffus": 1, "kilit-ders-once": 1, "kilit-ders-son": 1,
     "kilit-ders-bitti": 1, "kilit-ders-uzun": 2, "kilit-ders-cok-sube": 2, "kilit-ders-kodsuz": 2, "kilit-ders-tam": 2,
     "kilit-ders-cevrimdisi": 2,
+    "kilit-duran": 2, "kilit-duran-tek": 2, "kilit-duran-tam": 2, "kilit-duran-kodsuz": 2, "kilit-duran-cevrimdisi": 2,
 }
+
+# Kilit ekranında duran duyurular (0.25.0). Metinler biçimli; en uzunu sunucunun sınırı (600 karakter).
+DURAN_KISA = {"id": 3, "baslik": "Veli toplantısı", "metin": "**Cuma 14:00**'te konferans salonunda.", "kalan": 3600}
+DURAN_ORTA = {"id": 2, "baslik": "Kütüphane haftası etkinlikleri ve kitap bağışı kampanyası",
+              "metin": "## Program\n- Pazartesi: ==yazar söyleşisi==\n- Çarşamba: kitap takası\n- Cuma: *okuma saati*\n\n"
+                       "Bağış kitapları kütüphaneye teslim edilir.", "kalan": 3600}  # fmt: skip
+DURAN_UZUN = {"id": 1, "baslik": "B" * 80, "metin": ("## Ara başlık\n- **Madde** ==vurgu== *italik* " + "uzun metin " * 60)[:600],
+              "kalan": 3600}  # fmt: skip
+DURAN_UC = [DURAN_KISA, DURAN_ORTA, DURAN_UZUN]
 
 
 ESKI_BICIM = [{"id": i + 1, "etiket": ADLAR[i % len(ADLAR)]} for i in range(40)]  # "ad + soyad baş harfi" (çakışma ekli)
@@ -281,6 +291,28 @@ SENARYOLAR = [
     ("kilit-ders-cevrimdisi", taban(kilitli=True, cevrimdisi=True, gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True,
                                                                                             adlar=KISA_DERSLER)),
      "kilit", False, "program_sayfalari"),  # fmt: skip
+    # ---- kilit ekranında duran duyurular (0.25.0): sağda sabit ölçülü sütun; ders listesi gizlenir, özet solda kalır ----
+    ("kilit-duran", taban(kilitli=True, duran_duyurular=DURAN_UC,
+                          gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
+     "kilit", False, "duran"),  # fmt: skip
+    ("kilit-duran-tek", taban(kilitli=True, duran_duyurular=[DURAN_KISA],
+                              gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
+     "kilit", False, "duran"),  # fmt: skip
+    # En dolu durum: kilit-ders-tam'ın sol sütunu + USB düğmesi + üç duyuru (en uzunu 600 karakter).
+    ("kilit-duran-tam", taban(kilitli=True, kilit_kaynak="program", kilit_neden="Bu saatte bu derslikte ders yok",
+                              kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True},
+                              duran_duyurular=[DURAN_UZUN, DURAN_ORTA, DURAN_KISA],
+                              gun_programi=gun_programi(10, "Bugün 5. ve 6. derslerde ortak sınav vardır.",
+                                                        tek_sube="Hazırlık/G", ogretmenli=True)),
+     "kilit", False, "duran"),  # fmt: skip
+    ("kilit-duran-kodsuz", taban(kilitli=True, kod_var=False, duran_duyurular=DURAN_UC,
+                                 gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
+     "kilit", False, "duran"),  # fmt: skip
+    ("kilit-duran-cevrimdisi", taban(kilitli=True, cevrimdisi=True, duran_duyurular=DURAN_UC,
+                                     gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
+     "kilit", False, "duran"),  # fmt: skip
+    ("duyuru-bicimli", taban(duyuru={"baslik": "Kütüphane haftası", "metin": DURAN_ORTA["metin"], "kalan": 600,
+                                     "kapatilabilir": True, "bicim": True}), "duyuru", False, None),  # fmt: skip
     ("duyuru", taban(duyuru={"baslik": "Zümre toplantısı", "metin": UZUN_METIN, "kalan": 600, "kapatilabilir": True}),
      "duyuru", False, None),
     ("duyuru-liste", taban(duyuru={"baslik": "Oturma listesi", "metin": OTURMA, "kalan": 600, "kapatilabilir": True}),
@@ -547,6 +579,33 @@ def ders_ozeti_denetle(nesne, ad) -> tuple[str, str]:
     return ("OYNADI" if oynadi else ""), ek + ("  [dakika değişince yerleşim oynadı]" if oynadi else "")
 
 
+def duran_denetle(nesne, ad) -> tuple[str, str]:
+    """Duyuru sütunu (0.25.0): görünür, ders listesi gizli; Önceki/Sonraki ile sayfa değişince tuş takımı, sütun ve
+    gezgin yer değiştirmez ("OYNADI"). Ölçümden sonra en yeni duyuruya dönülür."""
+    if not nesne.duran_kutu.get_mapped() or nesne.kilit_program_kutu.get_mapped():
+        return "TAŞTI", "  [duyuru sütunu görünmeli, ders listesi gizli olmalıydı]"
+
+    def yerler():
+        return [(p.get_allocation().x, p.get_allocation().y, p.get_allocation().width, p.get_allocation().height)
+                for p in (nesne.kod_kutusu, nesne.duran_kutu, nesne.duran_gezgin, nesne.saat) if p.get_mapped()]  # fmt: skip
+
+    ilk = yerler()
+    sayi = len(nesne.durum.get("duran_duyurular") or [])
+    kesik = 0
+    oynadi = False
+    for _ in range(max(0, sayi - 1)):
+        nesne._duran_gec(1)
+        pompala(0.4)
+        oynadi = oynadi or yerler() != ilk
+        kesik += int(bool(nesne.duran_metin.get_layout().is_ellipsized()))
+    nesne.duran_elle_bitis = 0.0
+    nesne._duran_ciz()
+    pompala(0.2)
+    kesik += int(bool(nesne.duran_metin.get_layout().is_ellipsized()))
+    ek = f"  duyuru {sayi}" + (f", {kesik} kesik" if kesik else "")
+    return ("OYNADI" if oynadi else ""), ek + ("  [duyuru sayfası değişince yerleşim oynadı]" if oynadi else "")
+
+
 def ekran_goruntusu(dizin, en, boy, ad):
     if dizin:
         subprocess.run(["import", "-window", "root", os.path.join(dizin, f"{en}x{boy}-{ad}.png")], check=False)
@@ -587,6 +646,15 @@ def ekran_olc(arg) -> int:
                 if sorunlar or sonuc != "sığdı":
                     sonuc = "TAŞTI"
             ekran_goruntusu(arg.cikti, en, boy, ad)
+            if is_ == "duran":
+                ozet_sonuc, ek = ders_ozeti_denetle(nesne, ad)
+                duran_sonuc, duran_ek = duran_denetle(nesne, ad)
+                ek += duran_ek
+                if "TAŞTI" in (ozet_sonuc, duran_sonuc):
+                    sonuc = "TAŞTI"
+                elif "OYNADI" in (ozet_sonuc, duran_sonuc) and sonuc == "sığdı":
+                    sonuc = "OYNADI"
+                ekran_goruntusu(arg.cikti, en, boy, ad + "-son")
             if is_ == "program_sayfalari":
                 ozet_sonuc, ek = ders_ozeti_denetle(nesne, ad)
                 if not nesne.kilit_program_kutu.get_mapped() or ozet_sonuc == "TAŞTI":

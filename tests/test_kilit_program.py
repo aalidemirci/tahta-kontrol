@@ -151,7 +151,8 @@ def test_program_saat_sutununa_degil_tus_takiminin_altina_eklenir():
     # Kod ve USB yokken de program varsa sütun görünür; gece yarısı
     # program kaybolunca yalnız boş panel sütunu açık tutmaz.
     assert 'or self.kilit_program_kutu.get_visible())' in kaynak
-    assert 'or gorunum["gorunur"])' in kaynak
+    # 0.25.0: duyuru sütunu varken ders listesi gizlenir (özet sol sütunda kalır).
+    assert 'set_visible(gorunum["gorunur"] and not self.duran_kipi)' in kaynak
 
 
 def test_sayfa_degisince_yerlesim_sabit_kalir_ve_elle_secim_gecicidir():

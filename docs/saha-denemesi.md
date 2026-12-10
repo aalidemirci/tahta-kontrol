@@ -623,6 +623,24 @@ yeter; öbür tahtalar etkilenmez.
 | D14 | D13'ten sonra Program › Uyarılar | Laboratuvar saatinde kapalı duran sınıf tahtaları için boş ders uyarısı sayısı kabul edilebilir mi | |
 | D15 | Önceki programlar › geri yükle | Program D12 öncesine döner | |
 
+### 4.3 Kilit ekranında duran duyuru ve biçimli metin (0.25.0)
+
+**Kilit ekranının duyuru sütunu gerçek bir tahtada görülmedi** ve bu sürüm yazılırken sanal ekranda da ölçülmedi
+(ölçüm GitHub'daki otomatik denetimde, `kilit-duran-*` senaryolarıyla yapılır). 0.25.0 ajanını önce yalnız bir tahtaya
+kurun. Sorun görürseniz duran duyuruyu panelden durdurmak kilit ekranını eski düzenine döndürür.
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| R1 | Kilitli tahtaya "Kilit ekranında kalsın", 1 gün, kısa biçimli metin | ~25 sn içinde kilit ekranının sağında duyuru sütunu; ders listesi gizli, saat ve ŞİMDİ/SIRADAKİ solda; tam ekran açılmaz. **Tuş takımı ve sütun ekranın içinde, hiçbir şey kesik değil** | |
+| R2 | Kilidi açık tahtaya aynı duyuru | Önce tam ekran (biçimli); süre dolunca ya da Kapat'la kalkar; tahta kilitlenince kilit ekranında görünür | |
+| R3 | Üç duran duyuru gönder | En yenisi önde; "1 / 3", Önceki/Sonraki; sayfa değişince tuş takımı yer değiştirmez; 60 sn sonra en yenisine döner | |
+| R4 | 600 karakterlik metin | Küçük yazıyla sütuna sığar ya da sonu "…" ile kesilir; sütun büyümez | |
+| R5 | Duyurular sayfasında "Durdur" | ~25 sn içinde kilit ekranından kalkar | |
+| R6 | Kalış süresi dolunca (1 saatlik deneme) | Kendiliğinden kalkar; sunucu kapalıyken de | |
+| R7 | Güncellenmemiş (0.24.x) ajanlı tahtaya duran duyuru | Yalnız bir kez tam ekran, işaretsiz düz metin (yıldızlar görünmez); kilit ekranında durmaz | |
+| R8 | Biçim düğmeleri ve önizleme (panel) | Kalın/italik/vurgu/ara başlık/madde önizlemede ve tahtada aynı | |
+| R9 | 1366x768 ve 1920x1080 tahtada R1 + program kilidi gerekçesi + USB anahtar | Sığar | |
+
 ## 5. Doğrulanmamış varsayımlar
 
 - ETAP'ta PyGObject/GTK3 kurulu ve oturum X11.
