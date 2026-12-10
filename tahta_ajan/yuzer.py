@@ -52,7 +52,9 @@ ETIKETLER = {
     "yeniden_baslat": "Yeniden başlat",
     "ariza": "Arıza bildir",
     "yoklama": "Yoklama al",
+    "sayac": "Süre sayacı",
 }
+SURE_SECENEKLERI = (10, 20, 30, 40, 60, 90)  # tahta_ajan.sayac.TAHTA_HAZIR_DK ile aynı (test eşler)
 KILITLE_KODSUZ = "Kilitle (kilit kodu belirlenmemiş)"
 ONAYLI = ("kapat", "yeniden_baslat")
 GERI_SAYIM_BASLIK = {"kapat": "Tahta kapatılacak", "yeniden_baslat": "Tahta yeniden başlatılacak"}
@@ -522,6 +524,42 @@ def kur(ekran):
             elif islem == "yoklama":
                 self.menu_kapat()
                 self.ekran.baglanti.gonder({"tur": "yoklama_ac"})
+            elif islem == "sayac":
+                self._sure_sec()
+
+        def _sure_sec(self):
+            """Süre sayacı (0.26.0): hazır sürelerden biri seçilince servis tam ekran sayacı başlatır."""
+            self.geri_sayim = None
+            self._temizle()
+            self.ileti = Gtk.Label(label="")
+            self.ileti.set_name("yd-ileti")
+            self.ileti.set_line_wrap(True)
+            self.ileti.set_max_width_chars(28)
+            baslik = Gtk.Label(label="Süre sayacı")
+            baslik.set_name("yd-baslik")
+            self.menu_kutu.pack_start(baslik, False, False, 0)
+            self.menu_kutu.pack_start(self.ileti, False, False, 0)
+            izgara = Gtk.Grid()
+            izgara.set_row_spacing(self._o(6))
+            izgara.set_column_spacing(self._o(6))
+            izgara.set_column_homogeneous(True)
+            for i, dk in enumerate(SURE_SECENEKLERI):
+                dugme = self._menu_dugmesi(f"{dk} dk", lambda d=dk: self._sure_baslat(d))
+                dugme.get_child().set_xalign(0.5)
+                izgara.attach(dugme, i % 3, i // 3, 1, 1)
+            self.menu_kutu.pack_start(izgara, False, False, 0)
+            vazgec = self._menu_dugmesi("Vazgeç", self._vazgec, ad="yd-vazgec")
+            vazgec.get_child().set_xalign(0.5)
+            self.menu_kutu.pack_start(vazgec, False, False, 0)
+            self.menu_kutu.show_all()
+            self.ileti.set_visible(False)
+            self._menu_yerlestir()
+
+        def _sure_baslat(self, dk):
+            gitti = self.ekran.baglanti.gonder({"tur": "sayac_baslat", "dk": dk})
+            self.menu_kapat()
+            if not gitti:
+                self.sonuc({"basarili": False, "mesaj": ILETI_SERVIS_YOK})
 
         def _geri_sayim_baslat(self, islem):
             self.geri_sayim = (islem, time.time() + GERI_SAYIM_SN)

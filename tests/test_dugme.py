@@ -37,10 +37,10 @@ def kaydet(panel, **alanlar):
 
 def test_dugme_varsayilan_acik_yeniden_baslat_kapali_yoklama_ozellikle_birlikte(panel, tahta, okul):
     # Ders yoklaması varsayılan kapalıdır: "Yoklama al" kutusu işaretli olsa da tahtaya inmez.
-    assert dugme_ayari(tahta, okul["yeni"]) == {"acik": True, "islemler": ["kilitle", "kapat", "ariza"]}
+    assert dugme_ayari(tahta, okul["yeni"]) == {"acik": True, "islemler": ["kilitle", "kapat", "ariza", "sayac"]}
     panel.post("/ayarlar", data={"bolum": "yoklama", "yk_etkin": "1", "yk_maske": "ad_soyadbas",
                                  "yk_oturum_dk": "8", "yk_bosta_dk": "3"})  # fmt: skip
-    assert dugme_ayari(tahta, okul["yeni"]) == {"acik": True, "islemler": ["kilitle", "kapat", "ariza", "yoklama"]}
+    assert dugme_ayari(tahta, okul["yeni"]) == {"acik": True, "islemler": ["kilitle", "kapat", "ariza", "yoklama", "sayac"]}
     # Eski ajan da aynı alanı alır (durum tabanlı); yok sayması ajanın işidir.
     assert dugme_ayari(tahta, okul["eski"], ESKI)["acik"] is True
 

@@ -69,6 +69,7 @@ def sayfalar(d: dict) -> list[tuple[str, str, str]]:
         ("/ogretmen-programi", "program", "/ogretmen-programi"),
         ("/duyurular", "duyurular", "/duyurular"),
         ("/duyurular/yeni", "duyurular", "/duyurular/yeni"),
+        ("/sayaclar", "duyurular", "/sayaclar"),
         (f"/duyurular/plan/{d['plan']}", "duyurular", "/duyurular"),
         ("/acil", "acil", "/acil"),
         ("/acil?sekme=gecmis", "acil", "/acil?sekme=gecmis"),
@@ -167,7 +168,7 @@ def test_serit_icerigi_ve_sirasi(panel, dolu):
     assert yollar("/program", "program") == [
         "/program/gun", "/program?bolum=zil", "/program?bolum=derslik", "/ogretmen-programi", "/program?bolum=kurallar",
         "/program?bolum=istisnalar", "/program/uyarilar", "/program/aktar", "/program/gecmis"]  # fmt: skip
-    assert yollar("/duyurular", "duyurular") == ["/duyurular", "/duyurular/yeni"]
+    assert yollar("/duyurular", "duyurular") == ["/duyurular", "/duyurular/yeni", "/sayaclar"]
     assert yollar("/acil", "acil") == ["/acil", "/acil?sekme=gecmis", "/acil?sekme=sablonlar"]
     assert serit(panel.get("/program").text, "program").count("sekme-ayrac") == 2
     assert serit(panel.get("/duyurular").text, "duyurular").count("sekme-ayrac") == 0

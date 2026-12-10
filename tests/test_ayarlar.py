@@ -463,7 +463,7 @@ def test_hicbir_alan_adi_kaybolmadi(okul):
             "yk_etkin", "yk_maske", "yk_oturum_dk", "yk_bosta_dk",
             "ua_etkin", "ua_kilit_acar", "ua_pin_idare", "ua_pin_ogretmen",
             "ogretim_yili_bitis", "oneri_kullan", "sk_onay", "tm_etkin", "tm_zaman", "tm_saat", "ak_acik", "gd_acik",
-            "dg_acik", "dg_kilitle", "dg_kapat", "dg_yeniden_baslat", "dg_ariza", "dg_yoklama", "bolum",
+            "dg_acik", "dg_kilitle", "dg_kapat", "dg_yeniden_baslat", "dg_ariza", "dg_yoklama", "dg_sayac", "bolum",
         )
     } | {
         ("/ayarlar/gorunum", "ana_renk"), ("/ayarlar/gorunum", "vurgu_kullan"), ("/ayarlar/gorunum", "vurgu_renk"),

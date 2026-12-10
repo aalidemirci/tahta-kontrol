@@ -32,6 +32,7 @@ from . import (
     etap_guncelleme,
     gun_programi,
     otomatik_giris,
+    sayac,
     sistem,
     tani,
     usb_anahtar,
@@ -49,7 +50,7 @@ LOGO_YENIDEN_DENEME_SN = 60
 YETENEKLER = [
     "acil", "duyuru_id", "program_kilidi", "sinav", "yoklama", "adres_listesi", "envanter", "ariza", "temizlik",
     "dugme", "acilis_kilidi", "usb_anahtar", "gun_programi", "yoklama_gec", "otomatik_giris", "etap_guncelleme",
-    "gun_programi_ogretmen", "duyuru_bicim", "duran_duyuru",
+    "gun_programi_ogretmen", "duyuru_bicim", "duran_duyuru", "sayac",
 ]  # fmt: skip
 # Otomatik giriş (0.22.0, kural 39): sunucu `ayar.otomatik_giris = {"hesap": "ogretmen" | None}` gönderir; alan yoksa
 # tahtadaki ayara dokunulmaz. İstek değişince hemen, değişmese de en geç bu kadar saniyede bir yeniden uygulanır
@@ -77,7 +78,7 @@ ILETI_GUNCELLEME_SURUYOR = "ETAP güncellemesi kuruluyor; ajan güncellemesi kur
 # Yüzer düğme (0.9.0, G3). Ayar sunucudan (`ayar.dugme`) gelir ve durum.json'da saklanır (sır değil): sunucu
 # kapalıyken servis yeniden başlasa da düğme görünür ve tahtadan kilitlenebilir. Ekrandan gelen her işlem
 # burada ayara göre yeniden doğrulanır (yerel soketi herhangi bir yerel süreç açabilir).
-DUGME_ISLEMLERI = ("kilitle", "kapat", "yeniden_baslat", "ariza", "yoklama")
+DUGME_ISLEMLERI = ("kilitle", "kapat", "yeniden_baslat", "ariza", "yoklama", "sayac")
 # Olay metinleri sunucudaki tahta_sunucu/dugme.py OLAY_* ile aynıdır (ajan sunucu paketini içe aktarmaz).
 DUGME_OLAYLARI = {
     "kilitle": "Tahtadan kilitlendi",
@@ -185,6 +186,13 @@ class Servis:
         # (ayar.duran_duyurular). Yalnız bellekte; durum.json'a, günlüğe, tanılamaya yazılmaz. Öğe:
         # {"id","baslik","metin","bitis"} (bitis: time.monotonic(); sunucuya ulaşılamasa da süresinde kalkar).
         self.duran = []
+        # Sayaçlar (0.26.0, kural 43): yalnız bellekte. Gün sayaçları {"liste", "bitis"(monotonic)} ya da None;
+        # deneme {"id","ad","toplam","bitis"(monotonic),"bitis_saati","kaynak": panel|tahta} ya da None; süresi biten
+        # deneme "Süre doldu" için {"ad","kaynak","bitis"} olarak DOLDU_SN kalır. Tahtada gizlenen panel denemeleri.
+        self.sayac_gun = None
+        self.deneme = None
+        self.deneme_doldu = None
+        self.deneme_gizlenen: set[int] = set()
         self.kapatma = None  # {"bitis","neden"}: uyarılı kapatma geri sayımı
         # Oturum temizliği (K7): geri sayım {"komut_id","bitis"}; sürerken True; ekran yardımcısının
         # pencere yanıtı için olay. Komutun sonucu temizlik bitince (ertelenmiş) sonuçlara eklenir.
@@ -1728,6 +1736,9 @@ class Servis:
                 "gun_programi": self._gun_programi_gorunumu(),
                 # 0.25.0: kilit ekranında duran duyurular (en yenisi önde, en çok 3). Ekran yalnız kilit sayfasında çizer.
                 "duran_duyurular": self._duran_gorunumu(),
+                # 0.26.0: kilit ekranında gün sayaçları ve tam ekran deneme/süre sayacı.
+                "sayaclar": self._sayac_gun_gorunumu(),
+                "deneme": self._deneme_gorunumu(),
                 "okul_adi": self.okul_adi,
                 "kod_var": bool(self.kilit_kodu),
                 "cevrimdisi": self.cevrimdisi(),
@@ -1790,6 +1801,138 @@ class Servis:
             self.duran = [{"id": d["id"], "baslik": d["baslik"], "metin": d["metin"], "bitis": simdi + d["kalan_sn"]}
                           for d in liste]  # fmt: skip
             return onceki != [(d["id"], d["baslik"], d["metin"]) for d in self.duran]
+
+    # ---- sayaçlar (0.26.0, kural 43) -------------------------------------------------------
+    def _sayac_gun_gorunumu(self) -> list[dict]:
+        g = self.sayac_gun
+        if not g or time.monotonic() >= g["bitis"]:
+            return []
+        return [dict(o) for o in g["liste"]]
+
+    def _deneme_gorunumu(self) -> dict | None:
+        """Tam ekran sayaç sayfası: sürüyorsa kalan; bittiyse 2 dk "doldu"; tahtada gizlenen panel denemesi None.
+        `gizle_kodsuz`: panel denemesi sunucuya ulaşılamıyorken kodsuz gizlenir (kural 3); tahtadakini başlatan durdurur."""
+        simdi = time.monotonic()
+        d = self.deneme
+        if d and d["bitis"] > simdi:
+            if d["kaynak"] == "panel" and d["id"] in self.deneme_gizlenen:
+                return None
+            return {"ad": d["ad"], "kalan": max(0, int(d["bitis"] - simdi + 0.999)), "toplam": d["toplam"],
+                    "bitis_saati": d["bitis_saati"], "kaynak": d["kaynak"], "doldu": False,
+                    "gizle_kodsuz": d["kaynak"] == "tahta" or self.cevrimdisi()}  # fmt: skip
+        b = self.deneme_doldu
+        if b and b["bitis"] > simdi and not (b["kaynak"] == "panel" and b.get("id") in self.deneme_gizlenen):
+            return {"ad": b["ad"], "kalan": 0, "toplam": b["toplam"], "bitis_saati": b["bitis_saati"],
+                    "kaynak": b["kaynak"], "doldu": True, "gizle_kodsuz": True}  # fmt: skip
+        return None
+
+    def _sayac_isle(self, ayarlar: dict) -> bool:
+        """`ayar.sayaclar` ve `ayar.deneme`'yi uygular; ekran yenilenmeliyse True. Anahtar yoksa (eski sunucu) dokunmaz."""
+        degisti = False
+        simdi = time.monotonic()
+        with self.kilit:
+            if "sayaclar" in ayarlar:
+                g = sayac.gun_coz(ayarlar["sayaclar"])
+                yeni = {"liste": g["liste"], "bitis": simdi + g["gecerli_sn"]} if g["liste"] else None
+                if (yeni or {}).get("liste") != (self.sayac_gun or {}).get("liste"):
+                    degisti = True
+                self.sayac_gun = yeni
+            if "deneme" in ayarlar:
+                d = sayac.deneme_coz(ayarlar["deneme"])
+                eski = self.deneme
+                if d is None:
+                    if eski and eski["kaynak"] == "panel":
+                        # Sunucu artık göndermiyor: süresi doğal olarak bittiyse "doldu", bitirildiyse kalkar.
+                        if eski["bitis"] - simdi <= 5:
+                            self._deneme_bitti(eski, simdi)
+                        self.deneme = None
+                        degisti = True
+                else:
+                    ayni = eski is not None and eski["kaynak"] == "panel" and eski["id"] == d["id"]
+                    bitis = simdi + d["kalan_sn"]
+                    if not ayni or abs(eski["bitis"] - bitis) > 2:
+                        self.deneme = {"id": d["id"], "ad": d["ad"], "toplam": d["toplam_sn"], "bitis": bitis,
+                                       "bitis_saati": d["bitis_saati"], "kaynak": "panel"}  # fmt: skip
+                        if not ayni:
+                            self.deneme_doldu = None
+                        degisti = True
+        return degisti
+
+    def _deneme_bitti(self, d: dict, simdi: float):
+        self.deneme_doldu = {"id": d.get("id"), "ad": d["ad"], "toplam": d["toplam"], "bitis_saati": d["bitis_saati"],
+                             "kaynak": d["kaynak"], "bitis": simdi + sayac.DOLDU_SN}  # fmt: skip
+
+    def _sayac_suresi_denetle(self) -> bool:
+        """Bekçi: süresi dolan deneme "doldu"ya, "doldu"nun ve gün sayaçlarının süresi bitince bellekten atılır."""
+        simdi = time.monotonic()
+        degisti = False
+        with self.kilit:
+            if self.deneme and self.deneme["bitis"] <= simdi:
+                self._deneme_bitti(self.deneme, simdi)
+                self.deneme = None
+                degisti = True
+            if self.deneme_doldu and self.deneme_doldu["bitis"] <= simdi:
+                self.deneme_doldu = None
+                degisti = True
+            if self.sayac_gun and self.sayac_gun["bitis"] <= simdi:
+                self.sayac_gun = None
+                degisti = True
+        return degisti
+
+    def sayac_baslat(self, dk) -> tuple[bool, str]:
+        """Yüzer düğmeden süre sayacı (öğretmen): yalnız ayarda açıkken, kilit açıkken; sınav ve acil yokken."""
+        sure = sayac.tahta_suresi(dk)
+        if sure is None:
+            return False, "Süre geçersiz."
+        with self.kilit:
+            d = self.dugme
+            if not d or not d["acik"] or "sayac" not in d["islemler"]:
+                return False, ILETI_DUGME_AYAR
+            if self._sinav_aktif() is not None:
+                return False, ILETI_DUGME_SINAV
+            if self.acil is not None and self.acil["bitis"] > time.time():
+                return False, ILETI_DUGME_ACIL
+            if self.kilitli:
+                return False, ILETI_DUGME_KILITLI
+            if self.deneme and self.deneme["kaynak"] == "panel" and self.deneme["id"] not in self.deneme_gizlenen:
+                return False, "Panelden başlatılan deneme sayacı sürüyor."
+            bitis_duvar = time.time() + sure
+            self.deneme = {"id": None, "ad": "Süre sayacı", "toplam": sure, "bitis": time.monotonic() + sure,
+                           "bitis_saati": time.strftime("%H:%M", time.localtime(bitis_duvar)), "kaynak": "tahta"}  # fmt: skip
+            self.deneme_doldu = None
+        self.yayinla()
+        return True, f"Süre sayacı başladı ({sure // 60} dk)."
+
+    def sayac_kapat(self, kod: str | None) -> None:
+        """Tam ekran sayacı kapatır: tahtada başlatılan ve "doldu" kodsuz; süren panel denemesi kilit kodu ister
+        (sunucuya ulaşılamıyorken kodsuz, kural 3). Gizlenen panel denemesi yalnız bu tahtada kalkar."""
+        with self.kilit:
+            d = self.deneme
+            if d and d["bitis"] > time.monotonic():
+                if d["kaynak"] == "tahta":
+                    self.deneme = None
+                elif self.cevrimdisi() or (kod is not None and self._kod_dogru(kod)):
+                    self.deneme_gizlenen.add(d["id"])
+                    self.olaylar.append("Deneme sayacı tahtada gizlendi.")
+            elif self.deneme_doldu:
+                self.deneme_doldu = None
+        self.yayinla()
+
+    def _kod_dogru(self, kod: str) -> bool:
+        """Kilit kodu denetimi (kilit altında çağrılır); hatalı deneme sayacı ve bekleme `_kod_dene` ile ortaktır."""
+        if time.time() < self.bekleme_bitis or not self.kilit_kodu:
+            return False
+        beklenen = self.kilit_kodu
+        ozet = hashlib.pbkdf2_hmac("sha256", kod.encode("utf-8"), bytes.fromhex(beklenen["tuz"]), int(beklenen["tur"])).hex()
+        if hmac.compare_digest(ozet, beklenen["ozet"]):
+            self.hatali_deneme = 0
+            return True
+        self.hatali_deneme += 1
+        if self.hatali_deneme >= KOD_DENEME_SINIRI:
+            self.hatali_deneme = 0
+            self.bekleme_bitis = time.time() + KOD_BEKLEME_SN
+            self.olaylar.append("Kilit kodu art arda hatalı girildi; giriş bir dakika durduruldu.")
+        return False
 
     def _duran_suresi_denetle(self) -> bool:
         """Süresi dolan duran duyuruyu bellekten atar (sunucuya ulaşılamasa da); attıysa True (yayınlanmalı)."""
@@ -2040,6 +2183,20 @@ class Servis:
             self.bildir()
         elif tur == "kod":
             self._kod_dene(str(mesaj.get("kod", "")))
+        elif tur == "sayac_baslat":
+            # 0.26.0: yüzer düğmeden süre sayacı; yalnız ekrandaki oturumun yardımcısından.
+            if self._etkin_oturumdan(no):
+                basarili, metin = self.sayac_baslat(mesaj.get("dk"))
+            else:
+                basarili, metin = False, ILETI_DUGME_YETKI
+            with self.kilit:
+                hedef = self.ekranlar.get(no)
+            if hedef:
+                hedef["gonder"]({"tur": "dugme_sonuc", "islem": "sayac", "basarili": basarili, "mesaj": metin})
+        elif tur == "sayac_kapat":
+            if self._etkin_oturumdan(no):
+                kod = mesaj.get("kod")
+                self.sayac_kapat(str(kod) if isinstance(kod, str) else None)
         elif tur in ("yerel_kilitle", "yerel_kapat", "yerel_yeniden_baslat"):
             # Yüzer düğme (G3): ekran yalnız ister; ayar, durum ve isteğin kaynağı burada denetlenir.
             if self._etkin_oturumdan(no):
@@ -2312,27 +2469,11 @@ class Servis:
             self.yayinla()
             return
         with self.kilit:
-            if time.time() < self.bekleme_bitis or not self.kilit_kodu:
-                pass
-            else:
-                beklenen = self.kilit_kodu
-                ozet = hashlib.pbkdf2_hmac(
-                    "sha256", kod.encode("utf-8"), bytes.fromhex(beklenen["tuz"]), int(beklenen["tur"])
-                ).hex()
-                if hmac.compare_digest(ozet, beklenen["ozet"]):
-                    program = self._program_kilidi()
-                    self._kilit_birak()
-                    self.hatali_deneme = 0
-                    self.olaylar.append(
-                        "Program kilidi tahtadan kodla açıldı." if program else "Kilit tahtadan kodla açıldı."
-                    )
-                    self._kaydet()
-                else:
-                    self.hatali_deneme += 1
-                    if self.hatali_deneme >= KOD_DENEME_SINIRI:
-                        self.hatali_deneme = 0
-                        self.bekleme_bitis = time.time() + KOD_BEKLEME_SN
-                        self.olaylar.append("Kilit kodu art arda hatalı girildi; giriş bir dakika durduruldu.")
+            if self._kod_dogru(kod):
+                program = self._program_kilidi()
+                self._kilit_birak()
+                self.olaylar.append("Program kilidi tahtadan kodla açıldı." if program else "Kilit tahtadan kodla açıldı.")
+                self._kaydet()
         self.yayinla()
         self.bildir()
 
@@ -2730,6 +2871,8 @@ class Servis:
         # Duran duyurular (0.25.0): anahtar hiç yoksa (eski sunucu) dokunulmaz; null ya da boş liste temizler.
         # Ayrı bayrak: acil_degisti sunucuya erken bildirim de yapar; duran duyuru yalnız ekranı yeniler.
         duran_degisti = "duran_duyurular" in ayarlar and self._duran_isle(ayarlar["duran_duyurular"])
+        # Sayaçlar (0.26.0): anahtar yoksa (eski sunucu) dokunulmaz.
+        duran_degisti = self._sayac_isle(ayarlar) or duran_degisti
         # Sınav durumu (A4): anahtar hiç yoksa (eski sunucu) dokunulmaz; null gelirse temizlenir.
         sinav_degisti = ("sinav" in ayarlar and self._sinav_isle(ayarlar["sinav"])) or yerel_sifirlandi
         acil_degisti = acil_degisti or sinav_degisti
@@ -3130,6 +3273,7 @@ class Servis:
         self._usb_denetle()
         program_bitti = self._gun_programi_suresi_denetle()
         duran_bitti = self._duran_suresi_denetle()
+        duran_bitti = self._sayac_suresi_denetle() or duran_bitti
         durum =(self.cevrimdisi(), self.duyuru is not None and self.duyuru["bitis"] <= time.time())
         if durum != self._son_cevrimdisi or durum[1] or acil_bitti or program_bitti or duran_bitti:
             self._son_cevrimdisi = durum

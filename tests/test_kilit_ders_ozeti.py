@@ -523,15 +523,18 @@ KAYNAK = Path(ekran.__file__).read_text(encoding="utf-8")
 
 
 def test_ozet_blogu_sol_sutunda_saatin_altinda_ve_sabit_enli():
-    sayfa = KAYNAK.split("        def _kilit_sayfasi(self):", 1)[1].split("        def _kilit_program_gec", 1)[0]
+    sayfa = KAYNAK.split("        def _kilit_sayfasi(self):", 1)[1].split("        def _tus_ac", 1)[0]
     assert "self._ekle(sol, self.kilit_ders_kutu" in sayfa
     assert sayfa.index("for parca in (self.saat, self.tarih):") < sayfa.index("self._ekle(sol, self.kilit_ders_kutu")
-    assert sayfa.index("self._ekle(sol, self.kilit_ders_kutu") < sayfa.index("for parca in (self.kilit_yazi, self.program_bilgi")
-    # Doğal en sabit (karakter eni): metin dakikada bir değişince sol sütun, dolayısıyla tuş takımı oynamaz.
+    # 0.26.0: gün sayaçları ders kartının altında, program kilidi gerekçesi en altta.
+    assert sayfa.index("self._ekle(sol, self.kilit_ders_kutu") < sayfa.index("self._ekle(sol, self.gun_kutu")
+    assert sayfa.index("self._ekle(sol, self.gun_kutu") < sayfa.index("sol.pack_start(self.program_bilgi")
+    # Doğal en sabit (karakter eni): metin dakikada bir değişince sol sütun oynamaz; sütunun kendisi de sabit enli.
     assert "etiket.set_width_chars(en)" in sayfa and "etiket.set_max_width_chars(en)" in sayfa
     assert "KILIT_OZET_BASLIK_ENI" in sayfa and "KILIT_OZET_AYRINTI_ENI" in sayfa
-    # Tuş takımının sütununa (sağ) eklenmez.
-    assert "sag.pack_start(self.kilit_ders_kutu" not in sayfa and "self._ekle(sag, self.kilit_ders_kutu" not in sayfa
+    assert "self._olcu(sol.set_size_request, KILIT_SOL_EN, -1)" in sayfa
+    # Sağ karta eklenmez.
+    assert "sag.pack_start(self.kilit_ders_kutu" not in sayfa
 
 
 def test_dakika_degisince_cizilir_her_saniye_cizilmez():

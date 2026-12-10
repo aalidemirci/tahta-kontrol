@@ -71,6 +71,7 @@ SERITLER: dict[str, dict] = {
             [
                 {"anahtar": "liste", "ad": "Duyurular ve planlar", "yol": "/duyurular"},
                 {"anahtar": "yeni", "ad": "Yeni duyuru", "yol": "/duyurular/yeni"},
+                {"anahtar": "sayaclar", "ad": "Sayaçlar", "yol": "/sayaclar"},
             ],
         ],
     },

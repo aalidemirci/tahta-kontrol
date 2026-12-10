@@ -139,20 +139,23 @@ def test_olcekli_yazi_ve_sabit_dort_satir():
         assert f"font-size: {ekran.olcekle(24, olcek)}px".encode() in ekran.olcekli_stil(ekran.STIL_OLCU, olcek)
 
 
-def test_program_saat_sutununa_degil_tus_takiminin_altina_eklenir():
-    """GTK olmayan ortamda yerleşim sözleşmesi; gerçek render ölçümü değildir."""
+def test_program_sag_kartta_tus_takimi_katmanda():
+    """GTK olmayan ortamda yerleşim sözleşmesi (0.26.0, tasarım §6.3); gerçek ölçüm scripts/ekran_olcum.py."""
     from pathlib import Path
 
     kaynak = Path(ekran.__file__).read_text(encoding="utf-8")
-    sayfa = kaynak.split("        def _kilit_sayfasi(self):", 1)[1].split("        def _kilit_program_gec", 1)[0]
+    sayfa = kaynak.split("        def _kilit_sayfasi(self):", 1)[1].split("        def _tus_ac", 1)[0]
     assert "self._ekle(sol, self.kilit_program_kutu" not in sayfa
-    assert sayfa.index("sag.pack_start(self.kod_kutusu") < sayfa.index("sag.pack_start(self.kilit_usb_dugmesi")
-    assert sayfa.index("sag.pack_start(self.kilit_usb_dugmesi") < sayfa.index("self._ekle(sag, self.kilit_program_kutu")
-    # Kod ve USB yokken de program varsa sütun görünür; gece yarısı
-    # program kaybolunca yalnız boş panel sütunu açık tutmaz.
-    assert 'or self.kilit_program_kutu.get_visible())' in kaynak
-    # 0.25.0: duyuru sütunu varken ders listesi gizlenir (özet sol sütunda kalır).
+    # Sağ kart sabit ölçülüdür: duyuru › program › kilit iletisi aynı kartta.
+    assert "self._olcu(sag.set_size_request, KILIT_KART_EN, KILIT_KART_BOY)" in sayfa
+    assert sayfa.index("sag.pack_start(self._duran_sutunu()") < sayfa.index("sag.pack_start(self.kilit_program_kutu")
+    assert sayfa.index("sag.pack_start(self.kilit_program_kutu") < sayfa.index("sag.pack_start(self.kilit_bos")
+    # Tuş takımı akışta değil, katmandadır (açılınca hiçbir şey yer değiştirmez).
+    assert "katman.add_overlay(perde)" in sayfa and "perde.add(self.kod_kutusu)" in sayfa
+    assert "perde.set_no_show_all(True)" in sayfa
+    # 0.25.0: duyuru varken ders listesi gizlenir; ikisi de yoksa kilit iletisi.
     assert 'set_visible(gorunum["gorunur"] and not self.duran_kipi)' in kaynak
+    assert "self.kilit_bos.set_visible(not self.duran_kipi and not self.kilit_program_kutu.get_visible())" in kaynak
 
 
 def test_sayfa_degisince_yerlesim_sabit_kalir_ve_elle_secim_gecicidir():

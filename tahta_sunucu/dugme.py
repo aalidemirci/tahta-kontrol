@@ -26,10 +26,11 @@ ISLEMLER = {
     "yeniden_baslat": "Yeniden başlat",
     "ariza": "Arıza bildir",
     "yoklama": "Yoklama al",
+    "sayac": "Süre sayacı",  # 0.26.0 (kural 43): öğretmen tahtada süre sayacı başlatır
 }
 VARSAYILAN = {
     "acik": True,
-    "islemler": {"kilitle": True, "kapat": True, "yeniden_baslat": False, "ariza": True, "yoklama": True},
+    "islemler": {"kilitle": True, "kapat": True, "yeniden_baslat": False, "ariza": True, "yoklama": True, "sayac": True},
 }
 
 # Ajanın bildirdiği olay metinleri (sözleşme; işlem kaydında "Tahta olayı" ayrıntısı olarak görünür).

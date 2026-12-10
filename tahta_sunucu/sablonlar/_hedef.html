@@ -1,0 +1,45 @@
+{# Hedef seçimi ("Kime"): duyuru formu (0.19.0) ve sayaçlar (0.26.0) aynı makroyu çizer; alan adları hedef.formdan'ın
+   okuduklarıdır (kime, grup, bina, kat, duzey, devre, hedef_tahta). #}
+{% macro secim(form, h, secenekler) %}
+        <fieldset class="secim-grubu">
+          <legend class="gizli">Hedef</legend>
+          <div class="dugme-secim">
+            <label><input type="radio" name="kime" value="tumu" {% if form.kime == 'tumu' %}checked{% endif %}> Tüm tahtalar</label>
+            <label><input type="radio" name="kime" value="secim" {% if form.kime == 'secim' %}checked{% endif %}> Seçime göre</label>
+          </div>
+        </fieldset>
+        <div class="kosullu hedef-secimi" data-kosul="kime" data-deger="secim">
+          <p class="ipucu">Aynı satırdaki seçeneklerden biri yeter; farklı satırlar birlikte aranır. Gruplar ve tek tek seçilen tahtalar bunlara eklenir.</p>
+          <fieldset class="olcut">
+            <legend>Gruplar</legend>
+            <div class="secenekler">{% for g in secenekler.gruplar %}<label{% if g.aciklama %} title="{{ g.aciklama }}"{% endif %}><input type="checkbox" name="grup" value="{{ g.id }}" {% if g.id in (h.gruplar or []) %}checked{% endif %}> {{ g.ad }} <span class="not">({{ g.uye_sayisi }})</span></label>{% else %}<span class="not">Grup yok. <a href="/gruplar">Gruplar</a> sayfasından eklenir.</span>{% endfor %}</div>
+          </fieldset>
+          {# Kapalı <details> içindeki kutular da gönderilir; seçim varsa (hata çizimi, kopya, plan) açık çizilir. #}
+          <details class="olcutler"{% if h.bina or h.kat or h.duzey or h.devre %} open{% endif %}>
+            <summary>Bina, kat, düzey ve devreye göre</summary>
+            <fieldset class="olcut">
+              <legend>Bina</legend>
+              <div class="secenekler">{% for v in secenekler.binalar %}<label><input type="checkbox" name="bina" value="{{ v }}" {% if v in (h.bina or []) %}checked{% endif %}> {{ v }}</label>{% else %}<span class="not">Tahtalara henüz bina atanmadı.</span>{% endfor %}</div>
+            </fieldset>
+            <fieldset class="olcut">
+              <legend>Kat</legend>
+              <div class="secenekler">{% for v, ad in secenekler.katlar %}<label><input type="checkbox" name="kat" value="{{ v }}" {% if v in (h.kat or []) %}checked{% endif %}> {{ ad }}</label>{% else %}<span class="not">Tahtalara henüz kat atanmadı.</span>{% endfor %}</div>
+            </fieldset>
+            <fieldset class="olcut">
+              <legend>Düzey</legend>
+              <div class="secenekler">{% for v, ad in secenekler.duzeyler %}<label><input type="checkbox" name="duzey" value="{{ v }}" {% if v in (h.duzey or []) %}checked{% endif %}> {{ ad }}</label>{% else %}<span class="not">Tahtalara henüz düzey atanmadı.</span>{% endfor %}</div>
+            </fieldset>
+            <fieldset class="olcut">
+              <legend>Devre</legend>
+              <div class="secenekler">{% for v, ad in secenekler.devreler %}<label><input type="checkbox" name="devre" value="{{ v }}" {% if v in (h.devre or []) %}checked{% endif %}> {{ ad }}</label>{% else %}<span class="not">Tahtalara henüz devre atanmadı.</span>{% endfor %}</div>
+              {% if secenekler.devreler %}<p class="not">Devre alanı boş tahtalarda ikili eğitimin derslik programına bakılır; iki devrede dersi olan tahta ikisine de girer.</p>{% endif %}
+            </fieldset>
+          </details>
+          <details class="tek-tek"{% if h.tahtalar %} open{% endif %}>
+            <summary>Tahtaları tek tek seç{% if h.tahtalar %} ({{ h.tahtalar | length }} seçili){% endif %}</summary>
+            <div class="secim-listesi">
+              {% for t in secenekler.tahtalar %}<label class="satir"><input type="checkbox" name="hedef_tahta" value="{{ t.id }}" {% if t.id in (h.tahtalar or []) %}checked{% endif %}> <span>{{ t.ad }}{% if t.derslik %} · {{ t.derslik }}{% endif %}{% if t.alanlar %} <span class="not">· {{ t.alanlar }}</span>{% endif %}</span></label>{% endfor %}
+            </div>
+          </details>
+        </div>
+{% endmacro %}

@@ -260,8 +260,8 @@ def test_esleme_kurali(devingen):
 
 def test_siralama_kademe_ve_tur(devingen):
     # Başlık öneki (sayfa) > başlık öneki (iş) > süzgeç; aynı hedef tek satır ("Duyurular ve planlar", "Yeni duyuru" yinelenmez).
-    assert yollar("duy") == ["/duyurular", "/duyurular/yeni", "/tahtalar?durum=duyuru"]
-    assert [s["ad"] for s in bul("duy")] == ["Duyurular", "Duyuru yap", "Tahtalar: Duyuruda"]
+    assert yollar("duy") == ["/duyurular", "/duyurular/yeni", "/tahtalar?durum=duyuru", "/sayaclar"]
+    assert [s["ad"] for s in bul("duy")] == ["Duyurular", "Duyuru yap", "Tahtalar: Duyuruda", "Sayaçlar"]
     assert [s["ad"] for s in bul("güncelleme")] == ["Tahtalar: Güncelleme", "Güncelleme denetimi"]
     # Başlığın ilk sözcüğü > başlıktaki başka sözcük > yalnız anahtar sözcük.
     yedek = [s["ad"] for s in bul("yedek")]

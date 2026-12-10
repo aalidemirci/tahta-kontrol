@@ -222,6 +222,11 @@ DURAN_ORTA = {"id": 2, "baslik": "Kütüphane haftası etkinlikleri ve kitap ba�
 DURAN_UZUN = {"id": 1, "baslik": "B" * 80, "metin": ("## Ara başlık\n- **Madde** ==vurgu== *italik* " + "uzun metin " * 60)[:600],
               "kalan": 3600}  # fmt: skip
 DURAN_UC = [DURAN_KISA, DURAN_ORTA, DURAN_UZUN]
+# 0.26.0 sayaçları: üç gün kartı (biri bugün) ve en uzun adlar (40 karakter, 4 haneli gün).
+GUN_UC = [{"id": 1, "ad": "LGS", "gun": 0}, {"id": 2, "ad": "TYT", "gun": 183}, {"id": 3, "ad": "AYT", "gun": 184}]
+GUN_UZUN = [{"id": i, "ad": "Ç" * 40, "gun": 1097} for i in range(1, 4)]
+DENEME = {"ad": "TYT deneme sınavı (Türkçe ve Sosyal Bilimler)"[:40], "kalan": 8100, "toplam": 8100,
+          "bitis_saati": "11:15", "kaynak": "panel", "doldu": False, "gizle_kodsuz": False}
 
 
 ESKI_BICIM = [{"id": i + 1, "etiket": ADLAR[i % len(ADLAR)]} for i in range(40)]  # "ad + soyad baş harfi" (çakışma ekli)
@@ -311,6 +316,25 @@ SENARYOLAR = [
     ("kilit-duran-cevrimdisi", taban(kilitli=True, cevrimdisi=True, duran_duyurular=DURAN_UC,
                                      gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
      "kilit", False, "duran"),  # fmt: skip
+    # ---- 0.26.0: gün kartları, açılan tuş takımı katmanı, tam ekran sayaç ----
+    ("kilit-sayac", taban(kilitli=True, sayaclar=GUN_UC, duran_duyurular=DURAN_UC,
+                          gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
+     "kilit", False, "duran"),  # fmt: skip
+    ("kilit-sayac-tam", taban(kilitli=True, kilit_kaynak="program", kilit_neden="Bu saatte bu derslikte ders yok",
+                              kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True},
+                              sayaclar=GUN_UZUN, gun_programi=gun_programi(10, "Bugün 5. ve 6. derslerde ortak sınav vardır.",
+                                                                           tek_sube="Hazırlık/G", ogretmenli=True)),
+     "kilit", False, "program_sayfalari"),  # fmt: skip
+    ("kilit-bos", taban(kilitli=True), "kilit", False, None),
+    ("kilit-tus", taban(kilitli=True, sayaclar=GUN_UC, gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True,
+                                                                                 adlar=KISA_DERSLER)),
+     "kilit", False, "tus"),  # fmt: skip
+    ("sayac-deneme", taban(kilitli=True, deneme=DENEME), "sayac", False, None),
+    ("sayac-son", taban(kilitli=True, deneme=dict(DENEME, kalan=299)), "sayac", False, None),
+    ("sayac-doldu", taban(kilitli=True, deneme=dict(DENEME, kalan=0, doldu=True)), "sayac", False, None),
+    ("sayac-tahta", taban(deneme={"ad": "Süre sayacı", "kalan": 2400, "toplam": 2400, "bitis_saati": "10:40",
+                                  "kaynak": "tahta", "doldu": False, "gizle_kodsuz": True}), "sayac", False, None),  # fmt: skip
+    ("sayac-kod", taban(kilitli=True, deneme=DENEME), "sayac", False, "sayac_kod"),
     ("duyuru-bicimli", taban(duyuru={"baslik": "Kütüphane haftası", "metin": DURAN_ORTA["metin"], "kalan": 600,
                                      "kapatilabilir": True, "bicim": True}), "duyuru", False, None),  # fmt: skip
     ("duyuru", taban(duyuru={"baslik": "Zümre toplantısı", "metin": UZUN_METIN, "kalan": 600, "kapatilabilir": True}),
@@ -606,6 +630,35 @@ def duran_denetle(nesne, ad) -> tuple[str, str]:
     return ("OYNADI" if oynadi else ""), ek + ("  [duyuru sayfası değişince yerleşim oynadı]" if oynadi else "")
 
 
+def yerlesim(nesne, ogeler) -> list:
+    return [(p.get_allocation().x, p.get_allocation().y, p.get_allocation().width, p.get_allocation().height)
+            for p in ogeler if p.get_mapped()]  # fmt: skip
+
+
+def tus_denetle(nesne, once) -> str:
+    """Tuş takımı katmanı (0.26.0): açıldı, kart katmana sığıyor, altındaki yerleşim oynamadı; kod girilince kart
+    büyümüyor; Vazgeç kapatıyor. Boş metin = sorun yok."""
+    kart, perde = nesne.kod_kutusu, nesne.tus_perde
+    if not kart.get_mapped():
+        return "tuş takımı açılmadı"
+    ayr = kart.get_allocation()
+    if kart.get_preferred_height()[0] > perde.get_allocated_height() or kart.get_preferred_width()[0] > perde.get_allocated_width():
+        return f"tuş takımı katmana sığmadı ({ayr.width}x{ayr.height})"
+    if yerlesim(nesne, (nesne.saat, nesne.kilit_sag, nesne.kilit_ders_kutu, nesne.gun_kutu)) != once:
+        return "tuş takımı açılınca alttaki yerleşim oynadı"
+    ilk = yerlesim(nesne, (kart,))
+    for tus in "12345678":
+        nesne._tus(None, tus)
+    pompala(0.3)
+    if yerlesim(nesne, (kart,)) != ilk:
+        return "kod girilince tuş takımı oynadı"
+    nesne._tus_kapat()
+    pompala(0.3)
+    if kart.get_mapped():
+        return "Vazgeç tuş takımını kapatmadı"
+    return ""
+
+
 def ekran_goruntusu(dizin, en, boy, ad):
     if dizin:
         subprocess.run(["import", "-window", "root", os.path.join(dizin, f"{en}x{boy}-{ad}.png")], check=False)
@@ -625,6 +678,12 @@ def ekran_olc(arg) -> int:
             nesne._mesaj(durum)
             if is_ == "gozetmen_ac":
                 nesne._gozetmen_ac()
+            if is_ == "tus":
+                pompala(1.0)
+                tus_once = yerlesim(nesne, (nesne.saat, nesne.kilit_sag, nesne.kilit_ders_kutu, nesne.gun_kutu))
+                nesne._tus_ac()
+            if is_ == "sayac_kod":
+                nesne._sayac_dugmesi()
             pompala(1.2)
             en, boy = nesne.ekran_en, nesne.ekran_boy
             pencere = nesne.pencere.get_window()
@@ -646,6 +705,13 @@ def ekran_olc(arg) -> int:
                 if sorunlar or sonuc != "sığdı":
                     sonuc = "TAŞTI"
             ekran_goruntusu(arg.cikti, en, boy, ad)
+            if is_ == "tus":
+                sorun = tus_denetle(nesne, tus_once)
+                ek += f"  [{sorun}]" if sorun else "  tuş takımı katmanda"
+                if sorun:
+                    sonuc = "TAŞTI"
+            if is_ == "sayac_kod" and nesne.sayac_yigin.get_visible_child_name() != "kod":
+                sonuc, ek = "TAŞTI", "  [kod görünümü açılmadı]"
             if is_ == "duran":
                 ozet_sonuc, ek = ders_ozeti_denetle(nesne, ad)
                 duran_sonuc, duran_ek = duran_denetle(nesne, ad)

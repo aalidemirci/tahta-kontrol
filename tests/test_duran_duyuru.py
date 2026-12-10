@@ -277,7 +277,7 @@ def test_kilitli_tahtada_duran_duyuru_tam_ekran_acmaz(servis):
 def test_ekran_duyuru_sutunu_gorunumu():
     assert ekran.duran_duyuru_gorunumu({})["gorunur"] is False
     assert ekran.duran_duyuru_gorunumu({"duran_duyurular": "bozuk"})["gorunur"] is False
-    durum = {"duran_duyurular": [{"id": 2, "baslik": "", "metin": "==a=="}, {"id": 1, "baslik": "Eski", "metin": "x" * 400}]}
+    durum = {"duran_duyurular": [{"id": 2, "baslik": "", "metin": "==a=="}, {"id": 1, "baslik": "Eski", "metin": "x" * 500}]}
     ilk = ekran.duran_duyuru_gorunumu(durum, None, "#112233")
     assert ilk["baslik"] == "Duyuru" and ilk["sayfa_metni"] == "1 / 2" and ilk["sinif"] == ""
     assert ilk["pango"] == '<span foreground="#112233">a</span>'

@@ -1,0 +1,130 @@
+{% extends "taban.html" %}
+{% import "_serit.html" as serit_ %}
+{% import "_hedef.html" as hedef_ %}
+{% block baslik %}Sayaçlar · Tahta Kontrol{% endblock %}
+{# 0.26.0 (kural 43; tasarım §6.2): kilit ekranında gün sayaçları ve panelden deneme sayacı. Sınav tarihleri program
+   içinde yazılı değildir; idare ÖSYM/MEB duyurusundan girer. Tahtada başlatılan süre sayacı burada görünmez. #}
+{% block icerik %}
+{% set h = form.hedef or {} %}
+<div class="sayfa-bas">
+  <div class="bas-yazi">
+    <h1>Sayaçlar</h1>
+    <p>Kilit ekranında sınava kalan gün ("TYT · 183 gün") ve deneme sınavlarında tam ekran süre sayacı.</p>
+  </div>
+</div>
+{{ serit_.ciz(bolum_seridi('duyurular', kullanici.rol, 'sayaclar')) }}
+{% if hata %}<div class="bant hata" role="alert"><svg class="simge" aria-hidden="true"><use href="#s-sorun"/></svg><span class="gizli">Hata: </span>{{ hata }}</div>{% endif %}
+{% if not sayac_ayari.gun or not sayac_ayari.deneme %}
+<p class="bant uyari">{% if not sayac_ayari.gun %}Gün sayaçları kapalı: tahtalarda görünmez.{% endif %}{% if not sayac_ayari.deneme %} Panelden deneme sayacı kapalı.{% endif %}</p>
+{% endif %}
+
+<section class="kutu" aria-labelledby="gun-baslik">
+  <h2 id="gun-baslik">Gün sayaçları</h2>
+  {% if gunler %}
+  <div class="tablo-kap" role="region" tabindex="0" aria-labelledby="gun-baslik">
+  <table>
+    <thead><tr><th scope="col">Ad</th><th scope="col">Tarih</th><th scope="col">Kalan</th><th scope="col">Hedef</th><th scope="col"><span class="gizli">İşlem</span></th></tr></thead>
+    <tbody>
+    {% for g in gunler %}
+    <tr data-sayac="{{ g.id }}">
+      <td data-etiket="Ad"><strong>{{ g.ad }}</strong>{% if not g.gorunur %} <span class="not">(gizli)</span>{% endif %}</td>
+      <td data-etiket="Tarih">{{ g.tarih }}</td>
+      <td data-etiket="Kalan">{% if g.gecti %}geçti{% elif g.kalan == 0 %}bugün{% else %}{{ g.kalan }} gün{% endif %}</td>
+      <td data-etiket="Hedef">{{ g.hedef }} <span class="not">({{ g.tahta_sayisi }} tahta)</span></td>
+      <td data-etiket="İşlem"><div class="dugme-satiri">
+        {% if not g.gecti %}<form method="post" action="/sayaclar/{{ g.id }}/gorunur" class="satir-ici"><input type="hidden" name="gorunur" value="{{ '0' if g.gorunur else '1' }}"><button>{{ 'Gizle' if g.gorunur else 'Göster' }}</button></form>{% endif %}
+        <form method="post" action="/sayaclar/{{ g.id }}/sil" class="satir-ici"><button class="tehlike">Sil</button></form>
+      </div></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="not">Gün sayacı yok. Aşağıdan ekleyin.</p>
+  {% endif %}
+</section>
+
+<section class="kutu" aria-labelledby="deneme-baslik">
+  <h2 id="deneme-baslik">Deneme sayaçları</h2>
+  {% if denemeler %}
+  <div class="tablo-kap" role="region" tabindex="0" aria-labelledby="deneme-baslik">
+  <table>
+    <thead><tr><th scope="col">Ad</th><th scope="col">Süre</th><th scope="col">Başlangıç · bitiş</th><th scope="col">Durum</th><th scope="col">Hedef</th><th scope="col"><span class="gizli">İşlem</span></th></tr></thead>
+    <tbody>
+    {% for d in denemeler %}
+    <tr data-deneme="{{ d.id }}" data-durum="{{ d.durum }}">
+      <td data-etiket="Ad"><strong>{{ d.ad }}</strong></td>
+      <td data-etiket="Süre">{{ d.sure_dk }} dk</td>
+      <td data-etiket="Başlangıç · bitiş">{{ d.baslangic }} · {{ d.bitis[-5:] }}</td>
+      <td data-etiket="Durum">{% if d.durum == 'suruyor' %}sürüyor · {{ d.kalan_dk }} dk kaldı{% elif d.durum == 'bekliyor' %}başlamadı{% elif d.durum == 'bitirildi' %}bitirildi{% else %}bitti{% endif %}</td>
+      <td data-etiket="Hedef">{{ d.hedef }} <span class="not">({{ d.tahta_sayisi }} tahta)</span></td>
+      <td data-etiket="İşlem">{% if d.durum in ('suruyor', 'bekliyor') %}<form method="post" action="/sayaclar/{{ d.id }}/bitir" class="satir-ici"><button class="tehlike">Bitir</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="not">Deneme sayacı başlatılmadı.</p>
+  {% endif %}
+</section>
+
+<form method="post" action="/sayaclar" id="sayac-formu" class="duyuru-formu">
+  <section class="kutu" aria-labelledby="yeni-sayac-baslik">
+    <h2 id="yeni-sayac-baslik">Yeni sayaç</h2>
+    <fieldset class="secim-grubu">
+      <legend>Tür</legend>
+      <div class="dugme-secim">
+        <label><input type="radio" name="tur" value="gun" {% if form.tur == 'gun' %}checked{% endif %}> Gün sayacı (sınava/tarihe kalan gün)</label>
+        <label><input type="radio" name="tur" value="deneme" {% if form.tur == 'deneme' %}checked{% endif %}> Deneme sınavı süresi (tam ekran)</label>
+      </div>
+    </fieldset>
+    <fieldset class="secim-grubu">
+      <legend>Ad</legend>
+      <div class="dugme-secim">
+        {% for a in hazir_adlar %}<label><input type="radio" name="ad_secim" value="{{ a }}" {% if form.ad_secim == a %}checked{% endif %}> {{ a }}</label>{% endfor %}
+        <label><input type="radio" name="ad_secim" value="" {% if form.ad_secim not in hazir_adlar %}checked{% endif %}> Başka</label>
+      </div>
+      <label for="ad_serbest">Başka ad (en çok {{ ad_en_uzun }} karakter)</label>
+      <input type="text" id="ad_serbest" name="ad_serbest" maxlength="{{ ad_en_uzun }}" value="{{ form.ad_serbest }}" placeholder="Karne, Bilim fuarı, TYT denemesi">
+    </fieldset>
+    <div class="kosullu" data-kosul="tur" data-deger="gun">
+      <label for="tarih">Tarih</label>
+      <input type="date" id="tarih" name="tarih" value="{{ form.tarih }}">
+      <p class="ipucu">Sınav tarihini ÖSYM ya da MEB duyurusundan girin; program sınav tarihlerini kendiliğinden bilmez ve güncellemez. Tarih geçince sayaç tahtalardan kalkar.</p>
+    </div>
+    <div class="kosullu" data-kosul="tur" data-deger="deneme">
+      <label for="sure_dk">Süre (dakika, {{ sure_siniri[0] }}–{{ sure_siniri[1] }})</label>
+      <input type="number" id="sure_dk" name="sure_dk" min="{{ sure_siniri[0] }}" max="{{ sure_siniri[1] }}" value="{{ form.sure_dk }}">
+      <fieldset class="secim-grubu">
+        <legend>Başlangıç</legend>
+        <div class="dugme-secim">
+          <label><input type="radio" name="baslangic" value="hemen" {% if form.baslangic != 'saat' %}checked{% endif %}> Hemen</label>
+          <label><input type="radio" name="baslangic" value="saat" {% if form.baslangic == 'saat' %}checked{% endif %}> Saatinde</label>
+        </div>
+      </fieldset>
+      <label for="bas_saat">Başlangıç saati (Saatinde seçiliyse; geçmiş saat yarına sayılır)</label>
+      <input type="time" id="bas_saat" name="bas_saat" value="{{ form.bas_saat }}">
+      <p class="ipucu">Tahtada tam ekran büyük sayaç çıkar; kilit durumu değişmez. Sayfayı tahtada kilit koduyla gizlemek mümkündür. Bitince "Süre doldu" iki dakika görünür.</p>
+    </div>
+  </section>
+  <section class="kutu" aria-labelledby="sayac-kime-baslik">
+    <h2 id="sayac-kime-baslik">Hangi tahtalarda?</h2>
+    {{ hedef_.secim(form, h, secenekler) }}
+    <p class="not">Hedef kaydedilirken çözülür: sonradan gruba eklenen tahta bu sayacı almaz.</p>
+  </section>
+  <div class="dugme-satiri"><button class="ana">Kaydet</button></div>
+</form>
+
+{% if kullanici.rol == 'yonetici' %}
+<form method="post" action="/sayaclar/ayar" class="kutu">
+  <h2>Ayarlar</h2>
+  <input type="hidden" name="sayac_formu" value="1">
+  <label><input type="checkbox" name="sayac_gun" value="1" {% if sayac_ayari.gun %}checked{% endif %}> Gün sayaçları kilit ekranında görünsün</label>
+  <label><input type="checkbox" name="sayac_deneme" value="1" {% if sayac_ayari.deneme %}checked{% endif %}> Panelden başlatılan deneme sayacı tahtalarda görünsün</label>
+  <p class="ipucu">Tahtada öğretmenin başlattığı süre sayacı Ayarlar › Tahtadaki yüzer düğme işlemlerinden kapatılır.</p>
+  <div class="dugme-satiri"><button>Kaydet</button></div>
+</form>
+{% endif %}
+{% endblock %}

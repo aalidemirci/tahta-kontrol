@@ -569,6 +569,28 @@ GOCLER = [
         PRIMARY KEY (duyuru_id, tahta_id)) WITHOUT ROWID;
     CREATE INDEX duyuru_tahta_tahta ON duyuru_tahta (tahta_id);
     """,
+    # 0.26.0 — kilit ekranında sayaçlar (kural 43): gün sayacı (sınava/tarihe kalan gün) ve panelden deneme sayacı.
+    # Hedef kayıtta çözülür ve sayac_tahta'ya yazılır (duran duyuru gibi). Tahtada başlatılan süre sayacı tabloya girmez.
+    """
+    CREATE TABLE sayac (
+        id INTEGER PRIMARY KEY,
+        tur TEXT NOT NULL CHECK (tur IN ('gun', 'deneme')),
+        ad TEXT NOT NULL,
+        hedef_json TEXT NOT NULL,
+        tarih TEXT,
+        baslangic REAL,
+        bitis REAL,
+        gorunur INTEGER NOT NULL DEFAULT 1,
+        durum TEXT NOT NULL DEFAULT 'etkin' CHECK (durum IN ('etkin', 'bitirildi')),
+        uyandirildi INTEGER NOT NULL DEFAULT 0,
+        olusturan INTEGER REFERENCES kullanici(id) ON DELETE SET NULL,
+        olusturma REAL NOT NULL);
+    CREATE TABLE sayac_tahta (
+        sayac_id INTEGER NOT NULL REFERENCES sayac(id) ON DELETE CASCADE,
+        tahta_id INTEGER NOT NULL REFERENCES tahta(id) ON DELETE CASCADE,
+        PRIMARY KEY (sayac_id, tahta_id)) WITHOUT ROWID;
+    CREATE INDEX sayac_tahta_tahta ON sayac_tahta (tahta_id);
+    """,
 ]
 GOC_ONCESI_KALAN = 3
 # Göç (ve göç öncesi kopya), yedek alma ve geri yükleme aynı anda çalışmaz (A6 K-B2).

@@ -1798,6 +1798,21 @@
   /* 0.19.0 ekleri (görünüm; doğrulama sunucudadır): hızlı süre ve gün düğmeleri, tahta önizlemesi, gönder çubuğu
      özeti. "Bugün" sunucunun verdiği data-bugun'dan hesaplanır; tarayıcının saati KULLANILMAZ (yanlış saatli
      bilgisayarda plan yanlış güne düşerdi). Önizleme yalnız textContent ile yazılır. */
+  // 0.26.0: Sayaçlar formu — yalnız koşullu bölümler (tür, hedef seçimi). JS'siz bütün bölümler görünür; sunucu
+  // yalnız seçili türün alanlarını okur.
+  function sayacFormuKur() {
+    var form = $("sayac-formu");
+    if (!form) return;
+    var kosullular = Array.prototype.slice.call(form.querySelectorAll(".kosullu[data-kosul]"));
+    function uygula() {
+      kosullular.forEach(function (k) {
+        k.hidden = secili(form, k.getAttribute("data-kosul")) !== k.getAttribute("data-deger");
+      });
+    }
+    form.addEventListener("change", uygula);
+    uygula();
+  }
+
   function duyuruFormuKur() {
     var form = $("duyuru-formu");
     if (!form) return;
@@ -2719,6 +2734,7 @@
   menuKur();
   sayacKur();
   duyuruFormuKur();
+  sayacFormuKur();
   acilKur();
   yazdirKur();
   tekIndirmeKur();

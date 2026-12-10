@@ -336,7 +336,7 @@ renk: okulun vurgu rengi), aynı anda en çok 3 duyuru (en yenisi önde, Önceki
   yalnız tam ekran komutu). Ajan listeyi YALNIZ bellekte tutar; her öğe kendi kalan süresiyle (monotonik) kalkar,
   sunucuya ulaşılamasa da.
 - **Ekran:** kilit sayfası duyuru varken üç sütundur (sol aynı · tuş takımı · duyuru sütunu); sütun SABİT ölçülüdür
-  (1920x1080'de 440x720, `ekran.DURAN_*`), yazı boyu düz metin uzunluğundan üç sınıftan biridir, fazlası "…" ile
+  (0.26.0'dan beri kilit ekranının sağ kartının içi: 1920x1080'de 904x544, `ekran.DURAN_*`), yazı boyu düz metin uzunluğundan üç sınıftan biridir, fazlası "…" ile
   kesilir. Ders listesi o sürede gizlidir. Düzen CI'daki `kilit-duran-*` senaryolarıyla ölçülür.
 - **KVKK:** duran duyuru da herkese açık ekrandadır; T.C. denetimi ve formdaki not aynıdır. Metin kilitli tahtada
   günlerce durabilir: kişisel bilgi yazmama notu daha da önemlidir.
@@ -370,6 +370,57 @@ formül gibi başlayan hücreler kaçışlanır.
 **Kişisel veri:** duyuru metnine yazılımca ayırt edilebilen tek kişisel veri olan T.C.
 kimlik numarası (denetim haneleri tutan 11 hane) reddedilir; formda kalıcı "öğrenci adı,
 numarası ya da kişisel bilgi yazmayın" notu vardır.
+
+### 6.2 Sayaçlar: sınava kalan gün ve deneme sınavı süresi (0.26.0, kural 43)
+
+Kullanıcı isteği (10.12.2026): kilit ekranında TYT, AYT, LGS gibi sınavlara geri sayım ve süresi ayarlanabilir deneme
+sınavı sayacı. Kullanıcı kararları: üç tür de olsun ve her biri kapatılabilsin; sayaçlar hedef seçilerek (duyurudaki
+hedef) gösterilsin; deneme sayacını hem panel (okul geneli, seçili tahtalarda aynı anda) hem tahtada öğretmen başlatsın;
+deneme sürerken tahtada TAM EKRAN büyük sayaç.
+
+- **Gün sayacı** (`sayac.tur = 'gun'`): ad hazır listeden (TYT, AYT, YDT, LGS, MSÜ) ya da serbest (≤ 40 karakter,
+  "Karne", "Bilim fuarı"); tarih panelden girilir. **Sınav tarihleri program içinde YAZILI
+  DEĞİLDİR ve kendiliğinden güncellenmez** (tahtalar internete çıkmaz, kural 32; tarih ÖSYM/MEB duyurusundan idarece
+  girilir). Tahtada kart: ad, büyük sayı, "gün kaldı" (ek almaz: "TYT'ye"/"Karneye" ekini yazılım doğru seçemez); sınav günü "Bugün";
+  tarih geçince tahtadan kendiliğinden kalkar, panelde "geçti" olarak durur. Gün sayısı SUNUCU tarihine göre hesaplanır
+  (Europe/Istanbul; tahtanın saati yanlış olabilir). En çok 3 sayaç gösterilir, en yakın tarih önde.
+- **Deneme sayacı (panelden)** (`sayac.tur = 'deneme'`): ad (≤ 40), süre (1–300 dk), başlangıç "hemen" ya da bugün
+  bir saat, hedef tahtalar. DURUMDUR (acil ve sınav gibi): `ayar.deneme` her `/ajan/bekle`'de yeniden hesaplanır;
+  komut tablosuna taşınmaz. Ajan kalan süreyi monotonik saatle sayar: sunucuya ulaşılamasa da süresinde biter. Panel
+  "Bitir" ile durdurulur. Aynı tahtada aynı anda tek deneme (yeni başlayan eskisinin yerine geçer).
+- **Süre sayacı (tahtada)**: yüzer düğmenin menüsünde "Süre sayacı" (Ayarlar › Tahtadaki yüzer düğme işlemleri; kilit
+  açıkken). Öğretmen hazır sürelerden birini seçer (10, 20, 30, 40, 60, 90 dk; servis 10–180 dk ve 5'in katını kabul
+  eder), sayaç başlar; "Kapat" ile biter. Yalnız o tahtada ve yalnız servis belleğindedir; sunucuya hiçbir şey gitmez.
+  Panelden başlatılan deneme o tahtada sürerken başlatılamaz.
+- **Tam ekran sayaç sayfası:** büyük "kalan" (s:dd:ss), ad, bitiş saati, ilerleme çubuğu; son 10 dakikada vurgu rengi.
+  Süre dolunca "Süre doldu" 2 dk görünür, sonra kalkar. Öncelik: acil > sınav kipi > kapatma uyarısı > **sayaç** >
+  duyuru > kilit. Sayaç kilit durumunu DEĞİŞTİRMEZ. Panelden başlatılan sayfada "Gizle" vardır: kilit kodu ister
+  (açılır tuş takımı), yalnız o tahtada o sayacı gizler; sunucuya ulaşılamıyorsa (kural 3) kodsuz gizlenir. Tahtada
+  başlatılanda ve "Süre doldu"da "Kapat" kod istemez. Gizlenen deneme sunucudan yeniden gelse de o tahtada gizli kalır
+  (kimliği servis belleğinde; servis yeniden başlarsa yeniden görünür).
+- **Kapatma:** Duyurular › Sayaçlar sayfasının altındaki ayar (yalnız yönetici; nöbetçi alanlı form): gün sayaçları
+  açık/kapalı, panelden deneme açık/kapalı. Tahtada süre sayacı Ayarlar › Tahtadaki yüzer düğme'de "Süre sayacı"
+  işaretiyle kapatılır. Her gün sayacı ayrıca "Gizle" ile tahtalardan kaldırılır, "Sil" ile silinir.
+- **Yetenek:** `sayac` bildirmeyen eski ajana hiçbir alan gitmez.
+
+### 6.3 Kilit ekranının düzeni (0.26.0)
+
+Kullanıcı isteği (10.12.2026): "kilit ekranı arayüzü içime sinmiyor; göze hoş gelen ve daha işlevsel olsun".
+Kullanıcı kararı: tuş takımı her zaman görünmez, "Kilidi aç"a dokununca açılır.
+
+- **Üst bant** aynı (logo, okul adı, tahta adı · derslik).
+- **Sol sütun** (1920x1080'de 760 px): saat ve tarih; ders kartı (ŞİMDİ: ders, saat aralığı, kalan süre, varsa öğretmen,
+  ilerleme çubuğu; SIRADAKİ); altında en çok 3 gün sayacı kartı (232x150); en altta program kilidinin nedeni ve açılış
+  saati.
+- **Sağ kart** (960x600): duran duyuru varsa duyuru (Önceki/Sonraki); yoksa bugünün ders programı; ikisi de yoksa
+  "Bu tahta kilitli" iletisi.
+- **Alt çubuk:** solda durum ("Bu tahta kilitli", nasıl açılacağı, USB anahtar bilgisi),
+  sağda düğmeler: Kilidi aç (kod varsa; sunucuya ulaşılamıyorken kodsuz "Kilidi aç") · Yoklama al · USB anahtarla aç.
+- **Tuş takımı** sayfanın üstünde açılan bir kattır (Gtk.Overlay): kod göstergesi, tuşlar, Vazgeç; 30 sn dokunulmazsa
+  kapanır; perdeye (kartın dışına) dokununca da kapanır; yanlış kodda açık kalır. Kod yoksa (idare tanımlamadıysa)
+  düğme çizilmez.
+- Bütün ölçüler sabittir ve `_olcu` ile ölçeklenir: hiçbir kartın eni metne göre değişmez (0.25.0 CI dersi: karakter
+  eni doğal eni sınırlamaz, eni pikselle sabitle). Düzen CI'da dört çözünürlükte `kilit-*` senaryolarıyla ölçülür.
 
 ## 7. Acil durum ve tatbikat yayını
 
@@ -2766,6 +2817,19 @@ gibi ele alma seçeneği olsa" dedi; ayrıntılar **varsayıldı**:
 183. **Seçilen duyuru 60 sn sonra en yenisine döner** (ders listesindeki kuralla aynı). **Varsayıldı.**
 184. **Sunucudan kaldırılan tahtada (401/403)** duran duyuru süresi dolana kadar kilit ekranında kalır (kişi verisi
     taşımadığı sayıldı; öğretmen adındaki gibi silinmez). **Varsayıldı.**
+
+0.26.0 kilit ekranı düzeni ve sayaçlar (kullanıcı isteği 10.12.2026; tuş takımı, sayaç türleri, hedef, deneme
+başlatıcısı ve tam ekran kullanıcının kararı; aşağıdakiler **varsayıldı**):
+
+185. **Gün sayacında ek yok:** kart "TYT / 183 / gün kaldı" ("TYT'ye 183 gün" değil). **Varsayıldı.**
+186. **Hazır sınav adları** TYT, AYT, YDT, LGS, MSÜ; tarihleri idare girer, program yazmaz. **Varsayıldı.**
+187. **Deneme sayacı kilidi değiştirmez;** panelden başlayanı tahtada gizlemek kilit kodu ister (çevrimdışıyken
+    kodsuz). **Varsayıldı.**
+188. **Tahtada süre sayacı** kod/PIN istemez, yalnız kilit açıkken yüzer düğmeden başlar, 10–180 dk. **Varsayıldı.**
+189. **Süre dolunca** sesli uyarı yok (tahtanın sesi derste açık olabilir); "Süre doldu" 2 dk görünür. **Varsayıldı.**
+190. **Tuş takımı katı** 30 sn dokunulmazsa kapanır. **Varsayıldı.**
+191. **Sağ büyük kart** duyuru yoksa bugünün ders programını gösterir (0.25.0'da duyuru varken program gizliydi).
+    **Varsayıldı.**
 
 Altyapı (0.7.0 ve 6B):
 

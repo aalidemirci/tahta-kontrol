@@ -1,5 +1,16 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.26.0 (kullanıcı isteği 10.12.2026, kilit ekranı "içime sinmiyor" + sınav geri sayımı; kural 43,
+tasarım §6.2–6.3): kilit ekranı yeniden düzenlendi (solda saat, ders kartı ve ilerleme çubuğu, en çok üç gün sayacı
+kartı; sağda 960x600 büyük kart: duran duyuru › bugünün programı › "Bu tahta kilitli"; altta durum + düğme çubuğu;
+tuş takımı "Kilidi aç"a dokununca açılan katmandır). Sayaçlar: panelde Duyurular › Sayaçlar (`/sayaclar`; gün sayacı
+TYT/AYT/YDT/LGS/MSÜ ya da serbest ad + tarih; deneme sınavı 1–300 dk, hemen ya da saatli; hedefli), tahtada tam ekran
+büyük sayaç; yüzer düğmede "Süre sayacı" (10–90 dk). Ajan DEĞİŞTİ (yetenek `sayac`), göç VAR (`sayac`, `sayac_tahta`).
+**0.25.0 ile birlikte yayımlanır** (kullanıcı kararı). Ayrıntılar VARSAYILDI (§17 soru 185–191). `docs/surum-0.26.0.md`.
+Testlerle ve deneme sunucusunda tarayıcıyla (Sayaçlar sayfası; uydurma veri) denendi; yeni kilit ekranı ve sayaç sayfası
+ÖLÇÜLMEDİ (GTK yok, Docker kapalı; CI'da `kilit-*`, `sayac-*`), gerçek ETAP'ta denenmedi (saha §4.4, S1–S10).
+Yayımlanmadı.
+
 Yerel geliştirme 0.25.0 (kullanıcı isteği 10.12.2026, "Duran duyuru + biçim"; kural 42, tasarım §6.0): duyuru
 "Kilit ekranında kalsın" seçilebilir (1 saat – 30 gün; metin ≤ 600, başlık ≤ 80) ve metin biçimlenir (`**kalın**`,
 `*italik*`, `==vurgu==`, `## ara başlık`, `- madde`; formda düğmeler). Kilit ekranında sağda sabit ölçülü duyuru
@@ -192,7 +203,8 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.25.0 yerelde yazıldı (10.12.2026; duran duyuru + biçim, kural 42; ajan değişti, göç var; ölçülmedi,
+- Durum: **0.26.0 yerelde yazıldı (10.12.2026; kilit ekranının yeni düzeni ve sayaçlar, kural 43; ajan değişti, göç
+  var; ölçülmedi, yayımlanmadı; 0.25.0 ile birlikte yayımlanacak). 0.25.0 yerelde yazıldı (10.12.2026; duran duyuru + biçim, kural 42; ajan değişti, göç var; ölçülmedi,
   yayımlanmadı). 0.24.1, GitHub'da yayımlandı (06.12.2026; ajanın yerel soket sınırları ve gizli dosyaların atomik yazımı;
   ajan değişti, göç yok; gerçek ETAP'ta denenmedi). 0.24.0, GitHub'da yayımlandı (04.12.2026; kilit ekranında şimdiki/sıradaki ders ve öğretmen adı — kural 41,
   tasarım §12.5; aSc "kendi dersliğinde de say" — §12.3; ajan değişti, göç yok; kilit ekranı düzeni CI'da Xvfb'de ölçüldü ve sığdı,
@@ -316,6 +328,12 @@ tahta_sunucu/   FastAPI + SQLite + Jinja2 (HTMX yok, az miktar düz JavaScript)
   panel_duyuru.py   duyuru/plan uçları, /api/hedef-onizleme   (web.py'den `kaydet(uygulama, y)` ile);
                     0.19.0: hata_yeri (icerik | kime | zaman — iletinin tek sayfalık formda çizileceği bölüm; YALNIZ
                     görünüm, doğrulama yolu değişmedi)
+  sayac.py          kilit ekranı sayaçları (0.26.0, FastAPI'siz; kural 43): ayar_al/ayar_coz (nöbetçi `sayac_formu`), ad_coz
+                    (HAZIR_ADLAR, ≤ 40, T.C. reddi), gun_tarihi_coz (bugün…3 yıl), deneme_coz (1–300 dk; hemen | saat,
+                    geçmiş saat yarına), ekle/hedef_yaz (`sayac_tahta`), gun_gorunumu, deneme_gorunumu, baslayanlar
+                    (saatli deneme bir kez uyandırır; `duyuru_zamanlayici`), liste (panel)
+  panel_sayac.py    /sayaclar (GET, POST ekle), /sayaclar/{id}/gorunur|sil|bitir, /sayaclar/ayar (yalnız yönetici);
+                    şablon sayaclar.html; hedef bölümü `_hedef.html::secim` (duyuru formuyla ORTAK makro)
   arama.py          genel aramanın dizini, TEK yer (0.20.0, FastAPI'siz; web'i içe aktarmaz, `_secili` parametreyle gelir;
                     kural 36): SIK_ISLER (elle yazılan tek liste: var olan GET sayfasına kısa yol + eş anlamlılar; `one` =
                     sorgu boşken "Sık işler" sırası; açık `rol` yalnız daraltır), yer_coz(yol) → (kırıntı, rol) — rol
@@ -605,6 +623,11 @@ tahta_ajan/     YALNIZ standart kitaplık (ekran.py ayrıca PyGObject/GTK3)
                 anahtarlar (satir_metinleri, simdiki, tek_sube, ozet, bloklar); SOL sütunda saat+tarihin altında
                 `kilit_ders_kutu` (iki blok: başlık 38, ayrıntı 46 karakter, set_width_chars, en çok iki satır);
                 süren ders satırı `.simdi` arka plan şeridi; `_saniye` yalnız `_kilit_program_anahtari` değişince çizer
+  sayac.py      sayaçların saf çözücüsü (0.26.0): gun_coz, deneme_coz, tahta_suresi (10–180, 5'in katı), kalan_metni;
+                servis.py: `sayac_gun`, `deneme` (kaynak panel | tahta), `deneme_doldu`, `deneme_gizlenen` (bellek);
+                `_sayac_isle`, `_sayac_suresi_denetle` (bekçi), `sayac_baslat` (yüzer düğme), `sayac_kapat` (kod),
+                `_kod_dogru` (`_kod_dene` ile ortak); yerel iletiler `sayac_baslat`, `sayac_kapat`; ekran.py: kilit
+                sayfası 0.26.0 düzeni (`gun_sayaclari_gorunumu`, `ders_ilerleme`), "sayac" sayfası (`sayac_gorunumu`)
   yuzer.py      yüzer düğme ve menüsü (0.9.0; 0.12.2'den beri yönetilen UTILITY pencere, grab yok; 0.13.1: stick,
                 dokunma gölgesi 0,7 sn, dokunmada sürükleme eşiği 28 px); üstteki işlevler saf, GTK sınıfı kur() içinde
   gun_programi.py  sunucudan gelen gün programının izinli alanları (0.13.0, saf): coz — en çok 24 ders, şube/ders
@@ -1020,13 +1043,35 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    - **Sınırlar iki yerde:** sunucu `zamanlama.DURAN_*`/`duyuru.DURAN_EN_COK` ve ajan `duran_duyuru.*` (test eşler);
      ekranın sütun ölçüleri `ekran.DURAN_*`'dadır.
 
+43. **Sayaçlar durumdur; sınav tarihi programda yazılı değildir; sayaç kilidi değiştirmez** (0.26.0, kullanıcı isteği
+   10.12.2026; tasarım §6.2, `sayac.py` iki tarafta).
+   - **Tarih:** gün sayacının tarihini idare girer. Program ÖSYM/MEB tarihi YAZMAZ, internetten almaz (kural 32);
+     gün sayısı SUNUCU tarihinden hesaplanır.
+   - **Durum:** `ayar.sayaclar` ve `ayar.deneme` her `/ajan/bekle`'de `sayac.gun_gorunumu`/`deneme_gorunumu` ile yeniden
+     hesaplanır; komut tablosuna taşınmaz; yalnız `sayac` bildiren ajana gider. Ayar (`sayac`: gün, deneme) kapalıyken
+     liste boş / deneme null gider. Ayar formu nöbetçi (`sayac_formu`) ister.
+   - **Tahtada:** bütün sayaç durumu yalnız servis belleğindedir (`durum.json`, günlük, tanılama yok); deneme monotonik
+     saatle biter. Tahtada başlatılan süre sayacı sunucuya HİÇ gitmez.
+   - **Kilit:** sayaç sayfası kilidi açmaz, kapatmaz. Panel denemesini tahtada gizlemek kilit kodu ister (`_kod_dogru`;
+     hatalı deneme sayacı kilitle ortak); sunucuya ulaşılamıyorken kodsuz (kural 3). Süre sayacı yalnız kilit açıkken,
+     yüzer düğmenin `sayac` işlemi açıkken, sınav ve acil yokken başlar.
+   - **Ad:** ≤ 40 karakter; T.C. kimlik numarasına benzeyen ad sunucuda reddedilir, ajanda 11 haneli sayılı ad atılır.
+     Sayaç adı kişi adı taşımamalıdır; arama dizinine girmez (kural 36).
+   - **Sınırlar iki yerde:** sunucu `sayac.AD_EN_UZUN/GUN_EN_COK/DENEME_SURE_DK`, ajan `sayac.*` (test eşler);
+     tahtadaki hazır süreler `sayac.TAHTA_HAZIR_DK` = `yuzer.SURE_SECENEKLERI`.
+
 ## Bilinen tuzaklar
 
-- **Duyuru sütunu kilit sayfasının sabit ölçülü üçüncü sütunudur (0.25.0):** `ekran.DURAN_SUTUN_EN/BOY` ve sütun
-  aralığı (`DURAN_KIP_ARALIGI`, duyuru yokken 140) `_olcu` ile verilir; aralık kipe göre `_duran_ciz`'de değişir.
-  Metin uzunluğuna göre sütunu büyütme ya da ders listesini sütunla birlikte gösterme: 1366x768'de sol sütun zaten
-  767/768 px'tir. `_duran_ciz` `_kilit_program_ciz`'den ÖNCE çağrılır (ders listesi kipe göre gizlenir). Düzen
-  ölçülmeden yayımlanmaz: CI'ın `ekran` işinde `kilit-duran-*`.
+- **Kilit sayfası sabit ölçülü üç parçadır (0.26.0):** sol sütun `KILIT_SOL_EN`, sağ kart `KILIT_KART_EN/BOY`, gün
+  kartları `GUN_KART_EN/BOY` (hepsi `_olcu` ile). Duyuru, program ve "Bu tahta kilitli" AYNI kartın içindedir (biri
+  görünür); `_duran_ciz` `_kilit_program_ciz`'den ÖNCE çağrılır (program duyuru kipine göre gizlenir), `kilit_bos`
+  `_kilit_program_ciz`'in sonunda ayarlanır. Metne göre kart büyütme; ders kartının ilerleme çubuğu ders yokken
+  saydamdır (gizlenirse kart boyu dakikaya göre oynar). Düzen ölçülmeden yayımlanmaz: CI'ın `ekran` işi.
+- **Tuş takımı katmandır, akışa geri koyma (0.26.0):** `tus_perde` (`Gtk.Overlay` üstünde, `set_no_show_all`) yalnız
+  `_tus_ac` ile görünür; `yigin.show_all()` onu açmamalı. Katman açıkken kilit açılırsa ya da kod düğmesi kalkarsa
+  (`kod_acilir` yanlış) `_tus_kapat` çağrılır. `kod_kutusu` adı ölçüm betiği için korunur.
+- **Sayaç sayfası her saniye `_ciz` çağırır (0.26.0):** yalnız görünen sayfa "sayac" iken; başka sayfada kalan süre
+  yalnız azaltılır. Saat (`kalan`) servisten her durum iletisinde yeniden gelir.
 - **Sınav şube duyurusu biçimlenmez (0.25.0):** `duyuru_yayimla(..., komut_metni=…)` `bicim`'i kendisi kapatır;
   maskeli ad "Ah*** Yı****" işaret sayılırsa ekranda kalın ve eksik çıkar. Yeni bir yayın yolu `bicim=True`'yu
   yalnız panel formundan gelen metin için verir.

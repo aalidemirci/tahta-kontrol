@@ -50,6 +50,7 @@ from . import (
     panel_yoklama,
     program_is,
     saklama,
+    sayac,
     sinav,
     tahta_liste,
     tema,
@@ -88,7 +89,7 @@ MENU = [
         {"ad": "Bugün", "yol": "/", "simge": "bugun", "esler": ["/"], "alt_cubuk": True},
         {"ad": "Tahtalar", "yol": "/tahtalar", "simge": "tahta", "sayi": "tahtalar", "alt_cubuk": True,
          "esler": ["/tahtalar", "/tahta/", "/arizalar", "/ariza", "/envanter", "/gruplar", "/ekle"]},
-        {"ad": "Duyurular", "yol": "/duyurular", "simge": "duyuru", "esler": ["/duyurular"], "alt_cubuk": True},
+        {"ad": "Duyurular", "yol": "/duyurular", "simge": "duyuru", "esler": ["/duyurular", "/sayaclar"], "alt_cubuk": True},
         {"ad": "Yoklama", "yol": "/yoklama", "simge": "yoklama", "esler": ["/yoklama"], "alt_cubuk": True},
     ]},
     {"kume": "Dönemlik", "ogeler": [
@@ -2204,6 +2205,10 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         # duyuruyu yalnız tam ekran komutuyla görür). Boş liste de gönderilir: durdurulan duyuru tahtadan düşsün.
         if duyuru.DURAN_YETENEGI in acil.yetenekler(guncel):
             sonuc["duran_duyurular"] = duyuru.duran_gorunumu(b, tahta["id"], vt.simdi())
+        # 0.26.0 (kural 43): sayaçlar durumdur; yalnız `sayac` bildiren ajana. `deneme` yoksa None (biten/bitirilen kalkar).
+        if sayac.YETENEK in acil.yetenekler(guncel):
+            sonuc["sayaclar"] = sayac.gun_gorunumu(b, tahta["id"], vt.simdi())
+            sonuc["deneme"] = sayac.deneme_gorunumu(b, tahta["id"], vt.simdi())
         # 0.22.0 (kural 39): otomatik giriş durumdur; "dokunma"da alan HİÇ gönderilmez (ajan tahtadaki ayara dokunmaz).
         # Yalnız yeteneği bildiren ajana gider; eski ajan alanı zaten yok sayardı.
         giris = otomatik_giris.ajan_gorunumu(b)
@@ -2509,6 +2514,8 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         simdi = simdi or datetime.now(ISTANBUL)
         with vt.islem() as b:
             sayi, idler = duyuru.planlari_isle(b, simdi)
+            # 0.26.0: ileri saatli deneme sayacı başlayınca hedef tahtalar bir kez uyandırılır (durum 25 sn beklemesin).
+            idler = list(idler) + sayac.baslayanlar(b, int(simdi.timestamp()))
         uyandir_hepsi(idler)
         return sayi
 
@@ -2629,11 +2636,13 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         panel_cizelge,
         panel_duyuru,
         panel_ogretmen_program,
+        panel_sayac,
         panel_sinav,
         panel_tahtalar,
     )
 
     panel_duyuru.kaydet(uygulama, y)
+    panel_sayac.kaydet(uygulama, y)
     panel_tahtalar.kaydet(uygulama, y)
     panel_acil.kaydet(uygulama, y)
     panel_program.kaydet(uygulama, y)

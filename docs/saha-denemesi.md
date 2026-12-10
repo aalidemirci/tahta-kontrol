@@ -641,6 +641,25 @@ kurun. Sorun görürseniz duran duyuruyu panelden durdurmak kilit ekranını esk
 | R8 | Biçim düğmeleri ve önizleme (panel) | Kalın/italik/vurgu/ara başlık/madde önizlemede ve tahtada aynı | |
 | R9 | 1366x768 ve 1920x1080 tahtada R1 + program kilidi gerekçesi + USB anahtar | Sığar | |
 
+### 4.4 Kilit ekranının yeni düzeni ve sayaçlar (0.26.0)
+
+0.26.0, 0.25.0 ile birlikte yayımlanır; kilit ekranı baştan düzenlendi. **Yeni düzen gerçek bir tahtada görülmedi**;
+GitHub'daki otomatik denetimde sanal ekranda (`kilit-*`, `sayac-*` senaryoları) ölçülür. Ajanı önce yalnız bir tahtaya
+kurun.
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| S1 | Tahtayı panelden kilitle | Solda saat, ders kartı; sağda büyük kart (program ya da "Bu tahta kilitli"); altta "Kilidi aç". Tuş takımı GÖRÜNMEZ | |
+| S2 | "Kilidi aç"a dokun, kodu gir | Tuş takımı ortada açılır, alttaki hiçbir şey yer değiştirmez; doğru kodda kilit açılır; Vazgeç ve 30 sn bekleme kapatır | |
+| S3 | Panelde Duyurular › Sayaçlar › Gün sayacı (TYT, uzak tarih) | ~25 sn içinde kilitli tahtada kart: TYT / sayı / gün kaldı; tarih bugünse "Bugün" | |
+| S4 | Deneme sayacı, 5 dk, "hemen", bir tahta | Kilitli de kilitsiz de tam ekran büyük sayaç; bitiş saati ve çubuk; son 10 dk vurgu renginde; bitince "Süre doldu" 2 dk, sonra eski ekran | |
+| S5 | S4 sürerken tahtada "Gizle" | Kilit kodu ister; doğru kodda yalnız o tahtada kalkar | |
+| S6 | S4 sürerken panelde "Bitir" | ~25 sn içinde tahtadan kalkar ("Süre doldu" göstermeden) | |
+| S7 | Kilidi açık tahtada yüzer düğme › Süre sayacı › 10 dk | Tam ekran sayaç; "Kapat" kod istemez | |
+| S8 | Sunucu kapalıyken (90 sn sonra) panel denemesinde "Gizle" | Kod istemeden gizlenir (kural 3) | |
+| S9 | 1366x768 ve 1920x1080 tahtada S1 + üç gün kartı + üç duran duyuru + program kilidi gerekçesi + USB | Sığar, hiçbir şey kesik değil | |
+| S10 | Güncellenmemiş (0.25.x) ajanlı tahtaya deneme | Hiçbir şey olmaz (alan gitmez) | |
+
 ## 5. Doğrulanmamış varsayımlar
 
 - ETAP'ta PyGObject/GTK3 kurulu ve oturum X11.

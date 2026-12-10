@@ -57,7 +57,7 @@ def test_olcekle_eksi_ve_sifir_degismez_en_az_bir_piksel():
 
 def test_olcekli_stil_butun_pikselleri_olcekler():
     stil = ekran.olcekli_stil(ekran.STIL_OLCU, 0.5)
-    assert b"#saat { font-size: 75px;" in stil and b"#kod { font-size: 28px; letter-spacing: 6px; }" in stil
+    assert b"#saat { font-size: 66px;" in stil and b"#kod { font-size: 28px; letter-spacing: 6px; }" in stil
     assert b"padding: 14px 24px; border-bottom-width: 3px;" in stil  # üst bant
     assert b"border-width: 1px" in stil  # ince kenarlık kaybolmaz
     # Ölçek 1'de stil aynen kalır; hiçbir px değeri ölçeksiz kalmaz.

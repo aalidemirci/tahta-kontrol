@@ -50,7 +50,7 @@ import threading
 import time
 from datetime import date
 
-from . import __version__, ayar, bicim, sistem, usb_anahtar
+from . import __version__, ayar, bicim, sayac, sistem, usb_anahtar
 from .yoklama import SAYFA_BOYU as YOKLAMA_SAYFA_BOYU
 from .yoklama import sayfa_dilimi as yoklama_sayfa_dilimi
 from .yoklama import sonraki_durum
@@ -133,9 +133,25 @@ STIL_OLCU = b"""
 #bant-sag { font-size: 26px; }
 #ust-bant { padding: 28px 48px; border-bottom-width: 6px; border-bottom-style: solid; }
 #logo-kutu { border-radius: 16px; padding: 10px; }
-#saat { font-size: 150px; font-weight: 700; }
+#saat { font-size: 132px; font-weight: 700; }
 #tarih { font-size: 30px; }
-#kilit-yazi { font-size: 40px; font-weight: 600; margin-top: 24px; }
+#kilit-yazi { font-size: 30px; font-weight: 700; }
+#kilit-kart { border-radius: 20px; padding: 28px; }
+#kilit-bos { font-size: 44px; font-weight: 600; }
+#kilit-alt { border-radius: 16px; padding: 14px 24px; }
+#kilit-alt button { font-size: 26px; padding: 10px 28px; }
+#ders-ozet { border-radius: 16px; padding: 16px 22px; }
+#ders-cubuk trough, #ders-cubuk progress { min-height: 10px; border-radius: 5px; }
+#gun-kart { border-radius: 16px; padding: 10px 12px; }
+#gun-ad { font-size: 24px; font-weight: 700; }
+#gun-sayi { font-size: 56px; font-weight: 800; }
+#gun-alt { font-size: 22px; }
+#tus-kart { border-radius: 24px; padding: 32px 40px; }
+#tus-baslik { font-size: 32px; font-weight: 700; }
+#sayac-ad { font-size: 64px; font-weight: 700; }
+#sayac-kalan { font-size: 280px; font-weight: 800; }
+#sayac-bitis { font-size: 36px; }
+#sayac-cubuk trough, #sayac-cubuk progress { min-height: 24px; border-radius: 12px; }
 #program-bilgi { font-size: 32px; font-weight: 600; }
 #gunluk-program-baslik { font-size: 26px; font-weight: 600; }
 #gunluk-program-satir, #gunluk-program-sayfa { font-size: 24px; }
@@ -151,7 +167,7 @@ STIL_OLCU = b"""
 #duyuru-metin.uzun { font-size: 40px; }
 #duyuru-metin.cok-uzun { font-size: 32px; }
 #duyuru-ust { font-size: 34px; font-weight: 600; }
-#duran-kutu { border-left-width: 6px; border-left-style: solid; padding: 8px 0px 8px 24px; }
+#duran-kutu { border-left-width: 6px; border-left-style: solid; padding: 0px 0px 0px 24px; }
 #duran-baslik { font-size: 34px; font-weight: 700; }
 #duran-metin { font-size: 30px; }
 #duran-metin.orta { font-size: 26px; }
@@ -728,6 +744,14 @@ def renk_stili(palet: dict) -> str:
         f"#duyuru-baslik, #duran-baslik {{ color: {p['vurgu']}; }}\n"
         f"#duran-kutu {{ border-left-color: {p['vurgu']}; }}\n"
         f"#duran-sayfa {{ color: {p['soluk']}; }}\n"
+        # 0.26.0 kilit düzeni: kartlar yüzey renginde; tuş katmanı zemini yarı saydam koyu.
+        f"#kilit-kart, #kilit-alt, #ders-ozet, #gun-kart, #tus-kart {{ background-color: {p['yuzey']}; }}\n"
+        f"#tus-kart {{ border: 2px solid {p['dugme_kenar']}; }}\n"
+        "#tus-perde { background-color: rgba(0, 0, 0, 0.55); }\n"
+        f"#gun-sayi, #sayac-kalan.son {{ color: {p['vurgu']}; }}\n"
+        f"#gun-ad, #gun-alt, #kilit-bos, #sayac-bitis {{ color: {p['soluk']}; }}\n"
+        f"#ders-cubuk progress, #sayac-cubuk progress {{ background-color: {p['vurgu']}; border-color: {p['vurgu']}; }}\n"
+        f"#ders-cubuk trough, #sayac-cubuk trough {{ background-color: {p['dugme']}; border-color: {p['dugme']}; }}\n"
         "#kapatma-baslik { color: #fca5a5; }\n"
         f"button {{ background-color: {p['dugme']}; border-color: {p['dugme_kenar']}; }}\n"
         f"button label {{ color: {p['metin']}; }}\n"
@@ -807,20 +831,28 @@ KILIT_OZET_BASLIK_ENI = 38  # şimdiki/sıradaki ders bloğunun başlık ve ayr�
 KILIT_OZET_AYRINTI_ENI = 46
 # Kilit ekranında duran duyurular (0.25.0, kural 42). Sütun sabit ölçülüdür (1920x1080 pikseli): metin ya da sayfa
 # değişince tuş takımı ve saat oynamaz. Uzun metin satır sınırında "…" ile kesilir; tamamı panelde ve tam ekrandadır.
-# Sütun eni 1920 pikselde: sol sütun (~800) + tuş takımı (470) + iki aralık + kenar payları ekranı doldurur; geri kalan
-# budur (CI ölçümü, 10.12.2026). Yazıların eni karakterle değil pikselle sabitlenir: karakter eni doğal eni sınırlamadı,
-# uzun başlık pencereyi büyüttü ve sayfa değişince yerleşim oynadı.
-DURAN_SUTUN_EN = 440
-DURAN_SUTUN_BOY = 720
+# 0.26.0 düzeni (tasarım §6.3): solda sabit enli sütun (saat, ders kartı, gün sayaçları), sağda sabit ölçülü büyük kart
+# (duyuru, yoksa bugünün programı, o da yoksa kilit iletisi), altta düğme çubuğu; tuş takımı dokununca açılan katmandır.
+# Bütün ölçüler 1920x1080 pikselidir ve sabittir: metin, sayfa ya da dakika değişince hiçbir şey yer değiştirmez.
+# Yazıların eni karakterle değil pikselle sabitlenir (0.25.0 CI dersi: karakter eni doğal eni sınırlamadı).
+KILIT_SOL_EN = 760
+KILIT_ARALIK = 56
+KILIT_KART_EN = 960
+KILIT_KART_BOY = 600
+KILIT_KART_PAY = 28  # #kilit-kart dolgusu (CSS ile aynı)
+KILIT_TUS_BOS_SN = 30  # açılan tuş takımı bu kadar dokunulmazsa kapanır
+GUN_KART_EN = 232
+GUN_KART_BOY = 150
+DURAN_SUTUN_EN = KILIT_KART_EN - 2 * KILIT_KART_PAY
+DURAN_SUTUN_BOY = KILIT_KART_BOY - 2 * KILIT_KART_PAY
 DURAN_SOL_PAY = 24  # #duran-kutu sol dolgusu (CSS ile aynı)
 DURAN_CIZGI = 6  # #duran-kutu sol çizgisi (CSS ile aynı)
 DURAN_YAZI_EN = DURAN_SUTUN_EN - DURAN_SOL_PAY - DURAN_CIZGI
 DURAN_BASLIK_SATIRI = 2
 DURAN_ELLE_SN = 60  # Önceki/Sonraki ile seçilen duyuru bu kadar kalır, sonra en yenisine döner
-DURAN_KIP_ARALIGI = 32  # duyuru sütunu varken sütunlar arası boşluk (yoksa 140)
-# Düz metin uzunluğuna göre yazı sınıfı: (en çok karakter, sınıf, karakter eni, satır sınırı)
 # (düz metin uzunluğu sınırı, CSS sınıfı, satır sınırı); yazı boyları STIL_OLCU'da (30 / 26 / 22).
-DURAN_METIN_SINIFLARI = ((160, "", 13), (360, "orta", 16), (None, "kucuk", 19))
+DURAN_METIN_SINIFLARI = ((260, "", 9), (460, "orta", 11), (None, "kucuk", 13))
+KILIT_BOS_METNI = "Bu tahta kilitli"
 _YARIM_GUN_SN = 43200
 
 
@@ -900,6 +932,60 @@ def ders_ozeti_bloklari(ozet: dict, tek_sube: bool = True) -> list[dict]:
     if ozet.get("durum") == "bitti":
         bloklar.append({"tur": "bitti", "baslik": KILIT_DERSLER_BITTI, "ayrinti": ""})
     return bloklar
+
+
+def ders_ilerleme(ozet: dict) -> float | None:
+    """Süren dersin geçen kısmı (0–1, saf); ders sürmüyorsa None. Dakika çözünürlüğündedir (dakikada bir çizilir)."""
+    simdi, kalan = (ozet or {}).get("simdi"), (ozet or {}).get("kalan_dk")
+    if not simdi or not isinstance(kalan, int):
+        return None
+    toplam = _dakika(simdi["bitis"]) - _dakika(simdi["baslangic"])
+    if toplam <= 0:
+        return None
+    return max(0.0, min(1.0, 1 - kalan / toplam))
+
+
+def gun_sayaclari_gorunumu(durum: dict) -> list[dict]:
+    """Kilit ekranındaki gün kartları (0.26.0, saf): [{"ad", "sayi", "alt"}], en çok sayac.GUN_EN_COK. Servis süzdüğü
+    listeyi gönderir; ekran yine doğrular (bozuk öğe atlanır)."""
+    kartlar = []
+    for oge in (durum or {}).get("sayaclar") or []:
+        if not isinstance(oge, dict) or not isinstance(oge.get("ad"), str) or not oge["ad"].strip():
+            continue
+        gun = oge.get("gun")
+        if isinstance(gun, bool) or not isinstance(gun, int) or not 0 <= gun <= sayac.GUN_EN_BUYUK:
+            continue
+        kartlar.append({"ad": oge["ad"].strip()[: sayac.AD_EN_UZUN],
+                        "sayi": "Bugün" if gun == 0 else str(gun), "alt": "" if gun == 0 else "gün kaldı"})  # fmt: skip
+        if len(kartlar) >= sayac.GUN_EN_COK:
+            break
+    return kartlar
+
+
+def sayac_gorunumu(deneme) -> dict | None:
+    """Tam ekran sayaç sayfası (0.26.0, saf). `deneme`: servisin `deneme` alanı. Dönüş None ya da
+    {"ad", "kalan_metni", "oran", "bitis", "son", "doldu", "dugme", "kodlu"}: `oran` geçen süre (0–1), `son` son
+    10 dakika, `dugme` kapatma düğmesinin yazısı, `kodlu` kapatmak kilit kodu ister (süren panel denemesi)."""
+    if not isinstance(deneme, dict) or not isinstance(deneme.get("ad"), str):
+        return None
+    toplam = deneme.get("toplam")
+    kalan = deneme.get("kalan")
+    if isinstance(toplam, bool) or not isinstance(toplam, int) or toplam <= 0:
+        return None
+    kalan = max(0, int(kalan)) if isinstance(kalan, int) and not isinstance(kalan, bool) else 0
+    doldu = deneme.get("doldu") is True or kalan <= 0
+    saat = deneme.get("bitis_saati") if isinstance(deneme.get("bitis_saati"), str) else ""
+    panel = deneme.get("kaynak") == "panel"
+    return {
+        "ad": deneme["ad"][: sayac.AD_EN_UZUN],
+        "kalan_metni": "Süre doldu" if doldu else sayac.kalan_metni(kalan),
+        "oran": 1.0 if doldu else max(0.0, min(1.0, 1 - kalan / toplam)),
+        "bitis": (f"Bitiş {saat}" if saat else "") if not doldu else "",
+        "son": not doldu and kalan <= sayac.SON_UYARI_SN,
+        "doldu": doldu,
+        "dugme": "Kapat" if doldu or not panel else "Gizle",
+        "kodlu": panel and not doldu and deneme.get("gizle_kodsuz") is not True,
+    }
 
 
 def kilit_program_satir_metni(satir: dict, tek_sube: bool, en: int = KILIT_PROGRAM_SATIR_HARF) -> str:
@@ -1236,7 +1322,12 @@ def calistir() -> int:
             self.kilit_program_elle_bitis = 0.0  # Önceki/Sonraki seçimi bu ana dek (monotonik) korunur
             self.duran_sayfa = 0
             self.duran_elle_bitis = 0.0  # Önceki/Sonraki seçimi bu ana dek (monotonik) korunur
-            self.duran_kipi = False  # kilit sayfasında duyuru sütunu görünüyor
+            self.duran_kipi = False  # kilit sayfasında duyuru kartı görünüyor
+            self.tus_acik = False  # kilit sayfasında tuş takımı katmanı açık (0.26.0)
+            self.tus_dokunma = 0.0
+            self.sayac_kod_acik = False  # sayaç sayfasında gizleme kodu görünümü (0.26.0)
+            self.sayac_girilen = ""
+            self.sayac_dokunma = 0.0
             self.kilit_program_cizim = None  # son çizimin (tarih, dakika, elle seçim) anahtarı: _saniye yalnız değişince çizer
             # Ekran ölçeği: pencerenin bulunduğu ekranın (monitör) boyutundan. Piksel ölçüleri
             # _olcu() ile kaydedilir; ölçek değişince (başka monitör, çözünürlük değişimi) yeniden uygulanır.
@@ -1295,6 +1386,7 @@ def calistir() -> int:
             self.yigin.add_named(self._kilit_sayfasi(), "kilit")
             self.yigin.add_named(self._duyuru_sayfasi(), "duyuru")
             self.yigin.add_named(self._kapatma_sayfasi(), "kapatma")
+            self.yigin.add_named(self._sayac_sayfasi(), "sayac")
             self.yigin.add_named(self._acil_sayfasi(), "acil")
             # Sınav ve gözetmen sayfaları da show_all()'dan ÖNCE eklenir (GtkStack tuzağı).
             self.yigin.add_named(self._sinav_giris_sayfasi(), "sinav-giris")
@@ -1524,27 +1616,33 @@ def calistir() -> int:
             return izgara
 
         def _kilit_sayfasi(self):
-            govde = self._kutu(Gtk.Orientation.HORIZONTAL, 0, iki_sutun=True)
+            """Kilit sayfası (0.26.0, tasarım §6.3): üst bant; solda saat, ders kartı ve gün sayaçları; sağda sabit ölçülü
+            büyük kart (duran duyuru › bugünün programı › kilit iletisi); altta durum ve düğme çubuğu. Tuş takımı
+            "Kilidi aç"a dokununca açılan katmandır (Vazgeç ya da 30 sn dokunulmazsa kapanır)."""
+            govde = self._kutu(Gtk.Orientation.HORIZONTAL, KILIT_ARALIK, iki_sutun=True)
+            govde.set_halign(Gtk.Align.CENTER)
+            govde.set_valign(Gtk.Align.CENTER)
             self.kilit_govde = govde
-            # Sütun arası: duyuru sütunu varken (0.25.0) dar; ölçek değişince de o anki kipe göre uygulanır.
-            self._olcu(lambda genis, dar: govde.set_spacing(dar if self.duran_kipi else genis), 140, DURAN_KIP_ARALIGI)
             sol = self._kutu(Gtk.Orientation.VERTICAL, 8)
             sol.set_valign(Gtk.Align.CENTER)
+            self._olcu(sol.set_size_request, KILIT_SOL_EN, -1)
             self.saat = self._etiket("saat")
             self.tarih = self._etiket("tarih")
-            self.kilit_yazi = self._etiket("kilit-yazi", "Bu tahta kilitlidir")
+            for etiket in (self.saat, self.tarih):
+                etiket.set_xalign(0)
+                etiket.set_justify(Gtk.Justification.LEFT)
             # Program kilidinde neden ve açılış saati; idare kilidinde boş ve gizli.
             self.program_bilgi = self._etiket("program-bilgi")
             self.program_bilgi.set_max_width_chars(36)
-            self.bilgi = self._etiket("bilgi")
-            self.bilgi.set_max_width_chars(40)
-            # Şimdiki ve sıradaki ders (0.24.0): saatin ve tarihin hemen altında, en çok iki blok (başlık + ayrıntı).
-            # Etiketlerin doğal eni sabittir (karakter eni): metin dakikada bir değişse de sol sütunun eni, dolayısıyla
-            # tuş takımının yeri oynamaz. Uzun ders adı ve çok öğretmenli ayrıntı ikinci satıra sarar, sonra kesilir.
+            self.program_bilgi.set_xalign(0)
+            self.program_bilgi.set_justify(Gtk.Justification.LEFT)
+            # Şimdiki ve sıradaki ders (0.24.0): saatin ve tarihin hemen altında bir kart, en çok iki blok (başlık +
+            # ayrıntı); süren dersin altında ilerleme çubuğu (0.26.0). Etiketlerin doğal eni sabittir (karakter eni):
+            # metin dakikada bir değişse de sol sütunun eni oynamaz. Uzun metin ikinci satıra sarar, sonra kesilir.
             self.kilit_ders_kutu = self._kutu(Gtk.Orientation.VERTICAL, 2)
             self.kilit_ders_kutu.set_name("ders-ozet")
             self.kilit_ders_bloklari = []
-            for _ in range(2):
+            for i in range(2):
                 blok = self._kutu(Gtk.Orientation.VERTICAL, 0)
                 etiketler = []
                 for ad, en in (("ders-ozet-baslik", KILIT_OZET_BASLIK_ENI), ("ders-ozet-ayrinti", KILIT_OZET_AYRINTI_ENI)):
@@ -1553,47 +1651,53 @@ def calistir() -> int:
                     etiket.set_max_width_chars(en)
                     etiket.set_lines(2)
                     etiket.set_ellipsize(Pango.EllipsizeMode.END)
+                    etiket.set_xalign(0)
+                    etiket.set_justify(Gtk.Justification.LEFT)
                     blok.pack_start(etiket, False, False, 0)
                     etiketler.append(etiket)
+                if i == 0:
+                    # Çubuk her zaman yer tutar (ders yokken görünmez): dakika değişince kart boyu oynamaz.
+                    self.kilit_ders_cubuk = Gtk.ProgressBar()
+                    self.kilit_ders_cubuk.set_name("ders-cubuk")
+                    self._ekle(blok, self.kilit_ders_cubuk, 6)
                 self._ekle(self.kilit_ders_kutu, blok, 6)
                 self.kilit_ders_bloklari.append((blok, *etiketler))
             for parca in (self.saat, self.tarih):
                 sol.pack_start(parca, False, False, 0)
             self._ekle(sol, self.kilit_ders_kutu, 10)
-            for parca in (self.kilit_yazi, self.program_bilgi, self.bilgi):
-                sol.pack_start(parca, False, False, 0)
+            # Sınava kalan gün (0.26.0, kural 43): en çok üç sabit ölçülü kart; kart sayısı değişse de yeri sabit.
+            self.gun_kutu = self._kutu(Gtk.Orientation.HORIZONTAL, 16)
+            self.gun_kartlari = []
+            for _ in range(sayac.GUN_EN_COK):
+                kart = self._kutu(Gtk.Orientation.VERTICAL, 0)
+                kart.set_name("gun-kart")
+                self._olcu(kart.set_size_request, GUN_KART_EN, GUN_KART_BOY)
+                etiketler = []
+                for ad in ("gun-ad", "gun-sayi", "gun-alt"):
+                    etiket = self._etiket(ad)
+                    etiket.set_line_wrap(False)
+                    etiket.set_ellipsize(Pango.EllipsizeMode.END)
+                    etiket.set_width_chars(1)
+                    etiket.set_max_width_chars(1)
+                    self._olcu(etiket.set_size_request, GUN_KART_EN - 24, -1)
+                    kart.pack_start(etiket, ad == "gun-sayi", ad == "gun-sayi", 0)
+                    etiketler.append(etiket)
+                self.gun_kutu.pack_start(kart, False, False, 0)
+                self.gun_kartlari.append((kart, *etiketler))
+            self._ekle(sol, self.gun_kutu, 10)
+            sol.pack_start(self.program_bilgi, False, False, 0)
             govde.pack_start(sol, False, False, 0)
 
-            # Sunucuya ulaşılamayınca çıkan düğme sol sütunda, bilgi yazısının altındadır
-            # ("aşağıdaki düğmeyle" metni doğru kalsın).
-            self.cevrimdisi_dugmesi = Gtk.Button(label="Kilidi aç")
-            self.cevrimdisi_dugmesi.set_name("ana-dugme")
-            self.cevrimdisi_dugmesi.set_halign(Gtk.Align.CENTER)
-            self.cevrimdisi_dugmesi.set_can_focus(False)
-            self.cevrimdisi_dugmesi.connect("clicked", lambda *_: self.baglanti.gonder({"tur": "cevrimdisi_ac"}))
-            self._ekle(sol, self.cevrimdisi_dugmesi, 16)
-            # Ders yoklaması (A5): yoklama etkin, tahta çevrimiçi ve kayıtlıysa görünür. Kilidi AÇMAZ;
-            # yoklama bitince kilit ekranı geri gelir.
-            self.kilit_yoklama = Gtk.Button(label="Yoklama al")
-            self.kilit_yoklama.set_halign(Gtk.Align.CENTER)
-            self.kilit_yoklama.set_can_focus(False)
-            self.kilit_yoklama.connect("clicked", lambda *_: self.baglanti.gonder({"tur": "yoklama_ac"}))
-            self._ekle(sol, self.kilit_yoklama, 16)
-
-            # USB anahtar (0.11.0): anahtarın durumu ("USB anahtar tanındı · A. Yılmaz (kod 112)" ya da ileti).
-            self.kilit_usb_bilgi = self._etiket("usb-bilgi")
-            self.kilit_usb_bilgi.set_max_width_chars(40)
-            self._ekle(sol, self.kilit_usb_bilgi, 8)
-
-            # Dört kısa satır aynı anda görünür; uzun/ikili eğitim programı
-            # sayfalanır. Aşağıda tuş takımından sonra sağ sütuna eklenir;
-            # büyük saat ve kilit açıklamasının bulunduğu sol sütunu uzatmaz.
-            # Satır etiketlerinin doğal eni sabittir (44 karakter) ve çok sayfalı programda dört satır
-            # da yer tutar: sayfa değişince kutunun eni/boyu, dolayısıyla tuş takımının ve
-            # Önceki/Sonraki düğmelerinin yeri değişmez.
-            # İleti dersler varken de göründüğü için (0.13.1) aralıklar dardır: tuş takımı + USB düğmesi +
-            # dört satır + iki satırlık ileti + gezgin 1366x768 ve 1920x1080'e kaydırmasız sığar.
-            self.kilit_program_kutu = self._kutu(Gtk.Orientation.VERTICAL, 4)
+            # Sağ kart: duran duyuru (0.25.0) › bugünün ders programı (0.13.0) › kilit iletisi. Ölçüsü sabittir.
+            sag = self._kutu(Gtk.Orientation.VERTICAL, 0)
+            sag.set_name("kilit-kart")
+            sag.set_valign(Gtk.Align.CENTER)
+            self._olcu(sag.set_size_request, KILIT_KART_EN, KILIT_KART_BOY)
+            self.kilit_sag = sag
+            # Satır etiketlerinin doğal eni sabittir (44 karakter) ve çok sayfalı programda dört satır da yer tutar:
+            # sayfa değişince Önceki/Sonraki düğmelerinin yeri değişmez.
+            self.kilit_program_kutu = self._kutu(Gtk.Orientation.VERTICAL, 6)
+            self.kilit_program_kutu.set_valign(Gtk.Align.CENTER)
             self.kilit_program_baslik = self._etiket("gunluk-program-baslik", "Bugünün ders programı")
             self.kilit_program_kutu.pack_start(self.kilit_program_baslik, False, False, 0)
             self.kilit_program_satirlari = []
@@ -1619,43 +1723,114 @@ def calistir() -> int:
             self.kilit_program_sonraki = self._dugme("Sonraki", lambda: self._kilit_program_gec(1))
             for parca in (self.kilit_program_onceki, self.kilit_program_sayfa_etiketi, self.kilit_program_sonraki):
                 self.kilit_program_gezgin.pack_start(parca, False, False, 0)
-            self.kilit_program_kutu.pack_start(self.kilit_program_gezgin, False, False, 0)
+            self._ekle(self.kilit_program_kutu, self.kilit_program_gezgin, 6)
+            self.kilit_bos = self._etiket("kilit-bos", KILIT_BOS_METNI)
+            sag.pack_start(self._duran_sutunu(), True, True, 0)
+            sag.pack_start(self.kilit_program_kutu, True, True, 0)
+            sag.pack_start(self.kilit_bos, True, True, 0)
+            govde.pack_start(sag, False, False, 0)
 
-            sag = self._kutu(Gtk.Orientation.VERTICAL, 24)
-            sag.set_valign(Gtk.Align.CENTER)
-            self.kod_kutusu = self._kutu(Gtk.Orientation.VERTICAL, 10)
+            # Alt çubuk: solda durum (kilit yazısı, bilgi, USB anahtar), sağda düğmeler.
+            alt = self._kutu(Gtk.Orientation.HORIZONTAL, 24)
+            alt.set_name("kilit-alt")
+            durum_kutu = self._kutu(Gtk.Orientation.VERTICAL, 2)
+            durum_kutu.set_valign(Gtk.Align.CENTER)
+            self.kilit_yazi = self._etiket("kilit-yazi", "Bu tahta kilitli")
+            self.bilgi = self._etiket("bilgi")
+            self.bilgi.set_max_width_chars(60)
+            # USB anahtar (0.11.0): anahtarın durumu ("USB anahtar tanındı · A. Yılmaz (kod 112)" ya da ileti).
+            self.kilit_usb_bilgi = self._etiket("usb-bilgi")
+            self.kilit_usb_bilgi.set_max_width_chars(60)
+            for etiket in (self.kilit_yazi, self.bilgi, self.kilit_usb_bilgi):
+                etiket.set_xalign(0)
+                etiket.set_justify(Gtk.Justification.LEFT)
+                durum_kutu.pack_start(etiket, False, False, 0)
+            alt.pack_start(durum_kutu, True, True, 0)
+            dugmeler = self._kutu(Gtk.Orientation.HORIZONTAL, 16)
+            dugmeler.set_valign(Gtk.Align.CENTER)
+            # "Kilidi aç": kod tanımlı, beklemede değil ve çevrimiçiyken tuş takımını açar.
+            self.kilit_ac_dugmesi = self._dugme("Kilidi aç", self._tus_ac, ana=True, en=260, boy=80)
+            # Sunucuya ulaşılamayınca aynı yerde kodsuz açan düğme çıkar (kural 3).
+            self.cevrimdisi_dugmesi = self._dugme("Kilidi aç", lambda: self.baglanti.gonder({"tur": "cevrimdisi_ac"}),
+                                                  ana=True, en=260, boy=80)  # fmt: skip
+            # Ders yoklaması (A5): yoklama etkin, tahta çevrimiçi ve kayıtlıysa görünür. Kilidi AÇMAZ.
+            self.kilit_yoklama = self._dugme("Yoklama al", lambda: self.baglanti.gonder({"tur": "yoklama_ac"}), boy=80)
+            # Anahtar tanınmış ve kilit açma izni varken.
+            self.kilit_usb_dugmesi = self._dugme("USB anahtarla aç", lambda: self.baglanti.gonder({"tur": "usb_kilit_ac"}),
+                                                 boy=80)  # fmt: skip
+            for dugme in (self.kilit_yoklama, self.kilit_usb_dugmesi, self.kilit_ac_dugmesi, self.cevrimdisi_dugmesi):
+                dugmeler.pack_start(dugme, False, False, 0)
+            alt.pack_end(dugmeler, False, False, 0)
+
+            ana = self._kutu(Gtk.Orientation.VERTICAL, 24)
+            self._kenar(ana, 48, 48, 24, 24)
+            ana.pack_start(govde, True, True, 0)
+            ana.pack_start(alt, False, False, 0)
+
+            # Tuş takımı katmanı: yarı saydam perde + ortada kart (başlık, kod, 12 tuş, Vazgeç).
+            perde = Gtk.EventBox()
+            perde.set_name("tus-perde")
+            perde.set_no_show_all(True)  # yigin.show_all() açmasın; _tus_ac gösterir
+            perde.connect("button-press-event", self._tus_perde_basildi)
+            self.kod_kutusu = self._kutu(Gtk.Orientation.VERTICAL, 14)
+            self.kod_kutusu.set_name("tus-kart")
             self.kod_kutusu.set_halign(Gtk.Align.CENTER)
             self.kod_kutusu.set_valign(Gtk.Align.CENTER)
+            self.kod_kutusu.pack_start(self._etiket("tus-baslik", "Kilit kodu"), False, False, 0)
             self.kod_etiketi = self._etiket("kod", "")
-            self._ekle(self.kod_kutusu, self.kod_etiketi, 6)
+            self._olcu(self.kod_etiketi.set_size_request, -1, 72)  # kod girilince kart boyu oynamasın
+            self.kod_kutusu.pack_start(self.kod_etiketi, False, False, 0)
             tuslar = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Sil", "0", "Aç"]
             self.kod_kutusu.pack_start(self._tus_takimi(tuslar, lambda t: self._tus(None, t)), False, False, 0)
-            sag.pack_start(self.kod_kutusu, False, False, 0)
-            # Anahtar tanınmış ve kilit açma izni varken kod kutusunun altında ana düğme (show()/hide() ile).
-            self.kilit_usb_dugmesi = self._dugme("USB anahtarla aç", lambda: self.baglanti.gonder({"tur": "usb_kilit_ac"}),
-                                                 ana=True, boy=96)  # fmt: skip
-            self.kilit_usb_dugmesi.set_halign(Gtk.Align.CENTER)
-            sag.pack_start(self.kilit_usb_dugmesi, False, False, 0)
-            self._ekle(sag, self.kilit_program_kutu)
-            govde.pack_start(sag, False, False, 0)
-            self.kilit_sag = sag
-            govde.pack_start(self._duran_sutunu(), False, False, 0)
-            return self._sayfa(govde)
+            self.kod_kutusu.pack_start(self._dugme("Vazgeç", self._tus_kapat, boy=80), False, False, 0)
+            perde.add(self.kod_kutusu)
+            self.tus_perde = perde
+
+            sayfa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+            sayfa.pack_start(self._ust_bant(), False, False, 0)
+            katman = Gtk.Overlay()
+            katman.add(self._kaydirma(ana))
+            katman.add_overlay(perde)
+            sayfa.pack_start(katman, True, True, 0)
+            return sayfa
+
+        def _tus_ac(self):
+            self.tus_acik = True
+            self.tus_dokunma = time.monotonic()
+            self.girilen = ""
+            self.kod_etiketi.set_text("")
+            self.tus_perde.show_all()
+
+        def _tus_kapat(self):
+            self.tus_acik = False
+            self.girilen = ""
+            self.kod_etiketi.set_text("")
+            self.tus_perde.hide()
+
+        def _tus_perde_basildi(self, _w, olay):
+            """Kartın dışına (perdeye) dokunmak tuş takımını kapatır; kartın içindeki boşluk kapatmaz."""
+            self.tus_dokunma = time.monotonic()
+            sonuc = self.tus_perde.translate_coordinates(self.kod_kutusu, int(olay.x), int(olay.y))
+            if sonuc:
+                x, y = sonuc
+                ayr = self.kod_kutusu.get_allocation()
+                if 0 <= x < ayr.width and 0 <= y < ayr.height:
+                    return False
+            self._tus_kapat()
+            return True
 
         def _duran_sutunu(self):
-            """Kilit ekranında duran duyurular (0.25.0, kural 42): sabit ölçülü sütun; başlık, biçimli metin, altta
-            "1 / 3 · Önceki · Sonraki". Duyuru yokken gizlidir ve sayfa eski düzenindedir."""
+            """Kilit ekranında duran duyurular (0.25.0, kural 42): sağ kartın içinde; başlık, biçimli metin, altta
+            "1 / 3 · Önceki · Sonraki". Duyuru yokken gizlidir; kart o zaman programı ya da kilit iletisini gösterir."""
             kutu = self._kutu(Gtk.Orientation.VERTICAL, 18)
             kutu.set_name("duran-kutu")
-            kutu.set_valign(Gtk.Align.CENTER)
-            self._olcu(kutu.set_size_request, DURAN_SUTUN_EN, DURAN_SUTUN_BOY)
             self.duran_baslik = self._etiket("duran-baslik")
             self.duran_baslik.set_xalign(0)
             self.duran_baslik.set_justify(Gtk.Justification.LEFT)
             self.duran_baslik.set_lines(DURAN_BASLIK_SATIRI)
             self.duran_metin = self._etiket("duran-metin")
             # Eni pikselle sabit: doğal en tek karaktere indirilir, yükseklik ayrılan ene göre hesaplanır. Boşluksuz uzun
-            # sözcük de bölünür (WORD_CHAR); fazlası "…" ile kesilir. Sütun metne göre büyümez, sayfa değişince oynamaz.
+            # sözcük de bölünür (WORD_CHAR); fazlası "…" ile kesilir. Kart metne göre büyümez, sayfa değişince oynamaz.
             for etiket in (self.duran_baslik, self.duran_metin):
                 etiket.set_width_chars(1)
                 etiket.set_max_width_chars(1)
@@ -1681,6 +1856,16 @@ def calistir() -> int:
             self.duran_kutu = kutu
             return kutu
 
+        def _gun_sayaclari_ciz(self):
+            kartlar = gun_sayaclari_gorunumu(self.durum or {})
+            for i, (kart, ad, sayi, alt) in enumerate(self.gun_kartlari):
+                veri_ = kartlar[i] if i < len(kartlar) else None
+                ad.set_text(veri_["ad"] if veri_ else "")
+                sayi.set_text(veri_["sayi"] if veri_ else "")
+                alt.set_text(veri_["alt"] if veri_ else "")
+                kart.set_visible(bool(veri_))
+            self.gun_kutu.set_visible(bool(kartlar))
+
         def _duran_gec(self, fark):
             self.duran_sayfa += fark
             self.duran_elle_bitis = time.monotonic() + DURAN_ELLE_SN
@@ -1693,9 +1878,7 @@ def calistir() -> int:
                                             self.palet.get("vurgu", ""))  # fmt: skip
             self.duran_sayfa = gorunum["sayfa"]
             kip = gorunum["gorunur"]
-            if kip != self.duran_kipi:
-                self.duran_kipi = kip
-                self.kilit_govde.set_spacing(self._o(DURAN_KIP_ARALIGI if kip else 140))
+            self.duran_kipi = kip
             self.duran_kutu.set_visible(kip)
             if kip:
                 self.duran_baslik.set_text(gorunum["baslik"])
@@ -1754,10 +1937,12 @@ def calistir() -> int:
             self.kilit_program_sayfa_etiketi.set_text(gorunum["sayfa_metni"])
             self.kilit_program_onceki.set_sensitive(gorunum["sayfa"] > 0)
             self.kilit_program_sonraki.set_sensitive(gorunum["sayfa"] + 1 < gorunum["sayfa_sayisi"])
-            # Gece yarısında program gizlenince boş sağ sütun da kalkar;
-            # kod veya USB açma görünüyorsa sütun korunur.
-            self.kilit_sag.set_visible(self.kod_kutusu.get_visible() or self.kilit_usb_dugmesi.get_visible()
-                                       or self.kilit_program_kutu.get_visible())
+            # Süren dersin ilerleme çubuğu (0.26.0): yer tutar, ders yokken görünmez (kart boyu oynamaz).
+            oran = ders_ilerleme(gorunum["ozet"]) if bloklar and bloklar[0]["tur"] == "simdi" else None
+            self.kilit_ders_cubuk.set_fraction(oran or 0.0)
+            self.kilit_ders_cubuk.set_opacity(1.0 if oran is not None else 0.0)
+            # Sağ kart: duyuru yoksa program, o da yoksa kilit iletisi.
+            self.kilit_bos.set_visible(not self.duran_kipi and not self.kilit_program_kutu.get_visible())
 
         def _kilit_program_anahtari(self, elle):
             """Kilit programının yeniden çizilmesini gerektiren şey: düzeltilmiş tarih ve dakika, elle seçim durumu."""
@@ -1840,6 +2025,80 @@ def calistir() -> int:
                 etiket.set_valign(Gtk.Align.START)
                 self.duyuru_sutunlar.pack_start(etiket, False, False, 0)
             self.duyuru_sutunlar.show_all()  # yalnız sütun kutusu; yığın sayfaları değil
+
+        def _sayac_sayfasi(self):
+            """Tam ekran sayaç (0.26.0, kural 43): deneme sınavı (panelden) ya da süre sayacı (tahtadan). Kilidi
+            değiştirmez. İki görünüm: sayaç ve (süren panel denemesini gizlemek için) kilit kodu."""
+            self.sayac_yigin = Gtk.Stack()
+            self.sayac_yigin.set_homogeneous(False)
+            gorunum = self._kutu(Gtk.Orientation.VERTICAL, 20)
+            self.sayac_ad = self._etiket("sayac-ad")
+            self.sayac_ad.set_max_width_chars(40)
+            self.sayac_kalan = self._etiket("sayac-kalan")
+            self.sayac_cubuk = Gtk.ProgressBar()
+            self.sayac_cubuk.set_name("sayac-cubuk")
+            self._olcu(self.sayac_cubuk.set_size_request, 1200, -1)
+            self.sayac_cubuk.set_halign(Gtk.Align.CENTER)
+            self.sayac_bitis = self._etiket("sayac-bitis")
+            self.sayac_dugme = self._dugme("Gizle", self._sayac_dugmesi, en=280, boy=88)
+            self.sayac_dugme.set_halign(Gtk.Align.CENTER)
+            for parca in (self.sayac_ad, self.sayac_kalan, self.sayac_cubuk, self.sayac_bitis):
+                gorunum.pack_start(parca, False, False, 0)
+            self._ekle(gorunum, self.sayac_dugme, 16)
+            kod = self._kutu(Gtk.Orientation.VERTICAL, 14)
+            kod.pack_start(self._etiket("tus-baslik", "Sayacı bu tahtada gizlemek için kilit kodu"), False, False, 0)
+            self.sayac_kod = self._etiket("kod", "")
+            self._olcu(self.sayac_kod.set_size_request, -1, 72)
+            kod.pack_start(self.sayac_kod, False, False, 0)
+            tuslar = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Sil", "0", "Aç"]
+            kod.pack_start(self._tus_takimi(tuslar, self._sayac_tus), False, False, 0)
+            kod.pack_start(self._dugme("Vazgeç", self._sayac_kod_kapat, boy=80), False, False, 0)
+            self.sayac_yigin.add_named(gorunum, "sayac")
+            self.sayac_yigin.add_named(kod, "kod")
+            return self._sayfa(self.sayac_yigin)
+
+        def _sayac_dugmesi(self):
+            g = sayac_gorunumu((self.durum or {}).get("deneme"))
+            if g and g["kodlu"]:
+                self.sayac_kod_acik = True
+                self.sayac_girilen = ""
+                self.sayac_dokunma = time.monotonic()
+                self.sayac_kod.set_text("")
+                self.sayac_yigin.set_visible_child_name("kod")
+            else:
+                self.baglanti.gonder({"tur": "sayac_kapat"})
+
+        def _sayac_kod_kapat(self):
+            self.sayac_kod_acik = False
+            self.sayac_girilen = ""
+            self.sayac_kod.set_text("")
+            self.sayac_yigin.set_visible_child_name("sayac")
+
+        def _sayac_tus(self, tus):
+            self.sayac_dokunma = time.monotonic()
+            if tus == "Sil":
+                self.sayac_girilen = self.sayac_girilen[:-1]
+            elif tus == "Aç":
+                if self.sayac_girilen:
+                    self.baglanti.gonder({"tur": "sayac_kapat", "kod": self.sayac_girilen})
+                self._sayac_kod_kapat()
+                return
+            elif len(self.sayac_girilen) < 8:
+                self.sayac_girilen += tus
+            self.sayac_kod.set_text("●" * len(self.sayac_girilen))
+
+        def _sayac_ciz(self, g):
+            self.sayac_ad.set_text(g["ad"])
+            self.sayac_kalan.set_text(g["kalan_metni"])
+            self._sinif_ayarla(self.sayac_kalan, "son", g["son"])
+            self.sayac_cubuk.set_fraction(g["oran"])
+            self.sayac_bitis.set_text(g["bitis"])
+            self.sayac_bitis.set_visible(bool(g["bitis"]))
+            self.sayac_dugme.set_label(g["dugme"])
+            # Kod istenen gizleme yalnız kilit kodu tanımlıysa yapılabilir.
+            self.sayac_dugme.set_visible(not g["kodlu"] or bool((self.durum or {}).get("kod_var")))
+            if self.sayac_kod_acik and not g["kodlu"]:
+                self._sayac_kod_kapat()
 
         def _kapatma_sayfasi(self):
             kutu = self._kutu(Gtk.Orientation.VERTICAL, 18)
@@ -2307,6 +2566,7 @@ def calistir() -> int:
 
         # ---- olaylar ---------------------------------------------------------
         def _tus(self, _dugme, tus):
+            self.tus_dokunma = time.monotonic()
             if tus == "Sil":
                 self.girilen = self.girilen[:-1]
             elif tus == "Aç":
@@ -3024,6 +3284,8 @@ def calistir() -> int:
             simdi = time.localtime()
             self.saat.set_text(time.strftime("%H:%M", simdi))
             self.tarih.set_text(f"{simdi.tm_mday} {AYLAR[simdi.tm_mon - 1]} {simdi.tm_year} {GUNLER[simdi.tm_wday]}")
+            if self.tus_acik and time.monotonic() - self.tus_dokunma > KILIT_TUS_BOS_SN:
+                self._tus_kapat()
             if self.durum and self.durum.get("kilitli"):
                 # Şimdiki/sıradaki ders ve "N dk kaldı" dakikada bir değişir: her saniye değil, yalnız (düzeltilmiş)
                 # dakika değişince ya da elle sayfa seçiminin süresi dolunca yeniden çizilir.
@@ -3053,6 +3315,16 @@ def calistir() -> int:
                     self._ciz()
                 else:
                     self._acil_alt_yaz()
+            deneme = self.durum.get("deneme") if self.durum else None
+            if isinstance(deneme, dict) and not deneme.get("doldu"):
+                # Kaynak her "durum" iletisinde servisten gelen kalan süredir; arada yerelde azalır.
+                deneme["kalan"] = max(0, int(deneme.get("kalan") or 0) - 1)
+                if deneme["kalan"] <= 0:
+                    deneme["doldu"] = True
+                if self.yigin.get_visible_child_name() == "sayac":
+                    self._ciz()
+            if self.sayac_kod_acik and time.monotonic() - self.sayac_dokunma > KILIT_TUS_BOS_SN:
+                self._sayac_kod_kapat()
             if self.durum and self.durum.get("duyuru"):
                 self.durum["duyuru"]["kalan"] -= 1
                 if self.durum["duyuru"]["kalan"] <= 0:
@@ -3140,8 +3412,12 @@ def calistir() -> int:
             usb_pin = usb.get("pin") if usb and isinstance(usb.get("pin"), dict) else None
             if usb_pin is None:
                 self.usb_girilen = ""
+            # Sayaç (0.26.0). Eski servis "deneme" alanını göndermez.
+            sayac_g = sayac_gorunumu(durum.get("deneme"))
+            if sayac_g is None and self.sayac_kod_acik:
+                self._sayac_kod_kapat()
             self._bantlari_ciz(durum)
-            # Öncelik (ortak sözlük §5.5; K7 temizlik uyarısı kapatmanın hemen altında): acil > kapatma > temizlik > güncelleme bekleyişi (0.23.0, kilitsizken ya da yoklama açıkken) > gozetmen-* > yoklama-* > duyuru > sinav-giris/sinav > kilit > gizli.
+            # Öncelik (ortak sözlük §5.5; K7 temizlik uyarısı kapatmanın hemen altında): acil > kapatma > temizlik > güncelleme bekleyişi (0.23.0, kilitsizken ya da yoklama açıkken) > gozetmen-* > yoklama-* > usb-pin > sayaç (0.26.0, sınav yokken) > duyuru > sinav-giris/sinav > kilit > gizli.
             if acil:
                 tatbikat = acil.get("tur") == "tatbikat"
                 self.acil_bant.set_text(ACIL_BANT["tatbikat" if tatbikat else "acil"])
@@ -3212,6 +3488,11 @@ def calistir() -> int:
                 self.up_kod.set_text("●" * len(self.usb_girilen) + "○" * (YOKLAMA_PIN_HANE - len(self.usb_girilen)))
                 self.yigin.set_visible_child_name("usb-pin")
                 self._goster(kilit=True)
+            elif sayac_g is not None and not sinav:
+                # Deneme/süre sayacı kilidi değiştirmez: kilitliyse klavye kilidi sürer.
+                self._sayac_ciz(sayac_g)
+                self.yigin.set_visible_child_name("sayac")
+                self._goster(kilit=bool(durum.get("kilitli")))
             elif duyuru:
                 self.duyuru_baslik.set_text(duyuru.get("baslik") or "DUYURU")
                 self._duyuru_metni_yaz(duyuru.get("metin") or "", duyuru.get("bicim") is True)
@@ -3226,11 +3507,11 @@ def calistir() -> int:
                 bekleme = int(durum.get("bekleme") or 0)
                 cevrimdisi = bool(durum.get("cevrimdisi")) or not durum.get("kayitli", True)
                 if cevrimdisi:
-                    self.bilgi.set_text("Sunucuya ulaşılamıyor. Kilidi aşağıdaki düğmeyle açabilirsiniz.")
+                    self.bilgi.set_text("Sunucuya ulaşılamıyor. Kilidi yandaki düğmeyle açabilirsiniz.")
                 elif bekleme:
                     self.bilgi.set_text(f"Kod art arda hatalı girildi. {bekleme} saniye bekleyin.")
                 elif kod_var:
-                    self.bilgi.set_text("Açmak için kilit kodunu girin.")
+                    self.bilgi.set_text("Açmak için Kilidi aç'a dokunup kilit kodunu girin.")
                 elif durum.get("kilit_kaynak") == "program":
                     self.bilgi.set_text("Okul idaresi de açabilir.")
                 elif usb and usb.get("kilit_ac"):
@@ -3243,15 +3524,17 @@ def calistir() -> int:
                 self.program_bilgi.set_visible(bool(program))
                 self._duran_ciz()  # önce: program kutusu duyuru kipine göre gizlenir
                 self._kilit_program_ciz()
-                self.kod_kutusu.set_visible(kod_var and not bekleme and not cevrimdisi)
+                self._gun_sayaclari_ciz()
+                kod_acilir = kod_var and not bekleme and not cevrimdisi
+                self.kilit_ac_dugmesi.set_visible(kod_acilir)
+                if self.tus_acik and not kod_acilir:
+                    self._tus_kapat()
                 self.cevrimdisi_dugmesi.set_visible(cevrimdisi)
                 usb_metin = (usb or {}).get("metin") or ""
                 self.kilit_usb_bilgi.set_text(usb_metin)
                 self.kilit_usb_bilgi.set_visible(bool(usb_metin))
                 usb_ac = bool(usb and usb.get("kilit_ac")) and not cevrimdisi
                 self.kilit_usb_dugmesi.set_visible(usb_ac)
-                self.kilit_sag.set_visible(usb_ac or (kod_var and not bekleme and not cevrimdisi)
-                                           or self.kilit_program_kutu.get_visible())
                 self.kilit_yoklama.set_visible(bool(durum.get("yoklama_etkin")) and not cevrimdisi)
                 self.yigin.set_visible_child_name("kilit")
                 self._goster(kilit=True)
@@ -3293,8 +3576,7 @@ def calistir() -> int:
                 self.pencere.hide()
             self.gorunur = False
             self.kilit_modu = False
-            self.girilen = ""
-            self.kod_etiketi.set_text("")
+            self._tus_kapat()
             self.gozetmen_kod_acik = False
             self.gozetmen_girilen = ""
             self.gk_kod.set_text("")
