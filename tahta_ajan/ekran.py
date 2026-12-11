@@ -829,6 +829,7 @@ KILIT_PROGRAM_BASLIK = "Bugünün ders programı"
 KILIT_DERSLER_BITTI = "Bugünün dersleri bitti."
 KILIT_OZET_BASLIK_ENI = 38  # şimdiki/sıradaki ders bloğunun başlık ve ayrıntı satırlarının karakter eni
 KILIT_OZET_AYRINTI_ENI = 46
+KOD_ALANI_EN = 440  # kilit kodu noktalarının alanı (tuş takımı kartında, sabit)
 KILIT_OZET_EN = 760 - 2 * 22  # ders kartının yazı eni: sol sütun eksi kartın yatay dolgusu (#ders-ozet)
 # Kilit ekranında duran duyurular (0.25.0, kural 42). Sütun sabit ölçülüdür (1920x1080 pikseli): metin ya da sayfa
 # değişince tuş takımı ve saat oynamaz. Uzun metin satır sınırında "…" ile kesilir; tamamı panelde ve tam ekrandadır.
@@ -1784,7 +1785,9 @@ def calistir() -> int:
             self.kod_kutusu.set_valign(Gtk.Align.CENTER)
             self.kod_kutusu.pack_start(self._etiket("tus-baslik", "Kilit kodu"), False, False, 0)
             self.kod_etiketi = self._etiket("kod", "")
-            self._olcu(self.kod_etiketi.set_size_request, -1, 72)  # kod girilince kart boyu oynamasın
+            # Kod girilince kart oynamasın: eni de pikselle sabit, uzun kodda baştaki noktalar kesilir (CI ölçümü
+            # 11.12.2026: sekiz nokta kartı genişletiyordu).
+            self._kod_alani(self.kod_etiketi)
             self.kod_kutusu.pack_start(self.kod_etiketi, False, False, 0)
             tuslar = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Sil", "0", "Aç"]
             self.kod_kutusu.pack_start(self._tus_takimi(tuslar, lambda t: self._tus(None, t)), False, False, 0)
@@ -1799,6 +1802,13 @@ def calistir() -> int:
             katman.add_overlay(perde)
             sayfa.pack_start(katman, True, True, 0)
             return sayfa
+
+        def _kod_alani(self, etiket):
+            etiket.set_line_wrap(False)
+            etiket.set_width_chars(1)
+            etiket.set_max_width_chars(1)
+            etiket.set_ellipsize(Pango.EllipsizeMode.START)
+            self._olcu(etiket.set_size_request, KOD_ALANI_EN, 72)
 
         def _tus_ac(self):
             self.tus_acik = True
@@ -2062,7 +2072,7 @@ def calistir() -> int:
             kod = self._kutu(Gtk.Orientation.VERTICAL, 14)
             kod.pack_start(self._etiket("tus-baslik", "Sayacı bu tahtada gizlemek için kilit kodu"), False, False, 0)
             self.sayac_kod = self._etiket("kod", "")
-            self._olcu(self.sayac_kod.set_size_request, -1, 72)
+            self._kod_alani(self.sayac_kod)
             kod.pack_start(self.sayac_kod, False, False, 0)
             tuslar = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Sil", "0", "Aç"]
             kod.pack_start(self._tus_takimi(tuslar, self._sayac_tus), False, False, 0)

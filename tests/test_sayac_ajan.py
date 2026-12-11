@@ -199,3 +199,15 @@ def test_sayac_adi_iki_satirda_kesilir():
     sayfa = kaynak.split("        def _sayac_sayfasi(self):", 1)[1].split("        def ", 1)[0]
     assert "self._olcu(self.sayac_ad.set_size_request, 1600, -1)" in sayfa
     assert "self.sayac_ad.set_lines(2)" in sayfa and "self.sayac_ad.set_ellipsize(Pango.EllipsizeMode.END)" in sayfa
+
+
+def test_kod_alani_sabit_olculu():
+    """CI ölçümü: kod girilince tuş takımı kartı genişliyordu."""
+    from pathlib import Path
+
+    from tahta_ajan import ekran
+
+    kaynak = Path(ekran.__file__).read_text(encoding="utf-8")
+    assert "self._kod_alani(self.kod_etiketi)" in kaynak and "self._kod_alani(self.sayac_kod)" in kaynak
+    alan = kaynak.split("        def _kod_alani(self, etiket):", 1)[1].split("        def ", 1)[0]
+    assert "set_size_request, KOD_ALANI_EN, 72" in alan and "EllipsizeMode.START" in alan
