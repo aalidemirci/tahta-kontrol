@@ -7,9 +7,10 @@ tuş takımı "Kilidi aç"a dokununca açılan katmandır). Sayaçlar: panelde D
 TYT/AYT/YDT/LGS/MSÜ ya da serbest ad + tarih; deneme sınavı 1–300 dk, hemen ya da saatli; hedefli), tahtada tam ekran
 büyük sayaç; yüzer düğmede "Süre sayacı" (10–90 dk). Ajan DEĞİŞTİ (yetenek `sayac`), göç VAR (`sayac`, `sayac_tahta`).
 **0.25.0 ile birlikte yayımlanır** (kullanıcı kararı). Ayrıntılar VARSAYILDI (§17 soru 185–191). `docs/surum-0.26.0.md`.
-Testlerle ve deneme sunucusunda tarayıcıyla (Sayaçlar sayfası; uydurma veri) denendi; yeni kilit ekranı ve sayaç sayfası
-ÖLÇÜLMEDİ (GTK yok, Docker kapalı; CI'da `kilit-*`, `sayac-*`), gerçek ETAP'ta denenmedi (saha §4.4, S1–S10).
-Yayımlanmadı.
+Testlerle ve deneme sunucusunda tarayıcıyla (Sayaçlar sayfası; uydurma veri) denendi. 11.12.2026 CI ölçümü
+(`surum-0.25.0` dalı): ilk ölçümde sol sütun 34 px taştı (karakter enli etiketler), en dolu ekran 1080'i 6 px aştı, tuş
+takımı açılmadı (`set_no_show_all` + `show_all`), kod girilince kart genişledi; düzeltildi, üçüncü ölçümde dört
+çözünürlükte bütün `kilit-*`/`sayac-*` senaryoları sığdı. Gerçek ETAP'ta denenmedi (saha §4.4, S1–S10). Yayımlanmadı.
 
 Yerel geliştirme 0.25.0 (kullanıcı isteği 10.12.2026, "Duran duyuru + biçim"; kural 42, tasarım §6.0): duyuru
 "Kilit ekranında kalsın" seçilebilir (1 saat – 30 gün; metin ≤ 600, başlık ≤ 80) ve metin biçimlenir (`**kalın**`,
@@ -204,7 +205,7 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
 - Durum: **0.26.0 yerelde yazıldı (10.12.2026; kilit ekranının yeni düzeni ve sayaçlar, kural 43; ajan değişti, göç
-  var; ölçülmedi, yayımlanmadı; 0.25.0 ile birlikte yayımlanacak). 0.25.0 yerelde yazıldı (10.12.2026; duran duyuru + biçim, kural 42; ajan değişti, göç var; ölçülmedi,
+  var; CI'da Xvfb'de ölçüldü ve sığdı (11.12.2026), yayımlanmadı; 0.25.0 ile birlikte yayımlanacak). 0.25.0 yerelde yazıldı (10.12.2026; duran duyuru + biçim, kural 42; ajan değişti, göç var; ölçülmedi,
   yayımlanmadı). 0.24.1, GitHub'da yayımlandı (06.12.2026; ajanın yerel soket sınırları ve gizli dosyaların atomik yazımı;
   ajan değişti, göç yok; gerçek ETAP'ta denenmedi). 0.24.0, GitHub'da yayımlandı (04.12.2026; kilit ekranında şimdiki/sıradaki ders ve öğretmen adı — kural 41,
   tasarım §12.5; aSc "kendi dersliğinde de say" — §12.3; ajan değişti, göç yok; kilit ekranı düzeni CI'da Xvfb'de ölçüldü ve sığdı,
@@ -1068,7 +1069,12 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
   `_kilit_program_ciz`'in sonunda ayarlanır. Metne göre kart büyütme; ders kartının ilerleme çubuğu ders yokken
   saydamdır (gizlenirse kart boyu dakikaya göre oynar). Düzen ölçülmeden yayımlanmaz: CI'ın `ekran` işi.
 - **Tuş takımı katmandır, akışa geri koyma (0.26.0):** `tus_perde` (`Gtk.Overlay` üstünde, `set_no_show_all`) yalnız
-  `_tus_ac` ile görünür; `yigin.show_all()` onu açmamalı. Katman açıkken kilit açılırsa ya da kod düğmesi kalkarsa
+  `_tus_ac` ile görünür; `yigin.show_all()` onu açmamalı. GTK3'te `show_all()` `no_show_all` taşıyan pencere öğesinde
+  HİÇBİR şey yapmaz: `_tus_ac` önce `kod_kutusu.show_all()`, sonra `tus_perde.show()` çağırır (ilk CI ölçümünde
+  tuş takımı açılmıyordu). Kod noktalarının alanı `KOD_ALANI_EN` ile sabittir (yoksa kod girilince kart genişler).
+- **Kilit sayfasında karakter enli etiket kullanma (0.26.0):** `set_width_chars(n)` yazı tipine göre piksele döner;
+  ders kartı 46 karakterle sol sütunu 34 px taşırdı. Sabit sütundaki etiket `set_width_chars(1)` +
+  `set_max_width_chars(1)` + `_olcu(set_size_request, <px>, -1)` alır (`KILIT_OZET_EN`, `DURAN_SUTUN_EN`). Katman açıkken kilit açılırsa ya da kod düğmesi kalkarsa
   (`kod_acilir` yanlış) `_tus_kapat` çağrılır. `kod_kutusu` adı ölçüm betiği için korunur.
 - **Sayaç sayfası her saniye `_ciz` çağırır (0.26.0):** yalnız görünen sayfa "sayac" iken; başka sayfada kalan süre
   yalnız azaltılır. Saat (`kalan`) servisten her durum iletisinde yeniden gelir.

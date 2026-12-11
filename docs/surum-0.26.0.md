@@ -63,8 +63,11 @@ sayacıydı). Kullanıcının kararları:
 
 - Testlerle (sunucu `tests/test_sayac.py`, ajan ve ekranın saf işlevleri `tests/test_sayac_ajan.py`, kaynak yerleşim
   sözleşmeleri) ve deneme sunucusunda tarayıcıyla (Sayaçlar sayfası, koşullu alanlar, hata çizimi; uydurma veri) denendi.
-- Kilit ekranının yeni düzeni ve sayaç sayfası **ölçülmedi**: GTK bu bilgisayarda yok, Docker kapalıydı. CI'ın `ekran`
-  işi dört çözünürlükte `kilit-*` (yeni: `kilit-sayac`, `kilit-sayac-tam`, `kilit-bos`, `kilit-tus`) ve `sayac-*`
-  senaryolarını ölçer.
+- Kilit ekranı ve sayaç sayfası 11.12.2026'da CI'ın `ekran` işinde (Xvfb, 1024x768 · 1366x768 · 1920x1080 · 3840x2160)
+  ölçüldü. İlk ölçümün bulguları düzeltildi: sol sütun 34 px taşıyordu (karakter enli etiketler pikselle sabitlendi),
+  en dolu ekran 1080 px'i 6 px aşıyordu (gün kartı 150 → 128 px), tuş takımı açılmıyordu (`set_no_show_all` taşıyan
+  perdede `show_all()` etkisiz), kod girilince tuş takımı kartı genişliyordu (kod alanı sabit en). Üçüncü ölçümde
+  bütün `kilit-*` ve `sayac-*` senaryoları dört çözünürlükte sığdı. Ölçüm ETAP'ın yazı tipini ve pencere yöneticisini
+  bilmez.
 - Gerçek ETAP'ta denenmedi (saha denemesi §4.4, S1–S10).
 - Ayrıntılar VARSAYILDI (tasarım §17 soru 185–191).
