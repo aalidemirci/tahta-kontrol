@@ -166,7 +166,9 @@ def test_sayfa_degisince_yerlesim_sabit_kalir_ve_elle_secim_gecicidir():
     sayfa = kaynak.split("        def _kilit_sayfasi(self):", 1)[1].split("        def _kilit_program_gec", 1)[0]
     # Satırların doğal eni sabit: sayfadan sayfaya metin uzunluğu sütunu (ve tuş takımını) kaydırmaz.
     assert ekran.KILIT_PROGRAM_SATIR_ENI == 44
-    assert "etiket.set_width_chars(KILIT_PROGRAM_SATIR_ENI)" in sayfa and "etiket.set_max_width_chars(KILIT_PROGRAM_SATIR_ENI)" in sayfa
+    # Eni pikselle (kartın içi): karakter eni yazı tipine göre kartı taşırıyordu (CI ölçümü 11.12.2026).
+    assert "self._olcu(etiket.set_size_request, DURAN_SUTUN_EN, -1)" in sayfa
+    assert "set_width_chars(KILIT_PROGRAM_SATIR_ENI)" not in sayfa
     ciz = kaynak.split("        def _kilit_program_ciz(self):", 1)[1].split("        def _duyuru_sayfasi", 1)[0]
     # Çok sayfalı programda son sayfanın boş satırları da yer tutar: düğmeler ve tuş takımı oynamaz.
     assert "etiket.set_visible(bool(yazi) or cok_sayfa)" in ciz

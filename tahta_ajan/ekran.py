@@ -829,6 +829,7 @@ KILIT_PROGRAM_BASLIK = "Bugünün ders programı"
 KILIT_DERSLER_BITTI = "Bugünün dersleri bitti."
 KILIT_OZET_BASLIK_ENI = 38  # şimdiki/sıradaki ders bloğunun başlık ve ayrıntı satırlarının karakter eni
 KILIT_OZET_AYRINTI_ENI = 46
+KILIT_OZET_EN = 760 - 2 * 22  # ders kartının yazı eni: sol sütun eksi kartın yatay dolgusu (#ders-ozet)
 # Kilit ekranında duran duyurular (0.25.0, kural 42). Sütun sabit ölçülüdür (1920x1080 pikseli): metin ya da sayfa
 # değişince tuş takımı ve saat oynamaz. Uzun metin satır sınırında "…" ile kesilir; tamamı panelde ve tam ekrandadır.
 # 0.26.0 düzeni (tasarım §6.3): solda sabit enli sütun (saat, ders kartı, gün sayaçları), sağda sabit ölçülü büyük kart
@@ -842,7 +843,7 @@ KILIT_KART_BOY = 600
 KILIT_KART_PAY = 28  # #kilit-kart dolgusu (CSS ile aynı)
 KILIT_TUS_BOS_SN = 30  # açılan tuş takımı bu kadar dokunulmazsa kapanır
 GUN_KART_EN = 232
-GUN_KART_BOY = 150
+GUN_KART_BOY = 128
 DURAN_SUTUN_EN = KILIT_KART_EN - 2 * KILIT_KART_PAY
 DURAN_SUTUN_BOY = KILIT_KART_BOY - 2 * KILIT_KART_PAY
 DURAN_SOL_PAY = 24  # #duran-kutu sol dolgusu (CSS ile aynı)
@@ -1645,10 +1646,12 @@ def calistir() -> int:
             for i in range(2):
                 blok = self._kutu(Gtk.Orientation.VERTICAL, 0)
                 etiketler = []
-                for ad, en in (("ders-ozet-baslik", KILIT_OZET_BASLIK_ENI), ("ders-ozet-ayrinti", KILIT_OZET_AYRINTI_ENI)):
+                for ad, _en in (("ders-ozet-baslik", KILIT_OZET_BASLIK_ENI), ("ders-ozet-ayrinti", KILIT_OZET_AYRINTI_ENI)):
                     etiket = self._etiket(ad)
-                    etiket.set_width_chars(en)
-                    etiket.set_max_width_chars(en)
+                    # Eni pikselle sabittir (karakter eni yazı tipine göre sütunu taşırıyordu; CI ölçümü 11.12.2026).
+                    etiket.set_width_chars(1)
+                    etiket.set_max_width_chars(1)
+                    self._olcu(etiket.set_size_request, KILIT_OZET_EN, -1)
                     etiket.set_lines(2)
                     etiket.set_ellipsize(Pango.EllipsizeMode.END)
                     etiket.set_xalign(0)
@@ -1705,8 +1708,11 @@ def calistir() -> int:
                 etiket = self._etiket("gunluk-program-satir")
                 etiket.set_line_wrap(False)
                 etiket.set_ellipsize(Pango.EllipsizeMode.END)
-                etiket.set_width_chars(KILIT_PROGRAM_SATIR_ENI)  # kilit_program_satir_metni ders adını bu ene göre kısaltır
-                etiket.set_max_width_chars(KILIT_PROGRAM_SATIR_ENI)
+                # kilit_program_satir_metni ders adını KILIT_PROGRAM_SATIR_ENI karaktere kısaltır; etiketin eni pikselle
+                # sabittir (kartın içi), sığmayan kısım "…" ile kesilir.
+                etiket.set_width_chars(1)
+                etiket.set_max_width_chars(1)
+                self._olcu(etiket.set_size_request, DURAN_SUTUN_EN, -1)
                 self.kilit_program_kutu.pack_start(etiket, False, False, 0)
                 self.kilit_program_satirlari.append(etiket)
             self.kilit_program_ileti = self._etiket("gunluk-program-satir")
@@ -1799,7 +1805,9 @@ def calistir() -> int:
             self.tus_dokunma = time.monotonic()
             self.girilen = ""
             self.kod_etiketi.set_text("")
-            self.tus_perde.show_all()
+            # Perde `set_no_show_all` taşır: show_all() onda hiçbir şey yapmaz (GTK3). Önce içi, sonra perde.
+            self.kod_kutusu.show_all()
+            self.tus_perde.show()
 
         def _tus_kapat(self):
             self.tus_acik = False

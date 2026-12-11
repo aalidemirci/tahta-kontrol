@@ -176,3 +176,15 @@ def test_tahtada_sure_sayaci(servis):
     servis.kilitli = False
     servis.dugme = {"acik": True, "islemler": ["kilitle"]}
     assert servis.sayac_baslat(20)[0] is False
+
+
+def test_tus_takimi_katmani_show_all_ile_acilmaz():
+    """Perde `set_no_show_all` taşır; GTK3'te show_all() onda hiçbir şey yapmaz (CI: "tuş takımı açılmadı")."""
+    from pathlib import Path
+
+    from tahta_ajan import ekran
+
+    kaynak = Path(ekran.__file__).read_text(encoding="utf-8")
+    ac = kaynak.split("        def _tus_ac(self):", 1)[1].split("        def _tus_kapat", 1)[0]
+    assert "self.kod_kutusu.show_all()" in ac and "self.tus_perde.show()" in ac
+    assert "tus_perde.show_all()" not in kaynak

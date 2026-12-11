@@ -530,7 +530,9 @@ def test_ozet_blogu_sol_sutunda_saatin_altinda_ve_sabit_enli():
     assert sayfa.index("self._ekle(sol, self.kilit_ders_kutu") < sayfa.index("self._ekle(sol, self.gun_kutu")
     assert sayfa.index("self._ekle(sol, self.gun_kutu") < sayfa.index("sol.pack_start(self.program_bilgi")
     # Doğal en sabit (karakter eni): metin dakikada bir değişince sol sütun oynamaz; sütunun kendisi de sabit enli.
-    assert "etiket.set_width_chars(en)" in sayfa and "etiket.set_max_width_chars(en)" in sayfa
+    # Eni pikselle sabit (sol sütun eksi dolgu); karakter eni sütunu 34 px taşırıyordu (CI ölçümü 11.12.2026).
+    assert "self._olcu(etiket.set_size_request, KILIT_OZET_EN, -1)" in sayfa and "set_width_chars(en)" not in sayfa
+    assert ekran.KILIT_OZET_EN == ekran.KILIT_SOL_EN - 2 * 22
     assert "KILIT_OZET_BASLIK_ENI" in sayfa and "KILIT_OZET_AYRINTI_ENI" in sayfa
     assert "self._olcu(sol.set_size_request, KILIT_SOL_EN, -1)" in sayfa
     # Sağ karta eklenmez.
