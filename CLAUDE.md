@@ -10,7 +10,9 @@ büyük sayaç; yüzer düğmede "Süre sayacı" (10–90 dk). Ajan DEĞİŞTİ 
 Testlerle ve deneme sunucusunda tarayıcıyla (Sayaçlar sayfası; uydurma veri) denendi. 11.12.2026 CI ölçümü
 (`surum-0.25.0` dalı): ilk ölçümde sol sütun 34 px taştı (karakter enli etiketler), en dolu ekran 1080'i 6 px aştı, tuş
 takımı açılmadı (`set_no_show_all` + `show_all`), kod girilince kart genişledi; düzeltildi, üçüncü ölçümde dört
-çözünürlükte bütün `kilit-*`/`sayac-*` senaryoları sığdı. Gerçek ETAP'ta denenmedi (saha §4.4, S1–S10). Yayımlanmadı.
+çözünürlükte bütün `kilit-*`/`sayac-*` senaryoları sığdı. Gerçek ETAP'ta denenmedi (saha §4.4, S1–S10). GitHub'da
+v0.26.0 olarak yayımlandı (11.12.2026, kullanıcı "main'e al ve yayınla"; 0.25.0'ı da içerir; dosyalar indir.okulapp.org'da,
+okulapp.org kartı güncel).
 
 Yerel geliştirme 0.25.0 (kullanıcı isteği 10.12.2026, "Duran duyuru + biçim"; kural 42, tasarım §6.0): duyuru
 "Kilit ekranında kalsın" seçilebilir (1 saat – 30 gün; metin ≤ 600, başlık ≤ 80) ve metin biçimlenir (`**kalın**`,
@@ -19,7 +21,7 @@ sütunu (en çok 3, en yenisi önde, Önceki/Sonraki), ders listesi o sürede gi
 Tek çözücü `tahta_ajan/bicim.py` (sunucu da kullanır). Ajan DEĞİŞTİ (yetenekler `duyuru_bicim`, `duran_duyuru`), göç VAR
 (`kip`, `kalis_sn`, `bicim`, `duyuru_tahta`). Ayrıntılar VARSAYILDI (§17 soru 177–184). `docs/surum-0.25.0.md`.
 Testlerle ve deneme sunucusunda tarayıcıyla (biçim düğmeleri, önizleme; uydurma veri) denendi; kilit ekranının yeni
-düzeni ÖLÇÜLMEDİ (Docker kapalı; CI'da `kilit-duran-*`), gerçek ETAP'ta denenmedi (saha §4.3, R1–R9). Yayımlanmadı.
+düzeni ÖLÇÜLMEDİ (Docker kapalı; CI'da `kilit-duran-*`), gerçek ETAP'ta denenmedi (saha §4.3, R1–R9). Ayrı yayımlanmadı; v0.26.0'ın içindedir.
 
 Yerel geliştirme 0.24.1 (kullanıcı isteği 06.12.2026, bağımsız incelemenin 1. ve 2. bulgusu): ajanın yerel soketinde
 satır sınırı 64 KB, yarım ilk satıra 3 sn, en çok 32 bağlantı; komut istemcisi (`arayuz: komut`) yalnız
@@ -204,9 +206,9 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.26.0 yerelde yazıldı (10.12.2026; kilit ekranının yeni düzeni ve sayaçlar, kural 43; ajan değişti, göç
-  var; CI'da Xvfb'de ölçüldü ve sığdı (11.12.2026), yayımlanmadı; 0.25.0 ile birlikte yayımlanacak). 0.25.0 yerelde yazıldı (10.12.2026; duran duyuru + biçim, kural 42; ajan değişti, göç var; ölçülmedi,
-  yayımlanmadı). 0.24.1, GitHub'da yayımlandı (06.12.2026; ajanın yerel soket sınırları ve gizli dosyaların atomik yazımı;
+- Durum: **0.26.0, GitHub'da yayımlandı (11.12.2026; kilit ekranının yeni düzeni ve sayaçlar, kural 43; ajan değişti,
+  göç var; CI'da Xvfb'de ölçüldü ve sığdı; gerçek ETAP'ta denenmedi). 0.25.0 (10.12.2026; ayrı yayımlanmadı, v0.26.0'ın
+  içinde; duran duyuru + biçim, kural 42). 0.24.1, GitHub'da yayımlandı (06.12.2026; ajanın yerel soket sınırları ve gizli dosyaların atomik yazımı;
   ajan değişti, göç yok; gerçek ETAP'ta denenmedi). 0.24.0, GitHub'da yayımlandı (04.12.2026; kilit ekranında şimdiki/sıradaki ders ve öğretmen adı — kural 41,
   tasarım §12.5; aSc "kendi dersliğinde de say" — §12.3; ajan değişti, göç yok; kilit ekranı düzeni CI'da Xvfb'de ölçüldü ve sığdı,
   gerçek ETAP'ta denenmedi). 0.23.0 (02.12.2026; ayrı yayımlanmadı, v0.24.0'ın içinde; ETAP güncellemesi: kapatma koruması ve durum raporu, kural 40,
