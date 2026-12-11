@@ -1,5 +1,12 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.26.1 (kullanıcı isteği 11.12.2026, "Evet, günlük ekle"): bir tahtada 0.26.0 güncellemesinden sonra
+yüzer düğme dondu, yeniden başlatınca geçti (neden bilinmiyor). Ekran yardımcısı `~/.cache/tahta-kontrol/ekran.log`'a
+tanılama günlüğü yazar (`tahta_ajan/ekran_gunlugu.py`; yalnız olay adı ve sayı, 256 KB + bir yedek, dakikada ≤ 120
+satır, ana döngü donma bekçisi 3 sn). Aday neden: bitişi gelmeyen dokunuş düğmeyi kilitliyordu; 10 sn olaysız basış
+artık bitmiş sayılır (`yuzer.TAKILMA_SN`). Ajan değişti, göç yok. `docs/surum-0.26.1.md`, saha §4.5 (Y1–Y3).
+Testlerle denendi; gerçek ETAP'ta denenmedi; yayımlanmadı.
+
 Yerel geliştirme 0.26.0 (kullanıcı isteği 10.12.2026, kilit ekranı "içime sinmiyor" + sınav geri sayımı; kural 43,
 tasarım §6.2–6.3): kilit ekranı yeniden düzenlendi (solda saat, ders kartı ve ilerleme çubuğu, en çok üç gün sayacı
 kartı; sağda 960x600 büyük kart: duran duyuru › bugünün programı › "Bu tahta kilitli"; altta durum + düğme çubuğu;
@@ -206,7 +213,8 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.26.0, GitHub'da yayımlandı (11.12.2026; kilit ekranının yeni düzeni ve sayaçlar, kural 43; ajan değişti,
+- Durum: **0.26.1 yerelde (11.12.2026; ekran yardımcısı tanılama günlüğü ve takılan dokunuşun sıfırlanması; yayımlanmadı).
+  0.26.0, GitHub'da yayımlandı (11.12.2026; kilit ekranının yeni düzeni ve sayaçlar, kural 43; ajan değişti,
   göç var; CI'da Xvfb'de ölçüldü ve sığdı; gerçek ETAP'ta denenmedi). 0.25.0 (10.12.2026; ayrı yayımlanmadı, v0.26.0'ın
   içinde; duran duyuru + biçim, kural 42). 0.24.1, GitHub'da yayımlandı (06.12.2026; ajanın yerel soket sınırları ve gizli dosyaların atomik yazımı;
   ajan değişti, göç yok; gerçek ETAP'ta denenmedi). 0.24.0, GitHub'da yayımlandı (04.12.2026; kilit ekranında şimdiki/sıradaki ders ve öğretmen adı — kural 41,
@@ -631,6 +639,8 @@ tahta_ajan/     YALNIZ standart kitaplık (ekran.py ayrıca PyGObject/GTK3)
                 `_sayac_isle`, `_sayac_suresi_denetle` (bekçi), `sayac_baslat` (yüzer düğme), `sayac_kapat` (kod),
                 `_kod_dogru` (`_kod_dene` ile ortak); yerel iletiler `sayac_baslat`, `sayac_kapat`; ekran.py: kilit
                 sayfası 0.26.0 düzeni (`gun_sayaclari_gorunumu`, `ders_ilerleme`), "sayac" sayfası (`sayac_gorunumu`)
+  ekran_gunlugu.py  ekran yardımcısının tanılama günlüğü (0.26.1): Gunluk.yaz (değerler `deger` ile süzülür), hata
+                (tür + konum; ileti metni YOK), diger_yardimcilar (/proc), DonmaBekcisi; YENIDEN_ORTAM execv öncesi konur
   yuzer.py      yüzer düğme ve menüsü (0.9.0; 0.12.2'den beri yönetilen UTILITY pencere, grab yok; 0.13.1: stick,
                 dokunma gölgesi 0,7 sn, dokunmada sürükleme eşiği 28 px); üstteki işlevler saf, GTK sınıfı kur() içinde
   gun_programi.py  sunucudan gelen gün programının izinli alanları (0.13.0, saf): coz — en çok 24 ders, şube/ders
@@ -1065,6 +1075,11 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
 
 ## Bilinen tuzaklar
 
+- **Ekran günlüğüne durum içeriği yazılmaz (0.26.1):** `gunluk.yaz`/`self._yaz` çağrısına `durum.get(...)`, metin,
+  ad, kod verme; yalnız sabit olay adı, sayı, mantıksal ve kısa tanımlayıcı (`test_ekran_ve_yuzer_gunluge_durum_icerigi_yazmaz`).
+  Hata kaydına istisna iletisi eklenmez (ileti kişi verisi taşıyabilir).
+- **Yüzer düğmede yeni bir olay işleyicisi `self.olay_an`'ı günceller (0.26.1):** güncellemezse süren bir basış
+  `TAKILMA_SN` sonra "takılı" sayılıp iptal edilir.
 - **Kilit sayfası sabit ölçülü üç parçadır (0.26.0):** sol sütun `KILIT_SOL_EN`, sağ kart `KILIT_KART_EN/BOY`, gün
   kartları `GUN_KART_EN/BOY` (hepsi `_olcu` ile). Duyuru, program ve "Bu tahta kilitli" AYNI kartın içindedir (biri
   görünür); `_duran_ciz` `_kilit_program_ciz`'den ÖNCE çağrılır (program duyuru kipine göre gizlenir), `kilit_bos`

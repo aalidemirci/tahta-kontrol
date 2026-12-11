@@ -43,6 +43,7 @@ DOKUNMA_ESIGI = 28  # dokunma: parmak ve kızılötesi çerçeve titrer; eşik f
 DOKUNMA_GOLGESI_SN = 0.7  # dokunuştan sonra bu süre içinde gelen fare basışı aynı dokunuşun öykünmesidir
 SOLUK_SAYDAMLIK = 0.55  # bileşikli (compositor) masaüstünde boştayken
 BELIRGIN_SN = 4  # dokunuştan sonra bu kadar saniye belirgin kalır
+TAKILMA_SN = 10  # 0.26.1: bu kadar olaysız kalan basış/dokunuş "bitmiş" sayılır (bitişi kaybolmuş dokunuş)
 MENU_KAPANMA_SN = 12  # dokunulmayan menü kendiliğinden kapanır
 GERI_SAYIM_SN = 10  # Kapat / Yeniden başlat onayı
 
@@ -185,6 +186,12 @@ def fare_oykunmesi_mi(simdi: float, dokunma_suruyor: bool, son_dokunma: float) -
     return dokunma_suruyor or (simdi - son_dokunma) < DOKUNMA_GOLGESI_SN
 
 
+def takili_basis_mi(simdi: float, son_olay: float, suruyor: bool) -> bool:
+    """0.26.1: dokunuşun bitişi (TOUCH_END/CANCEL) ya da fare bırakması hiç gelmezse düğme sonraki bütün basışları
+    "aynı dokunuşun öykünmesi" sayıp yok sayıyordu (düğme donmuş görünür). TAKILMA_SN olaysız geçen basış bitmiş sayılır."""
+    return suruyor and (simdi - son_olay) >= TAKILMA_SN
+
+
 def geri_sayim_metni(islem: str, kalan: int) -> tuple[str, str]:
     """Onay sayfası: başlık ve sayaç ("Tahta kapatılacak", "10")."""
     return GERI_SAYIM_BASLIK.get(islem, "Onaylayın"), str(max(0, int(kalan)))
@@ -221,6 +228,8 @@ def kur(ekran):
             self.menu_dokunma = 0.0
             self.dokunma_dizisi = None
             self.dokunma_son = -DOKUNMA_GOLGESI_SN  # son dokunuşun bittiği an (monotonik)
+            self.olay_an = time.monotonic()  # 0.26.1: düğmeye gelen son basış/kayma/dokunma olayı (monotonik)
+            self.gunluk = getattr(ekran, "gunluk", None)
             self.esik = SURUKLEME_ESIGI  # süren basışın sürükleme eşiği (fare ya da dokunma)
             self.geri_sayim = None  # (islem, bitis zamanı)
             self.ileti_bitis = 0.0
@@ -315,6 +324,10 @@ def kur(ekran):
         def _o(self, piksel):
             return olcekle(piksel, self.olcek or 1.0)
 
+        def _yaz(self, olay, **alanlar):
+            if self.gunluk is not None:
+                self.gunluk.yaz("yuzer_" + olay, **alanlar)
+
         def _yerlestir(self):
             x, y = konum(self.kenar, self.oran, self.cap, self.alan, self._o(KENAR_BOSLUGU))
             self.pencere.move(x, y)
@@ -336,12 +349,15 @@ def kur(ekran):
                 self._menu_kur()  # ayar değişmiş olabilir (ör. kilit kodu kaldırıldı)
             if not self.istenen:
                 self.istenen = True
+                self._yaz("gosterildi", islem=len(self.ayar.get("islemler") or []))
                 self._olcek_uygula()
                 self.pencere.show_all()
                 self._soluk(time.time() > self.belirgin_bitis)
 
         def gizle(self):
             """Tam ekran sayfa açılmadan önce yardımcı pencereleri gizler."""
+            if self.istenen:
+                self._yaz("gizlendi", basili=self.basili is not None, dokunma=self.dokunma_dizisi is not None)
             self.menu_kapat()
             if self.istenen:
                 self.pencere.hide()
@@ -362,7 +378,9 @@ def kur(ekran):
 
         # ---- dokunma ve sürükleme --------------------------------------------------------
         def _basildi(self, _w, olay):
+            self.olay_an = time.monotonic()
             if fare_oykunmesi_mi(time.monotonic(), self.dokunma_dizisi is not None, self.dokunma_son):
+                self._yaz("fare_yok_sayildi", dokunma=self.dokunma_dizisi is not None)
                 return True  # aynı dokunuş touch-event ile işlendi/işleniyor: ikinci kez sayılmaz
             if olay.type != Gdk.EventType.BUTTON_PRESS:
                 return True  # çift tıklama olayları yok sayılır
@@ -380,6 +398,7 @@ def kur(ekran):
             return True
 
         def _kaydi(self, _w, olay):
+            self.olay_an = time.monotonic()
             if not self.basili:
                 return False
             kx, ky, px, py = self.basili
@@ -403,7 +422,9 @@ def kur(ekran):
             # XI2 dokunma dizisini doğrudan işleriz; fare öykünmesine bağlı
             # kalmayız. True, aynı dokunuşun iki kez düğme sayılmasını önler.
             dizi = olay.get_event_sequence()
+            self.olay_an = time.monotonic()
             if olay.type == Gdk.EventType.TOUCH_BEGIN:
+                self._yaz("dokunma_basladi", suren=self.dokunma_dizisi is not None)
                 if self.dokunma_dizisi is None:
                     self.dokunma_dizisi = dizi
                     # Öykünülmüş fare basışı dokunmadan önce geldiyse basış dokunma olarak yeniden başlar.
@@ -412,10 +433,12 @@ def kur(ekran):
                 if olay.type == Gdk.EventType.TOUCH_UPDATE:
                     self._kaydi(_w, olay)
                 elif olay.type == Gdk.EventType.TOUCH_END:
+                    self._yaz("dokunma_bitti", suruklendi=self.suruklendi)
                     self.dokunma_dizisi = None
                     self.dokunma_son = time.monotonic()
                     self._bitir()
                 elif olay.type == Gdk.EventType.TOUCH_CANCEL:
+                    self._yaz("dokunma_iptal")
                     self.dokunma_dizisi = None
                     self.dokunma_son = time.monotonic()
                     self._bitir(iptal=True)
@@ -442,6 +465,7 @@ def kur(ekran):
 
         # ---- menü -------------------------------------------------------------------------
         def menu_ac(self):
+            self._yaz("menu_acildi")
             self.menu_acik = True
             self.geri_sayim = None
             self.menu_dokunma = time.time()
@@ -452,6 +476,7 @@ def kur(ekran):
 
         def menu_kapat(self):
             if self.menu_acik:
+                self._yaz("menu_kapandi")
                 self.menu.hide()
             self.menu_acik = False
             self.geri_sayim = None
@@ -507,6 +532,7 @@ def kur(ekran):
 
         def _sec(self, islem):
             self.menu_dokunma = time.time()
+            self._yaz("secim", islem=islem)
             if islem == "kilitle":
                 gitti = self.ekran.baglanti.gonder({"tur": "yerel_kilitle"})
                 self.menu_kapat()
@@ -581,6 +607,7 @@ def kur(ekran):
 
         def sonuc(self, mesaj):
             """Servisin dugme_sonuc yanıtı: başarısızsa ileti düğmenin yanında kısa süre görünür."""
+            self._yaz("sonuc", islem=mesaj.get("islem"), basarili=bool(mesaj.get("basarili")))
             if mesaj.get("basarili"):
                 return
             if not self.istenen:
@@ -596,6 +623,13 @@ def kur(ekran):
         # ---- saniye ----------------------------------------------------------------------
         def _saniye(self):
             simdi = time.time()
+            suruyor = self.basili is not None or self.dokunma_dizisi is not None
+            if takili_basis_mi(time.monotonic(), self.olay_an, suruyor):
+                # Bitişi gelmeyen dokunuş/basış düğmeyi kilitli tutmasın (0.26.1; günlükte "takili_basis").
+                self._yaz("takili_basis", basili=self.basili is not None, dokunma=self.dokunma_dizisi is not None)
+                self.dokunma_dizisi = None
+                self.dokunma_son = time.monotonic()
+                self._bitir(iptal=True)
             if self.geri_sayim and self.menu_acik:
                 islem, bitis = self.geri_sayim
                 kalan = math.ceil(bitis - simdi - 0.05)

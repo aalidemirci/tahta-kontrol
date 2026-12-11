@@ -50,7 +50,7 @@ import threading
 import time
 from datetime import date
 
-from . import __version__, ayar, bicim, sayac, sistem, usb_anahtar
+from . import __version__, ayar, bicim, ekran_gunlugu, sayac, sistem, usb_anahtar
 from .yoklama import SAYFA_BOYU as YOKLAMA_SAYFA_BOYU
 from .yoklama import sayfa_dilimi as yoklama_sayfa_dilimi
 from .yoklama import sonraki_durum
@@ -1249,7 +1249,12 @@ def _tek_ornek_al():
 
 
 def calistir() -> int:
+    # 0.26.1: tanılama günlüğü (ekran_gunlugu.py; yalnız olay adları ve sayılar, kişi verisi yok).
+    gunluk = ekran_gunlugu.Gunluk()
+    yeniden = bool(os.environ.pop(ekran_gunlugu.YENIDEN_ORTAM, ""))
     tek = _tek_ornek_al()
+    gunluk.yaz("basladi", surum=__version__, ppid=os.getppid() if hasattr(os, "getppid") else -1,
+               yeniden=yeniden, tek=tek is not None, diger=ekran_gunlugu.diger_yardimcilar())  # fmt: skip
     if tek is None:
         # Bu oturumda yardımcı zaten çalışıyor (otomatik başlatma + elle başlatma): ikinci pencere/düğme açılmaz.
         print("Ekran yardımcısı bu oturumda zaten çalışıyor.", file=sys.stderr)
@@ -1282,8 +1287,11 @@ def calistir() -> int:
         print("Görüntü sunucusuna bağlanılamadı (DISPLAY).", file=sys.stderr)
         return 3
 
+    gunluk.hata_kancasi_kur()
+
     class Ekran:
         def __init__(self):
+            self.gunluk = gunluk
             self.durum = None
             self.girilen = ""
             self.gorunur = False
@@ -1437,6 +1445,12 @@ def calistir() -> int:
             )  # fmt: skip
             threading.Thread(target=self.baglanti.calis, daemon=True).start()
             GLib.timeout_add(1000, self._saniye)
+            # 0.26.1: ana döngü 3 sn'den uzun takılırsa günlüğe nerede takıldığı yazılır.
+            self.bekci = ekran_gunlugu.DonmaBekcisi(gunluk)
+            GLib.timeout_add(500, self.bekci.nabiz)
+            self.bekci.baslat()
+            gunluk.yaz("ekran_kuruldu", yuzer=self.yuzer is not None, bilesik=bool(ekran.is_composited()),
+                       genislik=geometri[0], yukseklik=geometri[1])  # fmt: skip
 
         def _geometri(self):
             """Pencerenin bulunduğu (ya da açılacağı) monitörün boyutu."""
@@ -3213,6 +3227,10 @@ def calistir() -> int:
 
         def _mesaj(self, mesaj):
             if mesaj.get("tur") == "yeniden_baslat":
+                # Güncellemeden sonra (servis yeni sürümde): yeni süreç bunu ortamdan okur ve günlüğe yazar.
+                self.gunluk.yaz("yeniden_baslat_istendi", gorunur=self.gorunur,
+                                menu=bool(self.yuzer is not None and self.yuzer.menu_acik))  # fmt: skip
+                os.environ[ekran_gunlugu.YENIDEN_ORTAM] = "1"
                 os.execv(sys.executable, [sys.executable, "-m", "tahta_ajan", "ekran"])
             if mesaj.get("tur") == "pencereleri_kapat":
                 # Oturum temizliği (K7): pencere kapatma ayrı süreçte çalışır; sonuç yalnız sayılardır.
@@ -3235,6 +3253,8 @@ def calistir() -> int:
                 if self.durum:
                     self._ciz()
             if mesaj.get("tur") == "durum":
+                if self.kopma_zamani is not None or self.durum is None:
+                    self.gunluk.yaz("servis_baglandi", surum=mesaj.get("surum"))
                 self.kopma_zamani = None
                 self.durum = mesaj
                 self._renkleri_uygula(mesaj.get("tema"))
@@ -3300,6 +3320,7 @@ def calistir() -> int:
         def _koptu(self):
             if self.kopma_zamani is None:
                 self.kopma_zamani = time.time()
+                self.gunluk.yaz("servis_koptu")
             return False
 
         def _saniye(self):
@@ -3579,6 +3600,7 @@ def calistir() -> int:
             else:
                 self._klavye_birak()
             if ilk:
+                self.gunluk.yaz("tam_ekran_acildi", kilit=kilit, sayfa=self.yigin.get_visible_child_name())
                 self._durum_bildir()
 
         def _durum_bildir(self):
@@ -3594,6 +3616,7 @@ def calistir() -> int:
 
         def _gizle(self):
             if self.gorunur:
+                self.gunluk.yaz("tam_ekran_kapandi")
                 self._klavye_birak()
                 self.pencere.hide()
             self.gorunur = False

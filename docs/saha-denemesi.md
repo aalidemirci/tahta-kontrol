@@ -236,6 +236,17 @@ olsun. Künyede saati 15–20 dk sonraya alın.
 | S8 | **Gözetmen** → yanlış kod, sonra fişteki kod | "Kod geçersiz. N deneme hakkı kaldı."; doğru kodla menü; "Yoklama al" | |
 | S9 | Koltuklara dokunup **Kaydet** | "Yoklama kaydedildi: n öğrenci gelmedi"; panel sınav sayfasında "Yoklama alındı (Tahta …)" | |
 | S10 | Panelden **+10 dk** | Birkaç saniyede sayaç ve bitiş saati değişir | |
+
+### 4.5 Güncellemeden sonra yüzer düğme (0.26.1)
+
+11.12.2026'da bir tahtada 0.26.0 güncellemesinden sonra yüzer düğme dondu, yeniden başlatınca geçti; nedeni bilinmiyor.
+0.26.1 ekran yardımcısına tanılama günlüğü ekler (`docs/surum-0.26.1.md`).
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| Y1 | Kilidi açık tahtada panelden "Ajanı güncelle"; 1 dk sonra yüzer düğmeye dokun | Menü açılır | |
+| Y2 | Y1'de donarsa, yeniden başlatmadan `tail -n 80 ~/.cache/tahta-kontrol/ekran.log` ve `ps -eo pid,lstart,args \| grep "tahta_ajan ekran"` | Çıktı saklanır (kişi verisi yok) | |
+| Y3 | Donma 10 sn sonra kendiliğinden geçiyor mu? | Günlükte `yuzer_takili_basis` | |
 | S11 | Sınav sırasında sunucu programını kapatın | Sayaç sürer; 90 sn sonra "Kilidi aç" çıkar; basınca ekran kalkar; sunucu açılınca sınav ekranı geri gelir | |
 | S12 | Sınav sırasında panelden bir tahtaya duyuru | Ek onay ister; duyuru sınav ekranının üstünde görünür, kapatılınca sınav ekranı döner | |
 | S13 | **Sınav kipini kaldır** (bir salonda) | O tahta sınav ekranından çıkar; alttaki kilit durumu görünür | |
