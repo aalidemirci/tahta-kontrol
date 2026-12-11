@@ -1933,7 +1933,6 @@ def calistir() -> int:
             for i, etiket in enumerate(self.kilit_program_satirlari):
                 yazi = gorunum["satir_metinleri"][i] if i < len(gorunum["satir_metinleri"]) else ""
                 etiket.set_text(yazi)
-                etiket.set_tooltip_text(yazi or None)
                 etiket.set_visible(bool(yazi) or cok_sayfa)  # son sayfanın boş satırları da yer tutar
                 self._sinif_ayarla(etiket, "simdi", i in gorunum["simdiki"])  # şimdiki dersin satırı vurgulu
             # Şimdiki/sıradaki ders blokları (sol sütun): tarih sunucununkinden farklıysa ya da ders yoksa boş.
@@ -1949,7 +1948,6 @@ def calistir() -> int:
                 blok.set_visible(bool(veri_))
             self.kilit_ders_kutu.set_visible(bool(bloklar))
             self.kilit_program_ileti.set_text(gorunum["ileti"])
-            self.kilit_program_ileti.set_tooltip_text(gorunum["ileti"] or None)
             self.kilit_program_ileti.set_visible(bool(gorunum["ileti"]))
             self.kilit_program_gezgin.set_visible(gorunum["sayfa_sayisi"] > 1)
             self.kilit_program_sayfa_etiketi.set_text(gorunum["sayfa_metni"])

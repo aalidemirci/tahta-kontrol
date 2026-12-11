@@ -32,6 +32,7 @@ sayacıydı). Kullanıcının kararları:
   Kilidi aç).
 - Tuş takımı sayfanın üstünde açılan bir kattır: Kilit kodu, 12 tuş, Vazgeç; perdeye dokununca ya da 30 sn dokunulmazsa
   kapanır. Açılınca alttaki hiçbir şey yer değiştirmez.
+- Program satırlarının üstünde fareyle beliren ipucu kutusu (0.13.0'dan beri) kaldırıldı (kullanıcı isteği 11.12.2026).
 - 0.25.0'ın 440x720 duyuru sütunu kalktı; duyuru sağ kartın içindedir (1920x1080'de yazı alanı 904x544). Yazı boyu
   sınıfları yeni alana göre: ≤ 260 karakter 30 px / 9 satır, ≤ 460 26 px / 11 satır, üstü 22 px / 13 satır.
 

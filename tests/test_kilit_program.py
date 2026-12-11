@@ -177,3 +177,10 @@ def test_sayfa_degisince_yerlesim_sabit_kalir_ve_elle_secim_gecicidir():
     assert "self.kilit_program_baslik.set_text(gorunum[\"baslik\"])" in ciz
     gec = kaynak.split("        def _kilit_program_gec(self, fark):", 1)[1].split("        def _kilit_program_ciz", 1)[0]
     assert "KILIT_PROGRAM_ELLE_SN" in gec
+
+
+def test_kilit_ekraninda_ipucu_kutusu_yok():
+    """Kullanıcı isteği 11.12.2026: fare program satırında durunca çıkan siyah ipucu kutusu kaldırıldı."""
+    from pathlib import Path
+
+    assert "set_tooltip" not in Path(ekran.__file__).read_text(encoding="utf-8")
