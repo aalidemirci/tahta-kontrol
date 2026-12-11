@@ -2041,7 +2041,13 @@ def calistir() -> int:
             self.sayac_yigin.set_homogeneous(False)
             gorunum = self._kutu(Gtk.Orientation.VERTICAL, 20)
             self.sayac_ad = self._etiket("sayac-ad")
-            self.sayac_ad.set_max_width_chars(40)
+            # 40 karakterlik ad 64 px'te tek satıra sığmaz; eni pikselle sabit, en çok iki satır, sonra "…"
+            # (CI görüntüsünde ad ekranın kenarında kesik kalıyordu, 11.12.2026).
+            self.sayac_ad.set_width_chars(1)
+            self.sayac_ad.set_max_width_chars(1)
+            self._olcu(self.sayac_ad.set_size_request, 1600, -1)
+            self.sayac_ad.set_lines(2)
+            self.sayac_ad.set_ellipsize(Pango.EllipsizeMode.END)
             self.sayac_kalan = self._etiket("sayac-kalan")
             self.sayac_cubuk = Gtk.ProgressBar()
             self.sayac_cubuk.set_name("sayac-cubuk")

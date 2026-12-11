@@ -188,3 +188,14 @@ def test_tus_takimi_katmani_show_all_ile_acilmaz():
     ac = kaynak.split("        def _tus_ac(self):", 1)[1].split("        def _tus_kapat", 1)[0]
     assert "self.kod_kutusu.show_all()" in ac and "self.tus_perde.show()" in ac
     assert "tus_perde.show_all()" not in kaynak
+
+
+def test_sayac_adi_iki_satirda_kesilir():
+    from pathlib import Path
+
+    from tahta_ajan import ekran
+
+    kaynak = Path(ekran.__file__).read_text(encoding="utf-8")
+    sayfa = kaynak.split("        def _sayac_sayfasi(self):", 1)[1].split("        def ", 1)[0]
+    assert "self._olcu(self.sayac_ad.set_size_request, 1600, -1)" in sayfa
+    assert "self.sayac_ad.set_lines(2)" in sayfa and "self.sayac_ad.set_ellipsize(Pango.EllipsizeMode.END)" in sayfa
