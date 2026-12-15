@@ -1,6 +1,6 @@
 # 0.27.0 — Görevli ve izinli öğrenciler tahtada
 
-15 Aralık 2026. Yerel geliştirme; GitHub'da yayımlanmadı. Gerçek bir ETAP tahtasında denenmedi. 0.26.1'i (ekran
+15 Aralık 2026. GitHub'da v0.27.0 olarak yayımlandı (dosyalar indir.okulapp.org'da). Gerçek bir ETAP tahtasında denenmedi. 0.26.1'i (ekran
 yardımcısının tanılama günlüğü) de içerir.
 
 ## Neden
@@ -42,6 +42,6 @@ alanı yok sayar. Ayarlar kartı güncellenmesi gereken tahta sayısını göste
 ## Denendi / denenmedi
 
 - Birim ve uç testleri (`tests/test_faaliyet.py`), bütün test takımı, ruff.
-- Ekran ölçümüne `yk-liste-faaliyet` senaryosu eklendi (CI'ın `ekran` işinde koşar; bu bilgisayarda GTK yok).
+- Ekran ölçümüne `yk-liste-faaliyet` senaryosu eklendi; CI'da dört çözünürlükte sığdı (en küçük düğme 1024x768'de 156x76).
 - Köşe bildirimi penceresi Xvfb'de ölçülmedi ve gerçek ETAP'ta denenmedi (saha denemesi §4.6, F1–F7).
 - Varsayımlar: tasarım §17 soru 192–198.

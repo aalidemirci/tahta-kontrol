@@ -1,6 +1,6 @@
 # 0.26.1 — Ekran yardımcısının tanılama günlüğü ve takılan dokunuş
 
-11 Aralık 2026. Yerel geliştirme; GitHub'da yayımlanmadı. Gerçek bir ETAP tahtasında denenmedi.
+11 Aralık 2026. Ayrı yayımlanmadı; v0.27.0'ın içindedir (15.12.2026). Gerçek bir ETAP tahtasında denenmedi.
 
 ## Neden
 

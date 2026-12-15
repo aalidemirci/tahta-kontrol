@@ -5,14 +5,16 @@ düşsün"; kural 44, tasarım §14.4): mazeret/izin kaydı olan öğrenci sın�
 bildirimiyle (ekranda 2 dk) ve yoklama listesinde "GÖREVLİ"/"İZİNLİ" etiketiyle görünür. Tahtada yalnız iki etiket var
 (raporlu/mazeretli → İzinli). Ayar Ayarlar › Ders yoklaması, varsayılan KAPALI. Ajan DEĞİŞTİ (yetenek `faaliyet`),
 göç yok; 0.26.1'i içerir. Ayrıntılar VARSAYILDI (§17 soru 192–198). `docs/surum-0.27.0.md`, saha §4.6 (F1–F7).
-Testlerle denendi; köşe bildirimi Xvfb'de ölçülmedi, gerçek ETAP'ta denenmedi; yayımlanmadı.
+Testlerle denendi; CI'da `yk-liste-faaliyet` dört çözünürlükte sığdı; köşe bildirimi ölçülmedi, gerçek ETAP'ta
+denenmedi. GitHub'da v0.27.0 olarak yayımlandı (15.12.2026, kullanıcı "main'e al ve yayınla"; 0.26.1'i de içerir;
+dosyalar indir.okulapp.org'da, okulapp.org kartı, kılavuz ve gizlilik sayfası güncel).
 
 Yerel geliştirme 0.26.1 (kullanıcı isteği 11.12.2026, "Evet, günlük ekle"): bir tahtada 0.26.0 güncellemesinden sonra
 yüzer düğme dondu, yeniden başlatınca geçti (neden bilinmiyor). Ekran yardımcısı `~/.cache/tahta-kontrol/ekran.log`'a
 tanılama günlüğü yazar (`tahta_ajan/ekran_gunlugu.py`; yalnız olay adı ve sayı, 256 KB + bir yedek, dakikada ≤ 120
 satır, ana döngü donma bekçisi 3 sn). Aday neden: bitişi gelmeyen dokunuş düğmeyi kilitliyordu; 10 sn olaysız basış
 artık bitmiş sayılır (`yuzer.TAKILMA_SN`). Ajan değişti, göç yok. `docs/surum-0.26.1.md`, saha §4.5 (Y1–Y3).
-Testlerle denendi; gerçek ETAP'ta denenmedi; yayımlanmadı.
+Testlerle denendi; gerçek ETAP'ta denenmedi. Ayrı yayımlanmadı; v0.27.0'ın içindedir.
 
 Yerel geliştirme 0.26.0 (kullanıcı isteği 10.12.2026, kilit ekranı "içime sinmiyor" + sınav geri sayımı; kural 43,
 tasarım §6.2–6.3): kilit ekranı yeniden düzenlendi (solda saat, ders kartı ve ilerleme çubuğu, en çok üç gün sayacı
@@ -220,7 +222,8 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.27.0 yerelde (15.12.2026; görevli/izinli öğrenciler tahtada, kural 44; yayımlanmadı). 0.26.1 yerelde (11.12.2026; ekran yardımcısı tanılama günlüğü ve takılan dokunuşun sıfırlanması; yayımlanmadı).
+- Durum: **0.27.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok;
+  gerçek ETAP'ta denenmedi). 0.26.1 (11.12.2026; ayrı yayımlanmadı, v0.27.0'ın içinde; ekran yardımcısı tanılama günlüğü ve takılan dokunuşun sıfırlanması).
   0.26.0, GitHub'da yayımlandı (11.12.2026; kilit ekranının yeni düzeni ve sayaçlar, kural 43; ajan değişti,
   göç var; CI'da Xvfb'de ölçüldü ve sığdı; gerçek ETAP'ta denenmedi). 0.25.0 (10.12.2026; ayrı yayımlanmadı, v0.26.0'ın
   içinde; duran duyuru + biçim, kural 42). 0.24.1, GitHub'da yayımlandı (06.12.2026; ajanın yerel soket sınırları ve gizli dosyaların atomik yazımı;
