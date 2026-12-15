@@ -1,6 +1,6 @@
 # 0.28.0 — Görevli/izinli öğrenciler yüzer düğmeden
 
-16 Aralık 2026. Yerelde yazıldı; yayımlanmadı. Gerçek bir ETAP tahtasında denenmedi.
+15 Aralık 2026. GitHub'da v0.28.0 olarak yayımlandı (dosyalar indir.okulapp.org'da). Gerçek bir ETAP tahtasında denenmedi.
 
 ## Neden
 

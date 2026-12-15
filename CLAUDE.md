@@ -1,11 +1,12 @@
 # CLAUDE.md — Tahta Kontrol
 
-Yerel geliştirme 0.28.0 (kullanıcı isteği 16.12.2026; 0.27.0 bir tahtada denendi, "sorunsuz çalıştı. yalnız kaybolan
+Yerel geliştirme 0.28.0 (kullanıcı isteği 15.12.2026; 0.27.0 bir tahtada denendi, "sorunsuz çalıştı. yalnız kaybolan
 bir duyuru verimli olmayabilir"): görevli/izinli listesi yüzer düğmeden ("Görevli/izinli (N)", menünün başında, yalnız
 liste doluyken) BÜTÜN DERS boyunca açılır; ders başı bildirimi Kapat'a basılana ya da ders bitene kadar kalır. Sunucu
 `faaliyet_ders` yetenekli ajana listeyi ders sonuna kadar yollar (`bildir` yalnız ilk 10 dk). Ajan DEĞİŞTİ, göç yok.
 Ayrıntılar VARSAYILDI (§17 soru 199–202). `docs/surum-0.28.0.md`, saha §4.7 (G1–G6). Testlerle denendi; ölçülmedi,
-gerçek ETAP'ta denenmedi; yayımlanmadı.
+gerçek ETAP'ta denenmedi. GitHub'da v0.28.0 olarak yayımlandı (15.12.2026, kullanıcı "Evet, yayınla"; dosyalar
+indir.okulapp.org'da, okulapp.org kartı ve kılavuz güncel).
 
 Yerel geliştirme 0.27.0 (kullanıcı isteği 15.12.2026, "faaliyet için izin verilen öğrenciler ders başında sınıfa
 düşsün"; kural 44, tasarım §14.4): mazeret/izin kaydı olan öğrenci sınıfının tahtasında ders başında 10 dk köşe
@@ -229,8 +230,9 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.28.0 yerelde (16.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; yayımlanmadı).
-  0.27.0, GitHub'da yayımlandı (15.12.2026; 16.12.2026'da okulda bir tahtada denendi, sorunsuz; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok;
+- Durum: **0.28.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; ajan
+  değişti, göç yok; gerçek ETAP'ta denenmedi).
+  0.27.0, GitHub'da yayımlandı (15.12.2026; aynı gün okulda bir tahtada denendi, sorunsuz; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok;
   gerçek ETAP'ta denenmedi). 0.26.1 (11.12.2026; ayrı yayımlanmadı, v0.27.0'ın içinde; ekran yardımcısı tanılama günlüğü ve takılan dokunuşun sıfırlanması).
   0.26.0, GitHub'da yayımlandı (11.12.2026; kilit ekranının yeni düzeni ve sayaçlar, kural 43; ajan değişti,
   göç var; CI'da Xvfb'de ölçüldü ve sığdı; gerçek ETAP'ta denenmedi). 0.25.0 (10.12.2026; ayrı yayımlanmadı, v0.26.0'ın

@@ -2015,7 +2015,7 @@ Akış:
 - **Kapalıyken** iki yolda da `yoklama_mazeret` tablosu okunmaz (test); yanıtta `faaliyet: []` (liste) ya da boş
   liste (bekle). Yoklama kapalıyken bildirim gitmez.
 
-**0.28.0 — yüzer düğmeden açılır, kendiliğinden kaybolmaz** (kullanıcı isteği 16.12.2026; bir tahtada denendi,
+**0.28.0 — yüzer düğmeden açılır, kendiliğinden kaybolmaz** (kullanıcı isteği 15.12.2026; bir tahtada denendi,
 "sorunsuz çalıştı. yalnız kaybolan bir duyuru verimli olmayabilir"). Kullanıcının kararları:
 
 - liste yüzer düğmeden **bütün ders boyunca** açılabilir: `faaliyet_ders` yeteneğini bildiren ajana sunucu listeyi ders
@@ -2889,7 +2889,7 @@ kullanıcının kararı; aşağıdakiler **varsayıldı**):
 198. **Etiket yalnız "var" durumda** görünür; öğretmen "yok" işaretlerse "YOK" yazar (mazeret katmanı ayrıdır,
     kural 35). **Varsayıldı.**
 
-0.28.0 yüzer düğmeden görevli/izinli (kullanıcı isteği 16.12.2026; bütün ders boyunca ve "Kapatılana kadar kalsın"
+0.28.0 yüzer düğmeden görevli/izinli (kullanıcı isteği 15.12.2026; bütün ders boyunca ve "Kapatılana kadar kalsın"
 kullanıcının kararı; aşağıdakiler **varsayıldı**):
 
 199. **Menü öğesi** yalnız liste doluyken ve menünün EN BAŞINDA çıkar; etiketi "Görevli/izinli (N)", N öğrenci
