@@ -262,6 +262,19 @@ Mazeret ve izin'den bugün için bir "görevli", bir başkasına "raporlu" kayı
 | F5 | Yüzer düğme sağ üstteyse | Bildirim düğmenin altında, üst üste binmez | |
 | F6 | Ayarı kapat, sonraki ders başı | Bildirim yok, listede etiket yok | |
 | F7 | `journalctl -u tahta-ajan`, `/var/lib/tahta-kontrol/durum.json`, `~/.cache/tahta-kontrol/ekran.log` | Öğrenci adı yok | |
+
+### 4.7 Görevli/izinli yüzer düğmeden (0.28.0)
+
+Hazırlık §4.6 ile aynı; tahtada ajan 0.28.0, yüzer düğme açık.
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| G1 | Ders başlarken kilidi açık tahtada bekle | Bildirim sağ üstte açılır ve 2 dk sonra KALKMAZ | |
+| G2 | G1'de Kapat'a dokun, sonra yüzer düğmeye dokun | Menünün başında "Görevli/izinli (N)"; dokununca bildirim yeniden açılır | |
+| G3 | Dersin 25. dakikasında tahtayı aç (ya da kilidi aç) | Bildirim kendiliğinden çıkmaz; menüde öğe var, dokununca açılır | |
+| G4 | Ders bitip teneffüs başlayınca | Açık bildirim kapanır; menüde öğe yok | |
+| G5 | Görevli/izinli öğrencisi olmayan derste | Menüde öğe yok | |
+| G6 | Bildirim açıkken tahtada yazı yaz, uygulama aç | Bildirim odak çalmaz, dokunmaları engellemez | |
 | S11 | Sınav sırasında sunucu programını kapatın | Sayaç sürer; 90 sn sonra "Kilidi aç" çıkar; basınca ekran kalkar; sunucu açılınca sınav ekranı geri gelir | |
 | S12 | Sınav sırasında panelden bir tahtaya duyuru | Ek onay ister; duyuru sınav ekranının üstünde görünür, kapatılınca sınav ekranı döner | |
 | S13 | **Sınav kipini kaldır** (bir salonda) | O tahta sınav ekranından çıkar; alttaki kilit durumu görünür | |

@@ -1,5 +1,12 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.28.0 (kullanıcı isteği 16.12.2026; 0.27.0 bir tahtada denendi, "sorunsuz çalıştı. yalnız kaybolan
+bir duyuru verimli olmayabilir"): görevli/izinli listesi yüzer düğmeden ("Görevli/izinli (N)", menünün başında, yalnız
+liste doluyken) BÜTÜN DERS boyunca açılır; ders başı bildirimi Kapat'a basılana ya da ders bitene kadar kalır. Sunucu
+`faaliyet_ders` yetenekli ajana listeyi ders sonuna kadar yollar (`bildir` yalnız ilk 10 dk). Ajan DEĞİŞTİ, göç yok.
+Ayrıntılar VARSAYILDI (§17 soru 199–202). `docs/surum-0.28.0.md`, saha §4.7 (G1–G6). Testlerle denendi; ölçülmedi,
+gerçek ETAP'ta denenmedi; yayımlanmadı.
+
 Yerel geliştirme 0.27.0 (kullanıcı isteği 15.12.2026, "faaliyet için izin verilen öğrenciler ders başında sınıfa
 düşsün"; kural 44, tasarım §14.4): mazeret/izin kaydı olan öğrenci sınıfının tahtasında ders başında 10 dk köşe
 bildirimiyle (ekranda 2 dk) ve yoklama listesinde "GÖREVLİ"/"İZİNLİ" etiketiyle görünür. Tahtada yalnız iki etiket var
@@ -222,7 +229,8 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.27.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok;
+- Durum: **0.28.0 yerelde (16.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; yayımlanmadı).
+  0.27.0, GitHub'da yayımlandı (15.12.2026; 16.12.2026'da okulda bir tahtada denendi, sorunsuz; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok;
   gerçek ETAP'ta denenmedi). 0.26.1 (11.12.2026; ayrı yayımlanmadı, v0.27.0'ın içinde; ekran yardımcısı tanılama günlüğü ve takılan dokunuşun sıfırlanması).
   0.26.0, GitHub'da yayımlandı (11.12.2026; kilit ekranının yeni düzeni ve sayaçlar, kural 43; ajan değişti,
   göç var; CI'da Xvfb'de ölçüldü ve sığdı; gerçek ETAP'ta denenmedi). 0.25.0 (10.12.2026; ayrı yayımlanmadı, v0.26.0'ın
@@ -355,7 +363,8 @@ tahta_sunucu/   FastAPI + SQLite + Jinja2 (HTMX yok, az miktar düz JavaScript)
                     (saatli deneme bir kez uyandırır; `duyuru_zamanlayici`), liste (panel)
   faaliyet.py       görevli/izinli öğrenciler (0.27.0, FastAPI'siz; kural 44): ayar_al/ayar_coz (nöbetçi `fb_formu`),
                     tahta_turu (iki etiket), ogrenci_turleri (görevli önce), liste_turleri (/liste `faaliyet`),
-                    ajan_gorunumu (ders başı 600 sn; ≤ 12 öğrenci, ≤ 4 ders); uç web.py `faaliyet_kaydet`
+                    ajan_gorunumu (ders başı 600 sn; 0.28.0 `butun_ders` → ders sonuna + `bildir`, DERS_YETENEGI
+                    `faaliyet_ders`, KALAN_EN_COK_SN 7200; ≤ 12 öğrenci, ≤ 4 ders); uç web.py `faaliyet_kaydet`
                     (bolum=faaliyet); kart _ayar_yoklama.html `#faaliyet`
   panel_sayac.py    /sayaclar (GET, POST ekle), /sayaclar/{id}/gorunur|sil|bitir, /sayaclar/ayar (yalnız yönetici);
                     şablon sayaclar.html; hedef bölümü `_hedef.html::secim` (duyuru formuyla ORTAK makro)
@@ -654,8 +663,10 @@ tahta_ajan/     YALNIZ standart kitaplık (ekran.py ayrıca PyGObject/GTK3)
                 `_kod_dogru` (`_kod_dene` ile ortak); yerel iletiler `sayac_baslat`, `sayac_kapat`; ekran.py: kilit
                 sayfası 0.26.0 düzeni (`gun_sayaclari_gorunumu`, `ders_ilerleme`), "sayac" sayfası (`sayac_gorunumu`)
   faaliyet.py   görevli/izinli öğrenciler (0.27.0, saf): coz (sınırlar, 11 haneli etiket atılır), liste_coz,
-                bildirim_metni, imza; servis.py `self.faaliyet` (bellek, kalan süre), `_faaliyet_isle/_gorunumu/
-                _suresi_denetle`; ekran.py `FaaliyetBildirimi` (sağ üst, 2 dk, Kapat), `ogrenci_durum_yazisi`
+                bildirim_metni, imza, ogrenci_sayisi, kendiliginden_acilir (0.28.0; `bildir` yoksa True); servis.py
+                `self.faaliyet` (bellek, kalan süre), `_faaliyet_isle/_gorunumu/_suresi_denetle`; ekran.py
+                `FaaliyetBildirimi` (sağ üst, Kapat'a kadar; `ac()` yüzer düğmeden), `ogrenci_durum_yazisi`;
+                yuzer.py `dugme_ayari` → `faaliyet` sayısı, `menu_ogeleri` başa "Görevli/izinli (N)"
   ekran_gunlugu.py  ekran yardımcısının tanılama günlüğü (0.26.1): Gunluk.yaz (değerler `deger` ile süzülür), hata
                 (tür + konum; ileti metni YOK), diger_yardimcilar (/proc), DonmaBekcisi; YENIDEN_ORTAM execv öncesi konur
   yuzer.py      yüzer düğme ve menüsü (0.9.0; 0.12.2'den beri yönetilen UTILITY pencere, grab yok; 0.13.1: stick,
@@ -1101,7 +1112,10 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    - **Ayar:** `faaliyet_bildirimi` varsayılan KAPALI; ayrı form, nöbetçi `fb_formu`. Kapalıyken ya da yoklama
      kapalıyken `yoklama_mazeret` OKUNMAZ (test); `/ajan/bekle` boş liste, `/liste` `faaliyet: []` verir.
    - **Durum:** `ayar.faaliyet` her `/ajan/bekle`'de `faaliyet.ajan_gorunumu` ile yeniden hesaplanır (komut değil); yalnız
-     `faaliyet` bildiren ajana; yalnız tahtanın şubelerinin o anki dersinin ilk `PENCERE_SN` (600) saniyesinde.
+     `faaliyet` bildiren ajana; yalnız tahtanın şubelerinin o anki dersinde. `faaliyet_ders` bildiren ajana (0.28.0)
+     ders bitene kadar ve öğede `bildir` (ilk `PENCERE_SN`, 600 sn); eski ajana yalnız ilk 600 sn.
+   - **Tahtada gösterim (0.28.0):** bildirim kendiliğinden yalnız `bildir` doğruyken açılır, Kapat'a ya da ders sonuna
+     kadar kalır; yüzer düğme menüsünde liste doluyken "Görevli/izinli (N)" (yalnız SAYI; ad menüye girmez).
    - **Ad:** yoklama listesinin maskesi; ders başına ≤ 12, ≤ 4 ders (sınırlar iki tarafta, test eşler).
    - **Tahtada:** yalnız servis belleği; `durum.json`, günlük (ekran günlüğü dahil), tanılama yok; kalan süreyle kalkar;
      çevrimdışı/kayıtsız tahtada ekrana gitmez, 401/403'te silinir. Etiket yoklama durumunu değiştirmez.

@@ -7,8 +7,11 @@ kişisel veri değil". Tahtaya mazeret TÜRÜ gitmez, yalnız iki etiket gider:
 Dayanak, tarih aralığı, kaydı giren, geçmiş gün tahtaya gitmez.
 
 İki yerde görünür:
-  1. Ders başında köşe bildirimi: `ajan_gorunumu` her /ajan/bekle yanıtında yeniden hesaplanır (durumdur, komut
-     değil); yalnız dersin ilk PENCERE_SN saniyesinde ve yalnız tahtanın şubelerinin o anki dersi için doludur.
+  1. Köşe bildirimi: `ajan_gorunumu` her /ajan/bekle yanıtında yeniden hesaplanır (durumdur, komut değil); yalnız
+     tahtanın şubelerinin o anki dersi için doludur. 0.28.0 (kullanıcı isteği 16.12.2026): `faaliyet_ders` yeteneğini
+     bildiren ajana liste BÜTÜN DERS boyunca gider (öğretmen yüzer düğmeden açar); `bildir` yalnız dersin ilk
+     PENCERE_SN saniyesinde True'dur (bildirim kendiliğinden yalnız ders başında açılır). Eski ajana eskisi gibi
+     yalnız ilk PENCERE_SN.
   2. Yoklama listesi: `liste_turleri` /ajan/yoklama/liste yanıtının `faaliyet` alanını üretir.
 Ayar (`faaliyet_bildirimi`) varsayılan KAPALIDIR; kapalıyken iki yolda da mazeret tablosu OKUNMAZ.
 """
@@ -23,9 +26,11 @@ from . import yoklama_defter as yd
 
 AYAR_ANAHTARI = "faaliyet_bildirimi"
 YETENEK = "faaliyet"  # ajandaki servis.YETENEKLER ile aynı ad (test karşılaştırır)
+DERS_YETENEGI = "faaliyet_ders"  # 0.28.0: liste bütün ders boyunca + `bildir` alanı
 NOBETCI = "fb_formu"
 ISLEM_ADI = "Faaliyet bildirimi ayarı kaydedildi"
-PENCERE_SN = 600  # ders başından itibaren bildirimin tahtaya gittiği süre
+PENCERE_SN = 600  # ders başından itibaren bildirimin kendiliğinden açıldığı süre (eski ajana listenin gittiği süre)
+KALAN_EN_COK_SN = 7200  # bir öğenin tahtada kalabileceği en uzun süre (ajandaki faaliyet.KALAN_EN_COK_SN ile aynı)
 OGRENCI_EN_COK = 12  # ders başına bildirimdeki öğrenci (ajandaki faaliyet.OGRENCI_EN_COK ile aynı)
 DERS_EN_COK = 4  # aynı anda bildirilen ders saati (ajandaki faaliyet.DERS_EN_COK ile aynı)
 TURLER = ("gorevli", "izinli")
@@ -88,11 +93,12 @@ def _tahta_subeleri(b, tahta, an_dt) -> list[str]:
     return subeler
 
 
-def ajan_gorunumu(b, tahta, an: int) -> list[dict]:
-    """Ders başında tahtaya giden liste: [{"anahtar","sube","ders_no","kalan_sn","ogrenciler":[{"etiket","tur"}]}].
+def ajan_gorunumu(b, tahta, an: int, butun_ders: bool = False) -> list[dict]:
+    """Tahtaya giden liste: [{"anahtar","sube","ders_no","kalan_sn","ogrenciler":[{"etiket","tur"}],"fazla"(,"bildir")}].
 
     Boş liste de bir durumdur (ajan bildirimini kaldırır). Ayar ya da yoklama kapalıyken mazeret tablosu okunmaz.
-    Yalnız tahtanın şubelerinin, ders başından itibaren PENCERE_SN içindeki dersi; öğrenci sırası okul numarasıdır.
+    Yalnız tahtanın şubelerinin o anki dersi; öğrenci sırası okul numarasıdır. `butun_ders` yanlışsa (eski ajan) yalnız
+    ders başından itibaren PENCERE_SN; doğruysa ders bitene kadar ve öğede `bildir` (ilk PENCERE_SN içinde mi) vardır.
     """
     if not ayar_al(b) or not yk.etkin(b):
         return []
@@ -108,7 +114,7 @@ def ajan_gorunumu(b, tahta, an: int) -> list[dict]:
         devre = yk.sube_devresi(b, plan, sube)
         if devre is None:
             continue
-        ders = next((d for d in yk.devre_saatleri(plan, devre) if d["bas"] <= an < min(d["bas"] + PENCERE_SN, d["bit"])), None)
+        ders = next((d for d in yk.devre_saatleri(plan, devre) if d["bas"] <= an < _bitis(d, butun_ders)), None)
         if ders is None:
             continue
         ogrenciler = yk.ogrenci_sirala(sorted(yk.sube_ogrencileri(b, sube), key=lambda o: o["id"]))
@@ -119,17 +125,24 @@ def ajan_gorunumu(b, tahta, an: int) -> list[dict]:
             maske_ = yk.ayar_al(b)["maske"]
         etiketler = maske.sinif_etiketleri(ogrenciler, maske_)
         secilen = [o for o in ogrenciler if o["id"] in turler]
-        sonuc.append({
+        oge = {
             "anahtar": f"{tarih}:{devre}:{sube}:{ders['ders_no']}",
             "sube": sube,
             "ders_no": ders["ders_no"],
-            "kalan_sn": min(ders["bas"] + PENCERE_SN, ders["bit"]) - an,
+            "kalan_sn": min(_bitis(ders, butun_ders) - an, KALAN_EN_COK_SN),
             "ogrenciler": [{"etiket": etiketler[o["id"]], "tur": turler[o["id"]]} for o in secilen[:OGRENCI_EN_COK]],
             "fazla": max(0, len(secilen) - OGRENCI_EN_COK),
-        })
+        }
+        if butun_ders:
+            oge["bildir"] = an < ders["bas"] + PENCERE_SN
+        sonuc.append(oge)
         if len(sonuc) >= DERS_EN_COK:
             break
     return sonuc
+
+
+def _bitis(ders, butun_ders: bool) -> int:
+    return ders["bit"] if butun_ders else min(ders["bas"] + PENCERE_SN, ders["bit"])
 
 
 def yetenekli(tahta) -> bool:

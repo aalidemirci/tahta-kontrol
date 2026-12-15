@@ -18,6 +18,7 @@ from tahta_sunucu import faaliyet, vt
 from tahta_sunucu import yoklama as yk
 
 YETENEKLI = yeni_ajan_durumu(yetenekler=["acil", "duyuru_id", "yoklama", "faaliyet"])
+DERS_BOYU = yeni_ajan_durumu(yetenekler=["acil", "duyuru_id", "yoklama", "faaliyet", "faaliyet_ders"])
 
 
 def mazeret(okul_no: str, tur: str, bas="2026-11-18", bit="2026-11-18", ders=None) -> None:
@@ -37,9 +38,9 @@ def tahta_satiri():
         return b.execute("SELECT * FROM tahta WHERE subeler = '10/A'").fetchone()
 
 
-def gorunum(saat, dakika=0):
+def gorunum(saat, dakika=0, butun_ders=False):
     with vt.islem() as b:
-        return faaliyet.ajan_gorunumu(b, tahta_satiri(), int(an(18, saat, dakika).timestamp()))
+        return faaliyet.ajan_gorunumu(b, tahta_satiri(), int(an(18, saat, dakika).timestamp()), butun_ders)
 
 
 def test_ayar_varsayilan_kapali_ve_nobetcisiz_form_yazmaz(panel, defterli):
@@ -123,6 +124,29 @@ def test_yalniz_yetenekli_ajana_ve_tahtanin_subesine_gider(panel, tahta, defterl
     assert [o["etiket"] for d in yeni["ayar"]["faaliyet"] for o in d["ogrenciler"]] == ["Ayşe Y. (47)"]
 
 
+def test_ders_boyu_yetenekli_ajana_ders_bitene_kadar_bildir_yalniz_ilk_on_dakika(panel, defterli):
+    """0.28.0: öğretmen yüzer düğmeden bütün ders boyunca açar; bildirim kendiliğinden yalnız ders başında açılır."""
+    ac(panel)
+    mazeret("1047", "gorevli")
+    bas = gorunum(8, 21, butun_ders=True)
+    assert len(bas) == 1 and bas[0]["bildir"] is True
+    orta = gorunum(8, 45, butun_ders=True)
+    assert len(orta) == 1 and orta[0]["bildir"] is False and orta[0]["anahtar"] == bas[0]["anahtar"]
+    assert 0 < orta[0]["kalan_sn"] < bas[0]["kalan_sn"]
+    assert bas[0]["kalan_sn"] > faaliyet.PENCERE_SN  # ders sonuna kadar
+    assert gorunum(9, 5, butun_ders=True) == []  # teneffüs
+    assert "bildir" not in gorunum(8, 21)[0] and gorunum(8, 45) == []  # eski ajan: değişmedi
+
+
+def test_ders_boyu_yalniz_yetenegi_bildiren_ajana(panel, tahta, defterli, saat):
+    ac(panel)
+    mazeret("1047", "gorevli")
+    saat.ayarla(an(18, 8, 45))
+    assert bekle(tahta, defterli["basliklar"], durum=YETENEKLI)["ayar"]["faaliyet"] == []
+    yeni = bekle(tahta, defterli["basliklar"], durum=DERS_BOYU)["ayar"]["faaliyet"]
+    assert [o["etiket"] for d in yeni for o in d["ogrenciler"]] == ["Ayşe Y. (47)"] and yeni[0]["bildir"] is False
+
+
 def test_yoklama_listesinde_tur_kimlikle_gider(panel, tahta, defterli, saat):
     saat.ayarla(an(18, 8, 25))
     mazeret("1102", "raporlu")
@@ -146,7 +170,8 @@ def test_ayar_sayfasinda_kart_ve_eski_ajan_uyarisi(panel, defterli):
 def test_sinirlar_iki_tarafta_ayni():
     assert ajan_faaliyet.OGRENCI_EN_COK == faaliyet.OGRENCI_EN_COK
     assert ajan_faaliyet.DERS_EN_COK == faaliyet.DERS_EN_COK
-    assert ajan_faaliyet.KALAN_EN_COK_SN == faaliyet.PENCERE_SN
+    assert ajan_faaliyet.KALAN_EN_COK_SN == faaliyet.KALAN_EN_COK_SN
+    assert faaliyet.DERS_YETENEGI in servis_mod.YETENEKLER
     assert ajan_faaliyet.ETIKETLER == faaliyet.ETIKETLER
     assert faaliyet.YETENEK in servis_mod.YETENEKLER
 
@@ -162,12 +187,16 @@ def test_ajan_cozucusu_bozuk_ve_tc_benzeri_ogeyi_atar():
         "bozuk",
     ]  # fmt: skip
     sonuc = ajan_faaliyet.coz(ham)
-    assert sonuc == [{"anahtar": "a", "sube": "10/A", "ders_no": 1, "kalan_sn": 300.0, "fazla": 3,
+    assert sonuc == [{"anahtar": "a", "sube": "10/A", "ders_no": 1, "kalan_sn": 300.0, "fazla": 3, "bildir": True,
                       "ogrenciler": [{"etiket": "1047 Ayşe Y.", "tur": "gorevli"}, {"etiket": "0215 Cemre D.", "tur": "izinli"}]}]  # fmt: skip
     cok = [{**ham[0], "anahtar": str(i), "ogrenciler": [{"etiket": f"{i} Ad S.", "tur": "izinli"}] * 20} for i in range(9)]
     sonuc = ajan_faaliyet.coz(cok)
     assert len(sonuc) == ajan_faaliyet.DERS_EN_COK and all(len(d["ogrenciler"]) == ajan_faaliyet.OGRENCI_EN_COK for d in sonuc)
     assert ajan_faaliyet.coz(None) == [] and ajan_faaliyet.coz({"a": 1}) == []
+    # 0.28.0: `bildir` yalnız açıkça False ise False (0.27.0 sunucusu alanı göndermez, listeyi yalnız ders başında yollar)
+    assert ajan_faaliyet.coz([{**ham[0], "bildir": False}])[0]["bildir"] is False
+    assert ajan_faaliyet.coz([{**ham[0], "bildir": "hayır"}])[0]["bildir"] is True
+    assert ajan_faaliyet.coz([{**ham[0], "kalan_sn": 99999}])[0]["kalan_sn"] == ajan_faaliyet.KALAN_EN_COK_SN
     assert ajan_faaliyet.liste_coz([{"id": 1, "tur": "gorevli"}, {"id": 2, "tur": "raporlu"}, {"id": 9, "tur": "izinli"}], {1, 2}) == {1: "gorevli"}
 
 
@@ -178,6 +207,25 @@ def test_bildirim_metni_ve_imza():
     assert ajan_faaliyet.bildirim_metni(dersler) == (
         "10/A · 3. ders\nGörevli: 1102 Burak K.\nİzinli: 1047 Ayşe Y.\nve 2 öğrenci daha\n10/B · 3. ders\nİzinli: 2001 Deniz Ç.")
     assert ajan_faaliyet.imza(dersler) == "k1|k2"
+    assert ajan_faaliyet.ogrenci_sayisi(dersler) == 5  # 2 + "ve 2 öğrenci daha" + 1
+    assert ajan_faaliyet.kendiliginden_acilir(dersler)  # alan yok: eski sunucu, ders başı
+    assert not ajan_faaliyet.kendiliginden_acilir([{**d, "bildir": False} for d in dersler])
+
+
+def test_yuzer_dugmede_gorevli_izinli_ogesi_yalniz_liste_doluyken_en_basta():
+    from tahta_ajan import yuzer
+
+    dugme = {"acik": True, "islemler": ["kilitle", "sayac"], "kilitle_kullanilabilir": True}
+    bos = yuzer.dugme_ayari({"dugme": dugme, "faaliyet": []})
+    assert bos["faaliyet"] == 0 and [o["islem"] for o in yuzer.menu_ogeleri(bos)] == ["kilitle", "sayac"]
+    liste = [{"anahtar": "a", "sube": "10/A", "ders_no": 1, "fazla": 1, "bildir": False,
+              "ogrenciler": [{"etiket": "1047 Ayşe Y.", "tur": "gorevli"}]}]  # fmt: skip
+    dolu = yuzer.dugme_ayari({"dugme": dugme, "faaliyet": liste})
+    ogeler = yuzer.menu_ogeleri(dolu)
+    assert ogeler[0] == {"islem": "faaliyet", "etiket": "Görevli/izinli (2)", "etkin": True}
+    assert "Ayşe" not in json.dumps(dolu, ensure_ascii=False)  # menüye ad girmez, yalnız sayı
+    # Düğme kapalıysa öğe de yoktur (liste tek başına düğmeyi göstermez).
+    assert yuzer.dugme_ayari({"dugme": {"acik": False}, "faaliyet": liste})["faaliyet"] == 0
 
 
 @pytest.fixture()
@@ -202,6 +250,7 @@ def test_servis_listesi_bellekte_suresinde_kalkar_ve_diske_yazilmaz(servis, monk
     ham = [{"anahtar": "a", "sube": "10/A", "ders_no": 1, "kalan_sn": 60, "ogrenciler": [{"etiket": "1047 Ayşe Y.", "tur": "gorevli"}]}]
     servis._yanit_isle({"ayar": {"faaliyet": ham}})
     assert yayin and servis.gorunum()["faaliyet"][0]["ogrenciler"] == [{"etiket": "1047 Ayşe Y.", "tur": "gorevli"}]
+    assert servis.gorunum()["faaliyet"][0]["bildir"] is True
     sayi = len(yayin)
     servis._yanit_isle({"ayar": {"faaliyet": [{**ham[0], "kalan_sn": 50}]}})
     assert len(yayin) == sayi  # yalnız kalan süre değişti: yeniden yayın yok

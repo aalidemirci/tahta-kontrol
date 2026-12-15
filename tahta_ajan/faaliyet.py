@@ -13,7 +13,7 @@ OGRENCI_EN_COK = 12  # sunucudaki faaliyet.OGRENCI_EN_COK ile aynı (test karş�
 DERS_EN_COK = 4  # sunucudaki faaliyet.DERS_EN_COK ile aynı
 ETIKET_EN_UZUN = 40  # yoklama listesindeki etiket sınırı
 SUBE_EN_UZUN = 20
-KALAN_EN_COK_SN = 600  # sunucudaki faaliyet.PENCERE_SN
+KALAN_EN_COK_SN = 7200  # sunucudaki faaliyet.KALAN_EN_COK_SN (0.28.0: liste bütün ders boyunca gelir)
 ETIKETLER = {"gorevli": "Görevli", "izinli": "İzinli"}
 _ON_BIR_HANE = re.compile(r"\d{11}")
 
@@ -28,7 +28,10 @@ def _metin(deger, sinir: int) -> str:
 
 
 def coz(deger) -> list[dict]:
-    """[{"anahtar","sube","ders_no","kalan_sn","ogrenciler":[{"etiket","tur"}],"fazla"}]; bozuk öğe atılır."""
+    """[{"anahtar","sube","ders_no","kalan_sn","ogrenciler":[{"etiket","tur"}],"fazla","bildir"}]; bozuk öğe atılır.
+
+    `bildir` (0.28.0): bildirim kendiliğinden açılsın mı (dersin ilk 10 dk'sı). Alan yoksa (0.27.0 sunucusu listeyi
+    zaten yalnız ilk 10 dk'da gönderir) True sayılır."""
     sonuc: list[dict] = []
     for oge in deger if isinstance(deger, list) else []:
         if len(sonuc) >= DERS_EN_COK:
@@ -53,7 +56,7 @@ def coz(deger) -> list[dict]:
         fazla = oge.get("fazla")
         fazla = fazla if isinstance(fazla, int) and not isinstance(fazla, bool) and 0 < fazla < 1000 else 0
         sonuc.append({"anahtar": anahtar, "sube": sube, "ders_no": ders_no, "kalan_sn": min(float(kalan), KALAN_EN_COK_SN),
-                      "ogrenciler": ogrenciler, "fazla": fazla})  # fmt: skip
+                      "ogrenciler": ogrenciler, "fazla": fazla, "bildir": oge.get("bildir") is not False})  # fmt: skip
     return sonuc
 
 
@@ -83,3 +86,13 @@ def bildirim_metni(dersler: list[dict]) -> str:
 def imza(dersler: list[dict]) -> str:
     """Bildirimin kimliği: aynı ders saatleri için bir kez gösterilir."""
     return "|".join(sorted(d["anahtar"] for d in dersler))
+
+
+def ogrenci_sayisi(dersler: list[dict]) -> int:
+    """Yüzer düğme menüsündeki sayı: listedeki öğrenciler + "ve N öğrenci daha"."""
+    return sum(len(d.get("ogrenciler") or []) + int(d.get("fazla") or 0) for d in dersler)
+
+
+def kendiliginden_acilir(dersler: list[dict]) -> bool:
+    """Bildirim ders başında kendiliğinden açılır; ders ortasında açılan tahtada yalnız yüzer düğmeden açılır."""
+    return any(d.get("bildir", True) for d in dersler)

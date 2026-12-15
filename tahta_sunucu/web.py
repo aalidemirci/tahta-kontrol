@@ -2242,8 +2242,9 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             sonuc["deneme"] = sayac.deneme_gorunumu(b, tahta["id"], vt.simdi())
         # 0.27.0 (kural 44): faaliyet bildirimi durumdur; yalnız `faaliyet` bildiren ajana. Ayar kapalıyken boş liste
         # (mazeret tablosu okunmaz); yalnız dersin ilk 10 dakikasında ve yalnız tahtanın şubeleri için doludur.
-        if faaliyet.YETENEK in acil.yetenekler(guncel):
-            sonuc["faaliyet"] = faaliyet.ajan_gorunumu(b, guncel, vt.simdi())
+        # 0.28.0: `faaliyet_ders` bildiren ajana bütün ders boyunca (yüzer düğmeden açılır) + `bildir`.
+        if faaliyet.YETENEK in (yetenekler_ := acil.yetenekler(guncel)):
+            sonuc["faaliyet"] = faaliyet.ajan_gorunumu(b, guncel, vt.simdi(), faaliyet.DERS_YETENEGI in yetenekler_)
         # 0.22.0 (kural 39): otomatik giriş durumdur; "dokunma"da alan HİÇ gönderilmez (ajan tahtadaki ayara dokunmaz).
         # Yalnız yeteneği bildiren ajana gider; eski ajan alanı zaten yok sayardı.
         giris = otomatik_giris.ajan_gorunumu(b)

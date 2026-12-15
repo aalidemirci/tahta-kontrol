@@ -2015,6 +2015,21 @@ Akış:
 - **Kapalıyken** iki yolda da `yoklama_mazeret` tablosu okunmaz (test); yanıtta `faaliyet: []` (liste) ya da boş
   liste (bekle). Yoklama kapalıyken bildirim gitmez.
 
+**0.28.0 — yüzer düğmeden açılır, kendiliğinden kaybolmaz** (kullanıcı isteği 16.12.2026; bir tahtada denendi,
+"sorunsuz çalıştı. yalnız kaybolan bir duyuru verimli olmayabilir"). Kullanıcının kararları:
+
+- liste yüzer düğmeden **bütün ders boyunca** açılabilir: `faaliyet_ders` yeteneğini bildiren ajana sunucu listeyi ders
+  bitene kadar gönderir (`ajan_gorunumu(..., butun_ders=True)`; `kalan_sn` dersin sonuna, en çok 7200 sn); öğede
+  `bildir` yalnız dersin ilk 10 dakikasında True'dur. Eski (0.27.0) ajana eskisi gibi yalnız ilk 10 dakika gider;
+- ders başındaki bildirim **Kapat'a basılana kadar** kalır (2 dk'lık süre kalktı); ders bitince (liste boşalınca)
+  kendiliğinden kapanır.
+
+Tahtada: yüzer düğme menüsünün başında, liste doluyken "Görevli/izinli (N)" öğesi çıkar (N öğrenci sayısıdır, ad
+menüye girmez); dokununca aynı köşe bildirimi açılır. Bildirim kendiliğinden yalnız `bildir` doğruyken ve o ders saatleri
+için bir kez açılır; ders ortasında açılan ya da kilidi ders ortasında açılan tahtada yalnız düğmeden açılır. Ayrı bir
+yüzer düğme ayarı yoktur: öğe, faaliyet ayarı açık ve liste doluyken kendiliğinden çıkar; yüzer düğme bütünüyle
+kapalıysa öğe de yoktur.
+
 ## 15. Altyapı: şifreli yedek, sunucu adresleri, envanter, arıza (0.7.0)
 
 Aşama 6'nın çekirdeği (6A). Windows hizmeti 0.8.0'da geldi (K8, §15.6); ajan paketi imzası
@@ -2873,6 +2888,17 @@ kullanıcının kararı; aşağıdakiler **varsayıldı**):
 197. **Öğrenci adı** yoklama listesinin maskesiyle yazılır (ayrı bir maske ayarı yok). **Varsayıldı.**
 198. **Etiket yalnız "var" durumda** görünür; öğretmen "yok" işaretlerse "YOK" yazar (mazeret katmanı ayrıdır,
     kural 35). **Varsayıldı.**
+
+0.28.0 yüzer düğmeden görevli/izinli (kullanıcı isteği 16.12.2026; bütün ders boyunca ve "Kapatılana kadar kalsın"
+kullanıcının kararı; aşağıdakiler **varsayıldı**):
+
+199. **Menü öğesi** yalnız liste doluyken ve menünün EN BAŞINDA çıkar; etiketi "Görevli/izinli (N)", N öğrenci
+    sayısıdır ("ve N öğrenci daha" dahil). **Varsayıldı.**
+200. **Ayrı düğme ayarı yok:** öğe Ayarlar › Tahtadaki yüzer düğme'de işaretlenmez; yüzer düğme kapalıysa (ya da hiç
+    işlem seçilmemişse) öğe de yoktur. **Varsayıldı.**
+201. **Kendiliğinden açılma** yalnız dersin ilk 10 dakikasında; ders ortasında açılan/kilidi açılan tahtada bildirim
+    kendiliğinden çıkmaz, düğmeden açılır. **Varsayıldı.**
+202. **Ders sonunda** bildirim açık kalmaz (liste boşalınca kapanır); teneffüste menüde öğe yoktur. **Varsayıldı.**
 
 Altyapı (0.7.0 ve 6B):
 

@@ -33,6 +33,7 @@ import sys
 import time
 
 from .ekran import ekran_olcegi, olcekle, olcekli_stil
+from .faaliyet import ogrenci_sayisi as faaliyet_sayisi
 
 # 1920x1080 ölçüleri
 DUGME_CAP = 60  # düğmenin eni ve boyu
@@ -57,6 +58,7 @@ ETIKETLER = {
 }
 SURE_SECENEKLERI = (10, 20, 30, 40, 60, 90)  # tahta_ajan.sayac.TAHTA_HAZIR_DK ile aynı (test eşler)
 KILITLE_KODSUZ = "Kilitle (kilit kodu belirlenmemiş)"
+FAALIYET_ETIKETI = "Görevli/izinli"  # 0.28.0: o anki dersin görevli/izinli öğrencileri (köşe bildirimini açar)
 ONAYLI = ("kapat", "yeniden_baslat")
 GERI_SAYIM_BASLIK = {"kapat": "Tahta kapatılacak", "yeniden_baslat": "Tahta yeniden başlatılacak"}
 
@@ -99,12 +101,19 @@ ILETI_SERVIS_YOK = "Tahta servisine ulaşılamıyor; işlem yapılmadı."
 
 
 def dugme_ayari(durum: dict | None) -> dict:
-    """Servisin durum iletisindeki `dugme` alanı; yoksa ya da bozuksa kapalı."""
+    """Servisin durum iletisindeki `dugme` alanı; yoksa ya da bozuksa kapalı.
+
+    `faaliyet` (0.28.0): o anki dersin görevli/izinli öğrenci sayısı (servisin `faaliyet` listesinden); 0 değilse
+    menünün başında "Görevli/izinli (N)" öğesi çıkar. Ayrı bir düğme ayarı yoktur: liste yalnız Ayarlar › Ders
+    yoklaması › Görevli ve izinli öğrenciler açıkken gelir."""
     d = (durum or {}).get("dugme")
     if not isinstance(d, dict) or d.get("acik") is not True:
-        return {"acik": False, "islemler": [], "kilitle_kullanilabilir": False}
+        return {"acik": False, "islemler": [], "kilitle_kullanilabilir": False, "faaliyet": 0}
     islemler = [i for i in d.get("islemler") or [] if i in ETIKETLER]
-    return {"acik": bool(islemler), "islemler": islemler, "kilitle_kullanilabilir": bool(d.get("kilitle_kullanilabilir"))}
+    liste = (durum or {}).get("faaliyet")
+    sayi = faaliyet_sayisi(liste if isinstance(liste, list) else [])
+    return {"acik": bool(islemler), "islemler": islemler, "kilitle_kullanilabilir": bool(d.get("kilitle_kullanilabilir")),
+            "faaliyet": sayi}  # fmt: skip
 
 
 def gorunur_mu(durum: dict | None, ana_gorunur: bool) -> bool:
@@ -119,8 +128,11 @@ def gorunur_mu(durum: dict | None, ana_gorunur: bool) -> bool:
 
 
 def menu_ogeleri(ayar_: dict) -> list[dict]:
-    """Menü düğmeleri: [{"islem","etiket","etkin"}] sunucunun sırasıyla. Kilit kodu yoksa Kilitle soluk."""
+    """Menü düğmeleri: [{"islem","etiket","etkin"}] sunucunun sırasıyla. Kilit kodu yoksa Kilitle soluk.
+    Görevli/izinli öğrenci varsa (0.28.0) onların öğesi en baştadır."""
     ogeler = []
+    if ayar_.get("faaliyet"):
+        ogeler.append({"islem": "faaliyet", "etiket": f"{FAALIYET_ETIKETI} ({ayar_['faaliyet']})", "etkin": True})
     for islem in ayar_.get("islemler") or []:
         if islem not in ETIKETLER:
             continue
@@ -552,6 +564,11 @@ def kur(ekran):
                 self.ekran.baglanti.gonder({"tur": "yoklama_ac"})
             elif islem == "sayac":
                 self._sure_sec()
+            elif islem == "faaliyet":
+                self.menu_kapat()
+                bildirim = getattr(self.ekran, "faaliyet_bildirim", None)
+                if bildirim is not None:
+                    bildirim.ac()
 
         def _sure_sec(self):
             """Süre sayacı (0.26.0): hazır sürelerden biri seçilince servis tam ekran sayacı başlatır."""

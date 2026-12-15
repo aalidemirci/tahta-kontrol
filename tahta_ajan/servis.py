@@ -51,7 +51,7 @@ LOGO_YENIDEN_DENEME_SN = 60
 YETENEKLER = [
     "acil", "duyuru_id", "program_kilidi", "sinav", "yoklama", "adres_listesi", "envanter", "ariza", "temizlik",
     "dugme", "acilis_kilidi", "usb_anahtar", "gun_programi", "yoklama_gec", "otomatik_giris", "etap_guncelleme",
-    "gun_programi_ogretmen", "duyuru_bicim", "duran_duyuru", "sayac", "faaliyet",
+    "gun_programi_ogretmen", "duyuru_bicim", "duran_duyuru", "sayac", "faaliyet", "faaliyet_ders",
 ]  # fmt: skip
 # Otomatik giriş (0.22.0, kural 39): sunucu `ayar.otomatik_giris = {"hesap": "ogretmen" | None}` gönderir; alan yoksa
 # tahtadaki ayara dokunulmaz. İstek değişince hemen, değişmese de en geç bu kadar saniyede bir yeniden uygulanır
@@ -1821,7 +1821,7 @@ class Servis:
             return []
         simdi = time.monotonic()
         return [{"anahtar": d["anahtar"], "sube": d["sube"], "ders_no": d["ders_no"], "fazla": d["fazla"],
-                 "ogrenciler": [dict(o) for o in d["ogrenciler"]]}
+                 "bildir": d["bildir"], "ogrenciler": [dict(o) for o in d["ogrenciler"]]}
                 for d in self.faaliyet if d["bitis"] > simdi]  # fmt: skip
 
     def _faaliyet_isle(self, ham) -> bool:

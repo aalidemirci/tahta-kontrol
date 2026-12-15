@@ -53,6 +53,7 @@ from datetime import date
 from . import __version__, ayar, bicim, ekran_gunlugu, sayac, sistem, usb_anahtar
 from .faaliyet import bildirim_metni as faaliyet_bildirim_metni
 from .faaliyet import imza as faaliyet_imzasi
+from .faaliyet import kendiliginden_acilir as faaliyet_kendiliginden
 from .yoklama import SAYFA_BOYU as YOKLAMA_SAYFA_BOYU
 from .yoklama import sayfa_dilimi as yoklama_sayfa_dilimi
 from .yoklama import sonraki_durum
@@ -656,9 +657,9 @@ def usb_bildirim_yoklama_dugmesi(usb) -> bool:
 
 
 # ---- faaliyet bildirimi (0.27.0, kural 44; saf, test edilir) ---------------------------------------
-# Ders başında "9/A · 3. ders · Bu derste sınıfta olmayanlar / Görevli: 123 Ayşe Y." köşede 2 dk; dersi kesmez, odak
-# çalmaz. Kilitliyken ya da tam ekran sayfa açıkken bekler (sunucu listeyi dersin ilk 10 dk'sında gönderir).
-FAALIYET_BILDIRIM_SN = 120
+# Ders başında "9/A · 3. ders · Bu derste sınıfta olmayanlar / Görevli: 123 Ayşe Y." köşede; dersi kesmez, odak
+# çalmaz. Kilitliyken ya da tam ekran sayfa açıkken bekler. 0.28.0 (kullanıcı isteği 16.12.2026): kendiliğinden
+# kaybolmaz, öğretmen "Kapat"a basana ya da ders bitene kadar durur; kapatılınca yüzer düğmeden yeniden açılır.
 FAALIYET_BILDIRIM_STIL = b"""
 #fb-kutu { min-width: 640px; padding: 24px; border-radius: 16px; border-width: 2px; border-style: solid; }
 #fb-kutu label { font-size: 28px; }
@@ -3470,8 +3471,6 @@ def calistir() -> int:
                     self._ciz()
             if getattr(self, "usb_bildirim", None) is not None:
                 self.usb_bildirim.saniye()
-            if getattr(self, "faaliyet_bildirim", None) is not None:
-                self.faaliyet_bildirim.saniye()
             if self.gozetmen_kod_acik and time.time() - self.gozetmen_dokunma > GOZETMEN_KOD_ZAMAN_ASIMI_SN:
                 self._gozetmen_vazgec()
             if self.gorunur:
@@ -3849,15 +3848,17 @@ def calistir() -> int:
             self.ekran.baglanti.gonder({"tur": "usb_bildirim_kapat", "bildirim_no": self.gosterilen_no})
 
     class FaaliyetBildirimi:
-        """Ders başında görevli/izinli öğrenciler (0.27.0): odak çalmayan küçük pencere, sağ üst köşe, [Kapat].
+        """Görevli/izinli öğrenciler (0.27.0): odak çalmayan küçük pencere, sağ üst köşe, [Kapat].
 
-        Aynı ders saatleri (imza) için bir kez, FAALIYET_BILDIRIM_SN gösterilir; gösterilemiyorsa (kilit, tam ekran
-        sayfa) liste sunucudan gelmeye devam ettiği sürece bekler. Liste boşalınca hemen kapanır."""
+        0.28.0: aynı ders saatleri (imza) için ders başında (`bildir`) bir kez KENDİLİĞİNDEN açılır ve "Kapat"a
+        basılana kadar durur; yüzer düğmenin "Görevli/izinli" öğesi `ac()` ile yeniden açar. Gösterilemiyorsa (kilit,
+        tam ekran sayfa) bekler; liste boşalınca (ders bitti) kapanır ve istek düşer."""
 
         def __init__(self, ekran):
             self.ekran = ekran
-            self.gosterilen = ""
-            self.bitis = 0.0
+            self.gosterilen = ""  # kendiliğinden açılışı tüketilmiş imza
+            self.istenen = False  # görünmeli mi (kendiliğinden ya da yüzer düğmeden açıldı, Kapat'a basılmadı)
+            self.son_durum, self.son_ana = None, True
             self.acik = False
             self.olcek = None
             gdk_ekran = Gdk.Screen.get_default()
@@ -3924,22 +3925,24 @@ def calistir() -> int:
             self.pencere.move(x, y)
 
         def guncelle(self, durum, ana_gorunur):
+            self.son_durum, self.son_ana = durum, ana_gorunur
             dersler = (durum or {}).get("faaliyet") or []
             if not dersler:
+                self.istenen = False
                 self.gizle()
                 return
             if not faaliyet_bildirim_gosterilir(durum, ana_gorunur):
-                self.gizle()  # tüketilmez: kilit açılınca ya da sayfa kapanınca gösterilir
+                self.gizle()  # tüketilmez: kilit açılınca ya da sayfa kapanınca (ders başındaysa) gösterilir
                 return
             imza = faaliyet_imzasi(dersler)
             if imza != self.gosterilen:
-                self.gosterilen, self.bitis = imza, time.monotonic() + FAALIYET_BILDIRIM_SN
-            if time.monotonic() >= self.bitis:
+                self.gosterilen = imza
+                self.istenen = faaliyet_kendiliginden(dersler)  # ders ortasında açılan tahtada kendiliğinden açılmaz
+            if not self.istenen:
                 self.gizle()
                 return
-            satirlar = faaliyet_bildirim_metni(dersler).split("\n")
             self.baslik.set_text("Bu derste sınıfta olmayanlar")
-            self.metin.set_text("\n".join(satirlar))
+            self.metin.set_text(faaliyet_bildirim_metni(dersler))
             if not self.acik:
                 self.kutu.show_all()
                 self.pencere.show()
@@ -3947,13 +3950,16 @@ def calistir() -> int:
             self.pencere.resize(1, 1)
             self._yerlestir()
 
-        def saniye(self):
-            if self.acik and time.monotonic() >= self.bitis:
-                self.gizle()
+        def ac(self):
+            """Yüzer düğmeden: liste varsa bildirimi yeniden açar (Kapat'a basılana kadar)."""
+            if (self.son_durum or {}).get("faaliyet"):
+                self.gosterilen = faaliyet_imzasi(self.son_durum["faaliyet"])
+                self.istenen = True
+                self.guncelle(self.son_durum, self.son_ana)
 
         def gizle(self, tuket=False):
             if tuket:
-                self.bitis = 0.0
+                self.istenen = False
             if self.acik:
                 self.pencere.hide()
             self.acik = False
