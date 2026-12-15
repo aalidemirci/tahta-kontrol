@@ -7,7 +7,7 @@
     "Etiket YALNIZ sunucuda üretilir (tahta_sunucu/maske.py); ajan etiketi olduğu gibi gösterir, kendisi kısaltmaz, sıralamaz. Ajan yalnız 'etiket_ayirma' kuralıyla numarayı üst satıra alır.",
     "Sunucu ogrenciler listesini okul numarası sırasıyla gönderir (sayısal; numarasız öğrenci sonda); ajan sırayı korur.",
     "Ajan bilinmeyen alanı yok sayar, eksik alanda düşmez (eski sunucu). Sunucu yanıtlarının anahtar kümesi yeteneğe göre DEĞİŞMEZ; yalnız değerler değişir.",
-    "Yanıtlarda ders adı, öğretmen adı, tam soyad, T.C. kimlik no, mazeret, geçmiş gün YOKTUR. oneri.ders_adi her zaman \"\", oneri.ogretmen her zaman null.",
+    "Yanıtlarda ders adı, öğretmen adı, tam soyad, T.C. kimlik no, mazeret türü/dayanağı/tarihi, geçmiş gün YOKTUR. Tek istisna /liste yanıtının 'faaliyet' alanıdır (0.27.0, kural 44): ayar açıksa o ders saatini kapsayan mazeret yalnız 'gorevli' ya da 'izinli' etiketiyle [{id, tur}] gider; ayar kapalıyken []. oneri.ders_adi her zaman \"\", oneri.ogretmen her zaman null.",
     "oneri.sube her zaman tahtanın önerisidir (istekteki şubeden bağımsız); oneri.ders_no ve oneri.ders_adaylari istekte şube varsa O şubenin, yoksa oneri.sube'nin dersidir (0.13.1 ile aynı anlam).",
     "PIN'siz /ajan/yoklama/oneri yanıtı hiçbir öğretmene bağlı değildir; öğretmen programından gelen bilgi yalnız /baslat ve /ajan/usb/yoklama yanıtındadır.",
     "Yeni alanların hiçbiri (gec, subeler_once, oneri, ders_adaylari, simdiki_ders_no) ajanda durum.json'a, günlüğe, tanılamaya yazılmaz.",
@@ -271,7 +271,7 @@
     },
     "/ajan/yoklama/liste": {
       "aciklama": "İstek {belirtec, sube, ders_no}. ogrenciler okul no sırasıyla. yok ve gec o ders saatinin GEÇERLİ durumudur (en son kaydedilen kayıt + ondan eski olmayan panel düzeltmesi; kaydet tam durumu yazdığı için düzeltmeden sonra kaydedilen yoklama geçerlidir; kimin kaydı olduğu yanıtta yok); bir id ikisinde birden olamaz. gec_secilebilir: seçilen ders, şubenin devresinin o günkü İLK dersi mi (devre bulunamadıysa ders_no == 1). Yeteneksiz ajana gec yine gider (yok sayar) ve geç öğrencinin etiketi ' (geç)' ekiyle gider. 'ileti' anahtarı yalnız liste boşken vardır.",
-      "yanit_anahtarlari": ["sube", "ders_no", "ders_adi", "ogrenciler", "yok", "gec", "gec_secilebilir", "baska_yoklama", "kalan_sn", "mevcut"],
+      "yanit_anahtarlari": ["sube", "ders_no", "ders_adi", "ogrenciler", "yok", "gec", "gec_secilebilir", "baska_yoklama", "kalan_sn", "mevcut", "faaliyet"],
       "istege_bagli_anahtarlar": ["ileti"],
       "ogrenci_anahtarlari": ["id", "etiket"],
       "ornekler": {
@@ -294,7 +294,8 @@
             "gec_secilebilir": true,
             "baska_yoklama": false,
             "kalan_sn": 455,
-            "mevcut": 5
+            "mevcut": 5,
+            "faaliyet": []
           }
         },
         "ucuncu_ders": {
@@ -316,7 +317,8 @@
             "gec_secilebilir": false,
             "baska_yoklama": true,
             "kalan_sn": 455,
-            "mevcut": 5
+            "mevcut": 5,
+            "faaliyet": [{"id": 12, "tur": "gorevli"}, {"id": 13, "tur": "izinli"}]
           }
         },
         "ilk_ders_yeteneksiz_ajana": {
@@ -338,7 +340,8 @@
             "gec_secilebilir": true,
             "baska_yoklama": false,
             "kalan_sn": 455,
-            "mevcut": 5
+            "mevcut": 5,
+            "faaliyet": []
           }
         }
       }

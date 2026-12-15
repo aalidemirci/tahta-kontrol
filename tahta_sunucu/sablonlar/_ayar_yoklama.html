@@ -44,4 +44,29 @@
   </form>
 </section>
 
+{# 0.27.0 (kural 44): ayrı form, yalnız `faaliyet_bildirimi` yazar; `fb_formu` nöbetçidir (işaretsiz kutu tuzağı). #}
+<section class="kutu ayar-kart" id="faaliyet" aria-labelledby="faaliyet-baslik">
+  <div class="kutu-bas">
+    <h2 id="faaliyet-baslik">Görevli ve izinli öğrenciler</h2>
+    <span class="rozet" data-durum="{{ 'tamam' if faaliyet_acik else 'cevrimdisi' }}">{{ 'Açık' if faaliyet_acik else 'Kapalı' }}</span>
+  </div>
+  {{ ileti('faaliyet') }}
+  <p class="not">Açıkken <a href="/yoklama/mazeret">Mazeret ve izin</a>'de kaydı olan öğrenci, kaydın kapsadığı ders saatinde
+    sınıfının tahtasında görünür: ders başında 2 dakika köşede küçük bir bildirim (“9/A · 3. ders · Görevli: 123 Ayşe Y.”)
+    ve yoklama listesinde öğrencinin yanında etiket. Öğretmen öğrencinin nerede olduğunu merak etmez.</p>
+  <p class="not">Tahtada yalnız iki etiket vardır: <strong>Görevli</strong> (görevli kaydı) ve <strong>İzinli</strong> (izinli,
+    raporlu, mazeretli). Rapor, dayanak, tarih aralığı ve kaydı giren tahtaya gitmez. Öğrenci adı yoklama listesindeki
+    biçimle yazılır.</p>
+  {% if faaliyet_eski %}<p class="bant uyari" role="note"><svg class="simge" aria-hidden="true"><use href="#s-bilgi"/></svg>{{ faaliyet_eski }} tahtada ajan güncellenmeli; güncellenmeyen tahtada görünmez.</p>{% endif %}
+  <form method="post" action="/ayarlar" data-kirli-izle>
+    <input type="hidden" name="bolum" value="faaliyet">
+    <input type="hidden" name="fb_formu" value="1">
+    <div class="ayar-satir">
+      <div class="ayar-etiket"><label for="fb_acik">Tahtada göster</label><p class="not">Ders yoklaması kapalıyken görünmez.</p></div>
+      <div class="ayar-denetim"><input type="checkbox" name="fb_acik" value="1" {% if faaliyet_acik %}checked{% endif %} id="fb_acik" class="anahtar"></div>
+    </div>
+    {{ kaydet_cubugu('Kaydet') }}
+  </form>
+</section>
+
 <p class="ilgili">İlgili: <a href="/ogrenciler">Öğrenci listesi</a> · <a href="/ogretmenler">Öğretmenler ve PIN</a> · <a href="/ayarlar/usb">USB anahtar</a> · <a href="/yoklama">Yoklama</a></p>

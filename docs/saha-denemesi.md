@@ -247,6 +247,21 @@ olsun. Künyede saati 15–20 dk sonraya alın.
 | Y1 | Kilidi açık tahtada panelden "Ajanı güncelle"; 1 dk sonra yüzer düğmeye dokun | Menü açılır | |
 | Y2 | Y1'de donarsa, yeniden başlatmadan `tail -n 80 ~/.cache/tahta-kontrol/ekran.log` ve `ps -eo pid,lstart,args \| grep "tahta_ajan ekran"` | Çıktı saklanır (kişi verisi yok) | |
 | Y3 | Donma 10 sn sonra kendiliğinden geçiyor mu? | Günlükte `yuzer_takili_basis` | |
+
+### 4.6 Görevli ve izinli öğrenciler (0.27.0)
+
+Hazırlık: Ayarlar › Ders yoklaması'nda yoklama açık ve "Görevli ve izinli öğrenciler" açık; deneme öğrencisine Yoklama ›
+Mazeret ve izin'den bugün için bir "görevli", bir başkasına "raporlu" kayıt.
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| F1 | Ders başlarken kilidi açık tahtada bekle | Sağ üstte "Bu derste sınıfta olmayanlar", şube · ders, "Görevli: …", "İzinli: …" (raporlu "İzinli" görünür); 2 dk sonra kalkar | |
+| F2 | F1'de Kapat'a dokun | Kapanır; aynı derste yeniden çıkmaz; ders sürer, odak kaymaz | |
+| F3 | Ders başında tahta kilitli; kilidi 5. dakikada aç | Bildirim kilit açılınca çıkar | |
+| F4 | Yoklama al | Öğrencilerin düğmesinde GÖREVLİ / İZİNLİ; birine dokununca YOK olur | |
+| F5 | Yüzer düğme sağ üstteyse | Bildirim düğmenin altında, üst üste binmez | |
+| F6 | Ayarı kapat, sonraki ders başı | Bildirim yok, listede etiket yok | |
+| F7 | `journalctl -u tahta-ajan`, `/var/lib/tahta-kontrol/durum.json`, `~/.cache/tahta-kontrol/ekran.log` | Öğrenci adı yok | |
 | S11 | Sınav sırasında sunucu programını kapatın | Sayaç sürer; 90 sn sonra "Kilidi aç" çıkar; basınca ekran kalkar; sunucu açılınca sınav ekranı geri gelir | |
 | S12 | Sınav sırasında panelden bir tahtaya duyuru | Ek onay ister; duyuru sınav ekranının üstünde görünür, kapatılınca sınav ekranı döner | |
 | S13 | **Sınav kipini kaldır** (bir salonda) | O tahta sınav ekranından çıkar; alttaki kilit durumu görünür | |

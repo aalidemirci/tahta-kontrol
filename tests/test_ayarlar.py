@@ -370,7 +370,8 @@ BEKLENEN_FORMLAR = {
         ("/ayarlar", "temizlik", {"bolum", "tm_etkin", "tm_zaman", "tm_saat"}),
     ],
     "yuzer": [("/ayarlar", "dugme", {"bolum", "dg_acik", *(f"dg_{k}" for k in dugme.ISLEMLER)})],
-    "yoklama": [("/ayarlar", "yoklama", {"bolum", "yk_etkin", "yk_maske", "yk_oturum_dk", "yk_bosta_dk"})],
+    "yoklama": [("/ayarlar", "yoklama", {"bolum", "yk_etkin", "yk_maske", "yk_oturum_dk", "yk_bosta_dk"}),
+                ("/ayarlar", "faaliyet", {"bolum", "fb_acik", "fb_formu"})],  # 0.27.0: ayrı form, nöbetçili
     "usb": [("/ayarlar", "usb_anahtar", {"bolum", "ua_etkin", "ua_kilit_acar", "ua_pin_idare", "ua_pin_ogretmen", "ua_baskan",
                                           "ua_pin_baskan", "ua_baskan_formu"})],  # 0.21.0: başkan kutuları ve nöbetçisi aynı formda
     "sinav": [("/ayarlar", "sinav", {"bolum", "sinav_kurallari", "eylem"})],
@@ -491,9 +492,9 @@ def test_hicbir_alan_adi_kaybolmadi(okul):
     assert 'data-onay="kilit_kodu_sil"' in ayar_sayfasi(okul, "kilit")
     assert re.search(r'kilit_kodu_sil:\s*\{\s*ad: "kilit_kodu_sil", deger: "1"', BETIK)
     # Fazladan gelen alanlar: `donus` (yedek formlarının dönüş adresi), 0.21.0'ın sınıf başkanı kutuları ve nöbetçisi,
-    # 0.22.0'ın otomatik giriş radyosu, 0.24.0'ın "kilit ekranında öğretmen adı" radyosu.
+    # 0.22.0'ın otomatik giriş radyosu, 0.24.0'ın "kilit ekranında öğretmen adı" radyosu, 0.27.0'ın faaliyet kutusu ve nöbetçisi.
     fazla = {ad for uc, ad in yeni - eski if uc != "/ayarlar" or ad != "ara"}
-    assert fazla == {"donus", "ua_baskan", "ua_pin_baskan", "ua_baskan_formu", "og_kip", "ko_kip"}, fazla
+    assert fazla == {"donus", "ua_baskan", "ua_pin_baskan", "ua_baskan_formu", "og_kip", "ko_kip", "fb_acik", "fb_formu"}, fazla
 
 
 # §4'te kalın/uyarı sayılan cümleler: ilgili sayfada geçer ve kapalı <details> içinde DEĞİLDİR.
@@ -646,7 +647,7 @@ def test_kirli_izlenen_formlarda_kaydet_dugmesi_ve_js_siz_calisir(okul):
         # JS'siz: durum yazıları gizli gelir, yalnız Kaydet görünür.
         assert html.count('<span class="kc-yok" hidden>') == html.count('<div class="kaydet-cubugu">')
         assert html.count('<span class="kc-var" role="status" hidden>') == html.count('<div class="kaydet-cubugu">')
-    assert izlenen == 16  # 0.22.0: otomatik giriş kartı; 0.24.0: kilit ekranında öğretmen adı kartı
+    assert izlenen == 17  # 0.22.0: otomatik giriş kartı; 0.24.0: kilit ekranında öğretmen adı kartı; 0.27.0: faaliyet
     assert "data-kirli-izle" not in okul.get(SABLON_SAYFASI).text
 
 

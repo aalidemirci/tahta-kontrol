@@ -37,6 +37,7 @@ from . import (
     dugme,
     duyuru,
     etap_guncelleme,
+    faaliyet,
     guncelleme,
     guvenlik,
     hedef,
@@ -1476,7 +1477,8 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
                 "dugme_kilit_kodu_yok": not kilit_kodu_var,
             }
         if anahtar == "yoklama":
-            return panel_yoklama.ayar_baglami(b)
+            return {**panel_yoklama.ayar_baglami(b), "faaliyet_acik": faaliyet.ayar_al(b),
+                    "faaliyet_eski": eski_ajan_sayisi(b, faaliyet.yetenekli)}
         if anahtar == "usb":
             return panel_usb.ayar_baglami(b)
         if anahtar == "sinav":
@@ -1604,6 +1606,33 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             vt.kayit_dus(b, k["ad"], "Sınav kuralları kaydedildi", f"{len(metin_)} karakter" if metin_ else "varsayılan metin", ip)
         onayli_tahtalari_uyandir()
         return yonlendir(adres, "Sınav kuralları kaydedildi." if metin_ else "Sınav kuralları varsayılan metne döndürüldü.")
+
+    def faaliyet_kaydet(k, form, ip: str):
+        """Ayarlar › Ders yoklaması › Görevli ve izinli öğrenciler (bolum=faaliyet, 0.27.0, kural 44).
+
+        Yalnız `faaliyet_bildirimi` yazılır; nöbetçi (`fb_formu`) yoksa hiçbir şey yazılmaz. Tahtalar uyandırılır."""
+        adres = "/ayarlar/yoklama?yer=faaliyet#ileti"
+        try:
+            yeni = faaliyet.ayar_coz(form)
+        except ValueError as hata:
+            return yonlendir(adres, str(hata), hata=True)
+        with vt.islem() as b:
+            if yeni == faaliyet.ayar_al(b):
+                return yonlendir(adres, "Görevli ve izinli öğrenci ayarı değişmedi.")
+            vt.ayar_yaz(b, faaliyet.AYAR_ANAHTARI, yeni)
+            vt.kayit_dus(b, k["ad"], faaliyet.ISLEM_ADI, faaliyet.ozet(yeni), ip)
+            eski = eski_ajan_sayisi(b, faaliyet.yetenekli)
+            yoklama_acik = yoklama_mod.etkin(b)
+        onayli_tahtalari_uyandir()
+        if not yeni:
+            return yonlendir(adres, "Kaydedildi: görevli ve izinli öğrenciler tahtada gösterilmez.")
+        mesaj = ("Kaydedildi: mazeret ve izin kaydı olan öğrenciler ders başında sınıfın tahtasında köşe bildirimiyle "
+                 "ve yoklama listesinde \u201cGörevli\u201d ya da \u201cİzinli\u201d olarak görünür.")
+        if not yoklama_acik:
+            mesaj += " Ders yoklaması kapalı olduğu için şu an tahtalarda bir şey görünmez."
+        if eski:
+            mesaj += f" {eski} tahtada ajan güncellenmeli; güncellenmeyen tahtada görünmez."
+        return yonlendir(adres, mesaj)
 
     def yoklama_ayarlarini_kaydet(k, form, ip: str):
         """Ayarlar › Ders yoklaması (bolum=yoklama): yalnız `yoklama` anahtarı yazılır."""
@@ -1978,6 +2007,8 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             return yoklama_ayarlarini_kaydet(k, form, istemci_ip(istek))
         if bolum == "adresler":
             return adresleri_kaydet(istek, k, form, istemci_ip(istek))
+        if bolum == "faaliyet":
+            return faaliyet_kaydet(k, form, istemci_ip(istek))
         if bolum == "saklama":
             return saklama_kaydet(istek, k, form, istemci_ip(istek))
         if bolum == "temizlik":
@@ -2209,6 +2240,10 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         if sayac.YETENEK in acil.yetenekler(guncel):
             sonuc["sayaclar"] = sayac.gun_gorunumu(b, tahta["id"], vt.simdi())
             sonuc["deneme"] = sayac.deneme_gorunumu(b, tahta["id"], vt.simdi())
+        # 0.27.0 (kural 44): faaliyet bildirimi durumdur; yalnız `faaliyet` bildiren ajana. Ayar kapalıyken boş liste
+        # (mazeret tablosu okunmaz); yalnız dersin ilk 10 dakikasında ve yalnız tahtanın şubeleri için doludur.
+        if faaliyet.YETENEK in acil.yetenekler(guncel):
+            sonuc["faaliyet"] = faaliyet.ajan_gorunumu(b, guncel, vt.simdi())
         # 0.22.0 (kural 39): otomatik giriş durumdur; "dokunma"da alan HİÇ gönderilmez (ajan tahtadaki ayara dokunmaz).
         # Yalnız yeteneği bildiren ajana gider; eski ajan alanı zaten yok sayardı.
         giris = otomatik_giris.ajan_gorunumu(b)

@@ -19,7 +19,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from starlette.datastructures import UploadFile
 
-from . import acil, eokul, maske, metin, ogretmen_aktar, panel_defter, sinav, usb_anahtar, vt
+from . import acil, eokul, faaliyet, maske, metin, ogretmen_aktar, panel_defter, sinav, usb_anahtar, vt
 from . import yoklama as yk
 from .panel_program import bellekte_form, govde_uzunlugu
 
@@ -747,7 +747,8 @@ def kaydet(uygulama, y) -> None:
             gecerli = {o["id"] for o in ogrenciler}
             ogretmen_id = oturum["ogretmen_id"] if oturum["tur"] == "ogretmen" else None  # idare oturumu öğretmensizdir
             # Ders saatinin GEÇERLİ durumu (en son kaydedilen kayıt + panel düzeltmesi); kimin kaydı olduğu yanıtta yok.
-            # Mazeret bu yanıtı değiştirmez (tahtaya mazeret, geçmiş gün ve tür gitmez).
+            # Mazeret yoklama durumunu değiştirmez; tür ve geçmiş gün tahtaya gitmez. 0.27.0 (kural 44): ayar açıksa
+            # bu ders saatini kapsayan mazeret yalnız "gorevli" | "izinli" etiketiyle `faaliyet`'te gider.
             yok_k, gec_k, _alindi = yk.gecerli_durum(b, tarih, sube, ders_no)
             gec_sec = yk.gec_secilebilir(b, gun, sube, ders_no)
             yok = sorted(yok_k & gecerli)
@@ -756,8 +757,10 @@ def kaydet(uygulama, y) -> None:
             liste = [{"id": o["id"], "etiket": maske.gec_ekli(etiketler[o["id"]]) if eski_ajan and o["id"] in gec else etiketler[o["id"]]}
                      for o in ogrenciler]  # fmt: skip
             baska = yk.baska_yoklama_var(b, tarih, sube, ders_no, ogretmen_id, yk.oturum_kaynagi(oturum))
+            faaliyet_ = faaliyet.liste_turleri(b, ogrenciler, tarih, sube, ders_no)
         yanit = {"sube": sube, "ders_no": ders_no, "ders_adi": "", "ogrenciler": liste, "yok": yok, "gec": gec,
-                 "gec_secilebilir": gec_sec, "baska_yoklama": baska, "kalan_sn": oturum["bitis"] - an, "mevcut": len(liste)}  # fmt: skip
+                 "gec_secilebilir": gec_sec, "baska_yoklama": baska, "kalan_sn": oturum["bitis"] - an, "mevcut": len(liste),
+                 "faaliyet": faaliyet_}  # fmt: skip
         if not liste:
             yanit["ileti"] = yk.ILETI_LISTE_YOK
         return yanit

@@ -1985,6 +1985,36 @@ Yerleşim: sunucu `usb_anahtar.py` (şube anahtarı, `BekleyenPaket`, `paket_zip
 (üretim, pusula, `/ajan/usb/*` başkan dalı), `yoklama.py` (`baskan_denetle`, `oturum_kaynagi`),
 `yoklama_defter.py` (defterde işaret), şablon `usb_baskan_pusula.html`.
 
+### 14.4 Görevli ve izinli öğrenciler tahtada (0.27.0, kural 44)
+
+İstek (kullanıcı 15.12.2026): faaliyet için izin verilen öğrenciler sınıfın tahtasında görünsün; öğretmen ders başında
+öğrencinin nerede olduğunu merak etmesin. Kullanıcının kararları:
+
+- "öğrencinin hangi sürelerde faaliyette olduğu tahtada görünebilir; özel nitelikli bir kişisel veri değil. zaten
+  yoklamada isimler duyuluyor." Bu, kural 35'teki "mazeret tahtaya gitmez" hükmünün bilinçli istisnasıdır;
+- "okul saatindeyken dersten hangi mazeretle ayrılan olursa olsun görevli ya da izinli olarak görünsün": tahtada yalnız
+  iki etiket vardır. `gorevli` → "Görevli"; `izinli`, `raporlu`, `mazeretli` → "İzinli". Rapor (sağlık verisi)
+  tahtada izinden ayırt edilmez;
+- gösterim: ders başında köşe bildirimi + yoklama listesinde etiket;
+- ayar vardır, varsayılan kapalıdır (Ayarlar › Ders yoklaması › Görevli ve izinli öğrenciler).
+
+Akış:
+
+- **Köşe bildirimi** durumdur (`ayar.faaliyet`, `faaliyet.ajan_gorunumu`): her `/ajan/bekle` yanıtında, tahtanın
+  şubeleri (`tahta.subeler` + derslik programındaki şimdiki şube) için o anki dersin ilk 10 dakikasında, o ders saatini
+  kapsayan geçerli mazeret kaydı olan öğrenciler gider. Öğe: şube, ders no, kalan süre, en çok 12 öğrenci (etiket +
+  tür) ve "ve N öğrenci daha"; en çok 4 ders. Ajan listeyi yalnız belleğinde tutar ve kalan süreyle kaldırır.
+  Ekran yardımcısı sağ üst köşede 2 dk gösterir, Kapat'la kapanır, odak çalmaz; aynı ders saatleri için bir kez.
+  Kilitliyken, tam ekran sayfa (kilit, duyuru, yoklama, sınav, acil) açıkken bekler; ders başının 10 dakikası
+  içinde açılırsa gösterilir.
+- **Yoklama listesi:** `/ajan/yoklama/liste` yanıtının `faaliyet` alanı `[{id, tur}]`dır. "Var" durumdaki öğrencinin
+  düğmesinde "GÖREVLİ" / "İZİNLİ" yazar (mavi zemin); öğretmen yine "yok" işaretleyebilir, o zaman "YOK" yazar.
+  Etiket yoklama durumunu, kaydı, şube defterini değiştirmez.
+- **Ad biçimi:** yoklama listesinin maskesi (`maske.sinif_etiketleri`, Ayarlar › Ders yoklaması); tam soyad ve T.C. yok.
+- **Gitmeyenler:** mazeret türü (raporlu/mazeretli), dayanak, tarih aralığı, kaydı giren, geçmiş gün, başka şube.
+- **Kapalıyken** iki yolda da `yoklama_mazeret` tablosu okunmaz (test); yanıtta `faaliyet: []` (liste) ya da boş
+  liste (bekle). Yoklama kapalıyken bildirim gitmez.
+
 ## 15. Altyapı: şifreli yedek, sunucu adresleri, envanter, arıza (0.7.0)
 
 Aşama 6'nın çekirdeği (6A). Windows hizmeti 0.8.0'da geldi (K8, §15.6); ajan paketi imzası
@@ -2830,6 +2860,19 @@ başlatıcısı ve tam ekran kullanıcının kararı; aşağıdakiler **varsayı
 190. **Tuş takımı katı** 30 sn dokunulmazsa kapanır. **Varsayıldı.**
 191. **Sağ büyük kart** duyuru yoksa bugünün ders programını gösterir (0.25.0'da duyuru varken program gizliydi).
     **Varsayıldı.**
+
+0.27.0 görevli ve izinli öğrenciler (kullanıcı isteği 15.12.2026; etiketler, gösterim ve varsayılan kapalı ayar
+kullanıcının kararı; aşağıdakiler **varsayıldı**):
+
+192. **Bildirim penceresi** dersin ilk 10 dakikasıdır; ekranda 2 dk kalır. **Varsayıldı.**
+193. **Konum** sağ üst köşedir (USB bildirimi sağ altta); kilitliyken ve tam ekran sayfada bekler. **Varsayıldı.**
+194. **Teneffüste** bildirim yoktur; dersin 10. dakikasından sonra açılan tahtada da yoktur (listede etiket vardır).
+    **Varsayıldı.**
+195. **Görevli önceliği:** aynı ders saatinde hem görevli hem izinli kaydı olan öğrenci "Görevli" görünür. **Varsayıldı.**
+196. **Sınırlar:** ders başına 12 öğrenci (fazlası "ve N öğrenci daha"), aynı anda 4 ders. **Varsayıldı.**
+197. **Öğrenci adı** yoklama listesinin maskesiyle yazılır (ayrı bir maske ayarı yok). **Varsayıldı.**
+198. **Etiket yalnız "var" durumda** görünür; öğretmen "yok" işaretlerse "YOK" yazar (mazeret katmanı ayrıdır,
+    kural 35). **Varsayıldı.**
 
 Altyapı (0.7.0 ve 6B):
 

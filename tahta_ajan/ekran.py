@@ -51,6 +51,8 @@ import time
 from datetime import date
 
 from . import __version__, ayar, bicim, ekran_gunlugu, sayac, sistem, usb_anahtar
+from .faaliyet import bildirim_metni as faaliyet_bildirim_metni
+from .faaliyet import imza as faaliyet_imzasi
 from .yoklama import SAYFA_BOYU as YOKLAMA_SAYFA_BOYU
 from .yoklama import sayfa_dilimi as yoklama_sayfa_dilimi
 from .yoklama import sonraki_durum
@@ -261,6 +263,8 @@ YOKLAMA_RENKLERI = (
     "#ogrenci.yok label { color: #ffffff; }\n"
     "#ogrenci.gec { background-color: #92400e; border-color: #fde68a; }\n"
     "#ogrenci.gec label { color: #ffffff; }\n"
+    "#ogrenci.faaliyet { background-color: #1e3a8a; border-color: #93c5fd; }\n"
+    "#ogrenci.faaliyet label { color: #ffffff; }\n"
     "#yoklama-hata { color: #fca5a5; }\n"
 )
 SINAV_SON_DAKIKALAR_SN = 300
@@ -406,6 +410,18 @@ YOKLAMA_SUBE_SATIR_EN_AZ = 4  # az şubeli okulda düğmeler bütün alanı kapl
 YOKLAMA_DERS_SATIR_EN_AZ = 5
 YOKLAMA_DIKEY_SUTUN = 3  # portre ekranda öğrenci ızgarası dar ve uzundur (16 harflik ad sığsın); 48 üstü 4 sütun
 DURUM_YAZISI = {"var": "", "yok": "YOK", "gec": "GEÇ"}
+# 0.27.0 (kural 44): "var" durumdaki öğrencinin mazeret/izin etiketi (sunucunun /liste yanıtındaki `faaliyet`).
+# Öğretmen yine "yok" işaretleyebilir; o zaman YOK yazar (yoklama durumu etiketten önce gelir).
+FAALIYET_YAZISI = {"gorevli": "GÖREVLİ", "izinli": "İZİNLİ"}
+
+
+def ogrenci_durum_yazisi(durum: str, faaliyet_turu: str | None) -> tuple[str, str]:
+    """(durum yazısı, stil sınıfı): YOK/GEÇ önce; "var" iken faaliyet etiketi; ikisi de yoksa ("", "")."""
+    if durum in ("yok", "gec"):
+        return DURUM_YAZISI[durum], durum
+    if faaliyet_turu in FAALIYET_YAZISI:
+        return FAALIYET_YAZISI[faaliyet_turu], "faaliyet"
+    return "", ""
 
 
 def yoklama_ust_metni(yoklama: dict) -> str:
@@ -637,6 +653,47 @@ def usb_bildirim_gosterilir(usb, ana_gorunur: bool, kilitli: bool) -> bool:
 def usb_bildirim_yoklama_dugmesi(usb) -> bool:
     """[Yoklama al] yalnız anahtar tanınmış ve yoklama izni varken."""
     return isinstance(usb, dict) and usb.get("durum") == "tanindi" and "yoklama" in (usb.get("izinler") or [])
+
+
+# ---- faaliyet bildirimi (0.27.0, kural 44; saf, test edilir) ---------------------------------------
+# Ders başında "9/A · 3. ders · Bu derste sınıfta olmayanlar / Görevli: 123 Ayşe Y." köşede 2 dk; dersi kesmez, odak
+# çalmaz. Kilitliyken ya da tam ekran sayfa açıkken bekler (sunucu listeyi dersin ilk 10 dk'sında gönderir).
+FAALIYET_BILDIRIM_SN = 120
+FAALIYET_BILDIRIM_STIL = b"""
+#fb-kutu { min-width: 640px; padding: 24px; border-radius: 16px; border-width: 2px; border-style: solid; }
+#fb-kutu label { font-size: 28px; }
+#fb-kutu #fb-baslik { font-size: 30px; font-weight: 700; }
+#fb-kutu button { font-size: 28px; font-weight: 600; padding: 10px 24px; min-height: 48px; border-radius: 10px;
+                  border-width: 1px; border-style: solid; background-image: none; box-shadow: none; text-shadow: none; }
+"""
+FAALIYET_BILDIRIM_RENK = b"""
+#fb-pencere { background-color: #111827; }
+#fb-kutu { background-color: #111827; border-color: #93c5fd; }
+#fb-kutu label { color: #f9fafb; }
+#fb-kutu button { background-color: #1f2937; border-color: #6b7280; }
+#fb-kutu button label { color: #f9fafb; }
+"""
+
+
+def faaliyet_bildirim_gosterilir(durum, ana_gorunur: bool) -> bool:
+    """Liste doluyken, tahta kilitli değilken ve tam ekran sayfa (kilit, duyuru, acil, sınav, yoklama…) yokken."""
+    durum = durum or {}
+    if ana_gorunur or durum.get("kilitli") or durum.get("acil") or durum.get("sinav"):
+        return False
+    return bool(durum.get("faaliyet"))
+
+
+def faaliyet_bildirim_konumu(alan: tuple[int, int, int, int], en: int, boy: int, bosluk: int,
+                             yuzer: tuple[int, int, int] | None = None) -> tuple[int, int]:  # fmt: skip
+    """Sağ üst köşe (USB bildirimi sağ alttadır); yüzer düğme sağ kenarda ve aynı yükseklikteyse onun altına iner."""
+    ax, ay, alan_en, _alan_boy = alan
+    x = ax + alan_en - en - bosluk
+    y = ay + bosluk
+    if yuzer is not None:
+        dx, dy, cap = yuzer
+        if dx + cap / 2 >= ax + alan_en / 2 and dy + cap > y and dy < y + boy:
+            y = dy + cap + bosluk
+    return max(ax, int(x)), max(ay, int(y))
 
 
 def usb_bildirim_konumu(alan: tuple[int, int, int, int], en: int, boy: int, bosluk: int,
@@ -1433,6 +1490,12 @@ def calistir() -> int:
                 self.yuzer = yuzer.kur(self)
             except Exception as hata:
                 print(f"Yüzer düğme kurulamadı: {type(hata).__name__}: {hata}", file=sys.stderr)
+            # Faaliyet bildirimi (0.27.0): kurulamazsa ekran bildirimsiz çalışır (yoklama listesindeki etiket yeter).
+            self.faaliyet_bildirim = None
+            try:
+                self.faaliyet_bildirim = FaaliyetBildirimi(self)
+            except Exception as hata:
+                print(f"Faaliyet bildirimi kurulamadı: {type(hata).__name__}: {hata}", file=sys.stderr)
             # USB anahtar bildirimi (0.11.0): kurulamazsa ekran bildirimsiz çalışır (kilit ekranındaki düğme yeter).
             self.usb_bildirim = None
             try:
@@ -2819,10 +2882,11 @@ def calistir() -> int:
         def _ogrenci_etiketi(self, kayit, durum):
             """Düğmenin durum yazısı ("YOK" / "GEÇ") ve rengi. Düğmenin içi kendi etiketlerimizdir (üstte numara +
             durum, altta ad): set_label çağrılmaz, hizalama ve kısaltma ayarı değişimlerde kaybolmaz."""
-            kayit["durum"].set_text(DURUM_YAZISI.get(durum, ""))
+            yazi, secili = ogrenci_durum_yazisi(durum, kayit.get("faaliyet"))
+            kayit["durum"].set_text(yazi)
             baglam = kayit["dugme"].get_style_context()
-            for sinif in ("yok", "gec"):
-                (baglam.add_class if durum == sinif else baglam.remove_class)(sinif)
+            for sinif in ("yok", "gec", "faaliyet"):
+                (baglam.add_class if secili == sinif else baglam.remove_class)(sinif)
 
         def _ogrenci_dugmesi(self, oge):
             ust_metin, alt_metin = ogrenci_dugme_satirlari(oge.get("etiket") or "")
@@ -2851,7 +2915,7 @@ def calistir() -> int:
             dugme.add(ic)
             kimlik = oge["id"]
             dugme.connect("clicked", lambda *_: self._ogrenci_dokunuldu(kimlik))
-            return {"dugme": dugme, "no": no, "durum": durum, "ad": ad}
+            return {"dugme": dugme, "no": no, "durum": durum, "ad": ad, "faaliyet": oge.get("faaliyet")}
 
         def _yoklama_gorunum(self):
             y = self.durum.get("yoklama") if self.durum else None
@@ -3060,7 +3124,7 @@ def calistir() -> int:
                 # Izgara yalnız (oturum, şube, ders, sayfa, id listesi) değişince yeniden kurulur; ara durum
                 # iletilerinde yalnız işaretler eşitlenir.
                 imza = (yoklama.get("oturum"), yoklama.get("sube"), yoklama.get("ders_no"), int(yoklama.get("sayfa") or 0),
-                        tuple(o.get("id") for o in ogrenciler), self.olcek, self.dikey)  # fmt: skip
+                        tuple((o.get("id"), o.get("faaliyet")) for o in ogrenciler), self.olcek, self.dikey)  # fmt: skip
                 if imza != self.yk_liste_imza:
                     self._yoklama_izgara_kur(yoklama, imza)
                 else:
@@ -3406,6 +3470,8 @@ def calistir() -> int:
                     self._ciz()
             if getattr(self, "usb_bildirim", None) is not None:
                 self.usb_bildirim.saniye()
+            if getattr(self, "faaliyet_bildirim", None) is not None:
+                self.faaliyet_bildirim.saniye()
             if self.gozetmen_kod_acik and time.time() - self.gozetmen_dokunma > GOZETMEN_KOD_ZAMAN_ASIMI_SN:
                 self._gozetmen_vazgec()
             if self.gorunur:
@@ -3426,6 +3492,8 @@ def calistir() -> int:
                 self.yuzer.guncelle(self.durum, self.gorunur)
             if self.usb_bildirim is not None:
                 self.usb_bildirim.guncelle(self.durum, self.gorunur)
+            if getattr(self, "faaliyet_bildirim", None) is not None:
+                self.faaliyet_bildirim.guncelle(self.durum, self.gorunur)
 
         def _sayfayi_ciz(self):
             durum = self.durum or {}
@@ -3779,6 +3847,116 @@ def calistir() -> int:
             self.bitis = 0.0
             self.gizle()
             self.ekran.baglanti.gonder({"tur": "usb_bildirim_kapat", "bildirim_no": self.gosterilen_no})
+
+    class FaaliyetBildirimi:
+        """Ders başında görevli/izinli öğrenciler (0.27.0): odak çalmayan küçük pencere, sağ üst köşe, [Kapat].
+
+        Aynı ders saatleri (imza) için bir kez, FAALIYET_BILDIRIM_SN gösterilir; gösterilemiyorsa (kilit, tam ekran
+        sayfa) liste sunucudan gelmeye devam ettiği sürece bekler. Liste boşalınca hemen kapanır."""
+
+        def __init__(self, ekran):
+            self.ekran = ekran
+            self.gosterilen = ""
+            self.bitis = 0.0
+            self.acik = False
+            self.olcek = None
+            gdk_ekran = Gdk.Screen.get_default()
+            self.olcu = Gtk.CssProvider()
+            self.olcu.load_from_data(FAALIYET_BILDIRIM_STIL)
+            renk = Gtk.CssProvider()
+            renk.load_from_data(FAALIYET_BILDIRIM_RENK)
+            for saglayici in (self.olcu, renk):
+                Gtk.StyleContext.add_provider_for_screen(gdk_ekran, saglayici, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+            self.pencere = Gtk.Window(type=Gtk.WindowType.POPUP)
+            self.pencere.set_name("fb-pencere")
+            self.pencere.set_accept_focus(False)
+            self.pencere.set_focus_on_map(False)
+            self.pencere.set_skip_taskbar_hint(True)
+            self.pencere.set_skip_pager_hint(True)
+            self.pencere.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
+            self.kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            self.kutu.set_name("fb-kutu")
+            self.baslik = Gtk.Label(label="")
+            self.baslik.set_name("fb-baslik")
+            self.baslik.set_xalign(0)
+            self.metin = Gtk.Label(label="")
+            self.metin.set_line_wrap(True)
+            self.metin.set_xalign(0)
+            self.metin.set_max_width_chars(40)
+            self.kapat = Gtk.Button(label="Kapat")
+            self.kapat.set_can_focus(False)
+            self.kapat.set_focus_on_click(False)
+            self.kapat.set_halign(Gtk.Align.END)
+            self.kapat.connect("clicked", lambda *_: self.gizle(tuket=True))
+            self.kutu.pack_start(self.baslik, False, False, 0)
+            self.kutu.pack_start(self.metin, False, False, 0)
+            self.kutu.pack_start(self.kapat, False, False, 0)
+            self.pencere.add(self.kutu)
+            self._olcek_uygula()
+
+        def _olcek_uygula(self):
+            try:
+                gosterge = Gdk.Display.get_default()
+                monitor = gosterge.get_primary_monitor() or gosterge.get_monitor(0)
+                a, g = monitor.get_workarea(), monitor.get_geometry()
+                alan, (en, boy) = (a.x, a.y, a.width, a.height), (g.width, g.height)
+            except Exception:
+                alan, (en, boy) = (0, 0, 1920, 1080), (1920, 1080)
+            olcek = ekran_olcegi(en, boy)
+            if olcek != self.olcek:
+                self.olcek = olcek
+                self.olcu.load_from_data(olcekli_stil(FAALIYET_BILDIRIM_STIL, olcek))
+                self.kutu.set_spacing(olcekle(12, olcek))
+            return alan
+
+        def _yerlestir(self):
+            alan = self._olcek_uygula()
+            _, dogal = self.pencere.get_preferred_size()
+            yuzer = None
+            y_ = getattr(self.ekran, "yuzer", None)
+            if y_ is not None and getattr(y_, "istenen", False):
+                try:
+                    dx, dy = y_.pencere.get_position()
+                    yuzer = (dx, dy, int(y_.cap))
+                except Exception:
+                    yuzer = None
+            x, y = faaliyet_bildirim_konumu(alan, dogal.width, dogal.height, olcekle(USB_BILDIRIM_BOSLUK, self.olcek), yuzer)
+            self.pencere.move(x, y)
+
+        def guncelle(self, durum, ana_gorunur):
+            dersler = (durum or {}).get("faaliyet") or []
+            if not dersler:
+                self.gizle()
+                return
+            if not faaliyet_bildirim_gosterilir(durum, ana_gorunur):
+                self.gizle()  # tüketilmez: kilit açılınca ya da sayfa kapanınca gösterilir
+                return
+            imza = faaliyet_imzasi(dersler)
+            if imza != self.gosterilen:
+                self.gosterilen, self.bitis = imza, time.monotonic() + FAALIYET_BILDIRIM_SN
+            if time.monotonic() >= self.bitis:
+                self.gizle()
+                return
+            satirlar = faaliyet_bildirim_metni(dersler).split("\n")
+            self.baslik.set_text("Bu derste sınıfta olmayanlar")
+            self.metin.set_text("\n".join(satirlar))
+            if not self.acik:
+                self.kutu.show_all()
+                self.pencere.show()
+                self.acik = True
+            self.pencere.resize(1, 1)
+            self._yerlestir()
+
+        def saniye(self):
+            if self.acik and time.monotonic() >= self.bitis:
+                self.gizle()
+
+        def gizle(self, tuket=False):
+            if tuket:
+                self.bitis = 0.0
+            if self.acik:
+                self.pencere.hide()
+            self.acik = False
 
     Ekran()
     Gtk.main()

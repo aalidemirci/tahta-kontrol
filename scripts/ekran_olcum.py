@@ -154,6 +154,14 @@ def liste(n, sayfa=0, goruldu=True, adlar=None, ilk_no=101, **ek) -> dict:
                    sayfa_sayisi=max(1, -(-n // 56)), tum_sayfalar_goruldu=goruldu, **ek)  # fmt: skip
 
 
+def faaliyetli(veri: dict, turler: dict[int, str]) -> dict:
+    """Listedeki öğrencilere görevli/izinli etiketi ekler (servisin /liste yanıtından eklediği `faaliyet` alanı)."""
+    for o in veri["ogrenciler"]:
+        if o["id"] in turler:
+            o["faaliyet"] = turler[o["id"]]
+    return veri
+
+
 def _sar(fark: int) -> int:
     """Gün sarması: farkı −43200..43199 aralığına getirir (ekranın kabul ettiği aralık; `ekran.kilit_saat_farki`)."""
     return (fark + 43200) % 86400 - 43200
@@ -412,6 +420,10 @@ SENARYOLAR = [
     # Devrenin ilk dersi: geç seçilebilir; yok ve geç işaretli öğrenciler.
     ("yk-liste-gec", taban(yoklama=liste(34, sube="9/B", ders_no=1, gec_secilebilir=True, yok=[2, 5, 20], gec=[3, 8, 14, 33],
                                          simdiki_ders_no=1, ders_metni="1. ders (08:30–09:10)")),
+     "yoklama-liste", False, "ky"),  # fmt: skip
+    # 0.27.0 (kural 44): görevli/izinli öğrenciler "var" durumda etiketli; biri yine "yok" işaretli (YOK önce gelir).
+    ("yk-liste-faaliyet", taban(yoklama=faaliyetli(liste(42, yok=[2, 9]), {4: "gorevli", 9: "izinli", 17: "izinli",
+                                                                          31: "gorevli"})),
      "yoklama-liste", False, "ky"),  # fmt: skip
     ("yk-liste-70-s1", taban(yoklama=liste(70, sayfa=0, goruldu=False)), "yoklama-liste", False, "ky"),
     ("yk-liste-70-s2", taban(yoklama=liste(70, sayfa=1, goruldu=True, yok=[2, 5, 60])), "yoklama-liste", False, "ky"),

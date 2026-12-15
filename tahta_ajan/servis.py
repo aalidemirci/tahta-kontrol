@@ -30,6 +30,7 @@ from . import (
     duran_duyuru,
     envanter,
     etap_guncelleme,
+    faaliyet,
     gun_programi,
     otomatik_giris,
     sayac,
@@ -50,7 +51,7 @@ LOGO_YENIDEN_DENEME_SN = 60
 YETENEKLER = [
     "acil", "duyuru_id", "program_kilidi", "sinav", "yoklama", "adres_listesi", "envanter", "ariza", "temizlik",
     "dugme", "acilis_kilidi", "usb_anahtar", "gun_programi", "yoklama_gec", "otomatik_giris", "etap_guncelleme",
-    "gun_programi_ogretmen", "duyuru_bicim", "duran_duyuru", "sayac",
+    "gun_programi_ogretmen", "duyuru_bicim", "duran_duyuru", "sayac", "faaliyet",
 ]  # fmt: skip
 # Otomatik giriş (0.22.0, kural 39): sunucu `ayar.otomatik_giris = {"hesap": "ogretmen" | None}` gönderir; alan yoksa
 # tahtadaki ayara dokunulmaz. İstek değişince hemen, değişmese de en geç bu kadar saniyede bir yeniden uygulanır
@@ -186,6 +187,9 @@ class Servis:
         # (ayar.duran_duyurular). Yalnız bellekte; durum.json'a, günlüğe, tanılamaya yazılmaz. Öğe:
         # {"id","baslik","metin","bitis"} (bitis: time.monotonic(); sunucuya ulaşılamasa da süresinde kalkar).
         self.duran = []
+        # Faaliyet bildirimi (0.27.0, kural 44): sunucunun ders başında verdiği DURUM (ayar.faaliyet). Yalnız bellekte;
+        # durum.json'a, günlüğe, tanılamaya yazılmaz. Öğe: faaliyet.coz() çıktısı + "bitis" (time.monotonic()).
+        self.faaliyet = []
         # Sayaçlar (0.26.0, kural 43): yalnız bellekte. Gün sayaçları {"liste", "bitis"(monotonic)} ya da None;
         # deneme {"id","ad","toplam","bitis"(monotonic),"bitis_saati","kaynak": panel|tahta} ya da None; süresi biten
         # deneme "Süre doldu" için {"ad","kaynak","bitis"} olarak DOLDU_SN kalır. Tahtada gizlenen panel denemeleri.
@@ -982,6 +986,11 @@ class Servis:
             if durum_kodu == 200:
                 ogrenciler = _yoklama_listesi_coz(yanit.get("ogrenciler"))
                 kimlikler = {o["id"] for o in ogrenciler}
+                # 0.27.0 (kural 44): görevli/izinli etiketi öğrencinin kendi öğesine eklenir (yalnız bellekte).
+                turler = faaliyet.liste_coz(yanit.get("faaliyet"), kimlikler)
+                for o in ogrenciler:
+                    if o["id"] in turler:
+                        o["faaliyet"] = turler[o["id"]]
                 yok = _kimlik_kumesi(yanit.get("yok"), kimlikler)
                 # Geç (0.14.0): yalnız sunucu "bu ders devrenin ilk dersi" derse sunulur. Eski sunucuda anahtar
                 # yoktur: geç sunulmaz, /kaydet'e gec gönderilmez.
@@ -1736,6 +1745,8 @@ class Servis:
                 "gun_programi": self._gun_programi_gorunumu(),
                 # 0.25.0: kilit ekranında duran duyurular (en yenisi önde, en çok 3). Ekran yalnız kilit sayfasında çizer.
                 "duran_duyurular": self._duran_gorunumu(),
+                # 0.27.0: ders başında görevli/izinli öğrenciler (köşe bildirimi). Çevrimdışıyken gönderilmez.
+                "faaliyet": self._faaliyet_gorunumu(),
                 # 0.26.0: kilit ekranında gün sayaçları ve tam ekran deneme/süre sayacı.
                 "sayaclar": self._sayac_gun_gorunumu(),
                 "deneme": self._deneme_gorunumu(),
@@ -1801,6 +1812,35 @@ class Servis:
             self.duran = [{"id": d["id"], "baslik": d["baslik"], "metin": d["metin"], "bitis": simdi + d["kalan_sn"]}
                           for d in liste]  # fmt: skip
             return onceki != [(d["id"], d["baslik"], d["metin"]) for d in self.duran]
+
+    # ---- faaliyet bildirimi (0.27.0, kural 44) ----------------------------------------------
+    def _faaliyet_gorunumu(self) -> list[dict]:
+        """Ekrana giden ders başı listesi (kopya). Süresi dolan atlanır; sunucuya ulaşılamıyorken ya da kayıt geçersizken
+        boştur (ad bayat bilgiyle ekranda kalmasın)."""
+        if self.cevrimdisi() or not self.kayitli():
+            return []
+        simdi = time.monotonic()
+        return [{"anahtar": d["anahtar"], "sube": d["sube"], "ders_no": d["ders_no"], "fazla": d["fazla"],
+                 "ogrenciler": [dict(o) for o in d["ogrenciler"]]}
+                for d in self.faaliyet if d["bitis"] > simdi]  # fmt: skip
+
+    def _faaliyet_isle(self, ham) -> bool:
+        """`ayar.faaliyet`'i uygular (anahtar varken çağrılır; boş liste temizler). Görünen içerik değiştiyse True."""
+        liste = faaliyet.coz(ham)
+        simdi = time.monotonic()
+        with self.kilit:
+            onceki = [(d["anahtar"], d["ogrenciler"]) for d in self.faaliyet if d["bitis"] > simdi]
+            self.faaliyet = [{**d, "bitis": simdi + d["kalan_sn"]} for d in liste]
+            return onceki != [(d["anahtar"], d["ogrenciler"]) for d in self.faaliyet]
+
+    def _faaliyet_suresi_denetle(self) -> bool:
+        simdi = time.monotonic()
+        with self.kilit:
+            kalan = [d for d in self.faaliyet if d["bitis"] > simdi]
+            if len(kalan) == len(self.faaliyet):
+                return False
+            self.faaliyet = kalan
+            return True
 
     # ---- sayaçlar (0.26.0, kural 43) -------------------------------------------------------
     def _sayac_gun_gorunumu(self) -> list[dict]:
@@ -2871,6 +2911,9 @@ class Servis:
         # Duran duyurular (0.25.0): anahtar hiç yoksa (eski sunucu) dokunulmaz; null ya da boş liste temizler.
         # Ayrı bayrak: acil_degisti sunucuya erken bildirim de yapar; duran duyuru yalnız ekranı yeniler.
         duran_degisti = "duran_duyurular" in ayarlar and self._duran_isle(ayarlar["duran_duyurular"])
+        # Faaliyet bildirimi (0.27.0): anahtar yoksa (eski sunucu ya da yetenek bildirilmedi) dokunulmaz.
+        if "faaliyet" in ayarlar:
+            duran_degisti = self._faaliyet_isle(ayarlar["faaliyet"]) or duran_degisti
         # Sayaçlar (0.26.0): anahtar yoksa (eski sunucu) dokunulmaz.
         duran_degisti = self._sayac_isle(ayarlar) or duran_degisti
         # Sınav durumu (A4): anahtar hiç yoksa (eski sunucu) dokunulmaz; null gelirse temizlenir.
@@ -3196,7 +3239,11 @@ class Servis:
         self._adres_hata = 0
         if kod in (401, 403):
             gunluk.warning("Sunucu bu tahtayı tanımıyor (HTTP %s); kayıt yenilenmeli.", kod)
-            if self._gun_programi_ogretmenlerini_sil():  # öğretmen adı tanınmayan tahtada kalmaz; bir kez yayınlanır
+            silindi = self._gun_programi_ogretmenlerini_sil()  # öğretmen adı tanınmayan tahtada kalmaz
+            with self.kilit:  # 0.27.0: öğrenci adı da (faaliyet bildirimi)
+                if self.faaliyet:
+                    self.faaliyet, silindi = [], True
+            if silindi:  # bir kez yayınlanır
                 self.yayinla()
             return 30
         if kod != 200:
@@ -3274,6 +3321,7 @@ class Servis:
         program_bitti = self._gun_programi_suresi_denetle()
         duran_bitti = self._duran_suresi_denetle()
         duran_bitti = self._sayac_suresi_denetle() or duran_bitti
+        duran_bitti = self._faaliyet_suresi_denetle() or duran_bitti
         durum =(self.cevrimdisi(), self.duyuru is not None and self.duyuru["bitis"] <= time.time())
         if durum != self._son_cevrimdisi or durum[1] or acil_bitti or program_bitti or duran_bitti:
             self._son_cevrimdisi = durum
