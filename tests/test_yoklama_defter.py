@@ -445,6 +445,41 @@ def test_kayit_sayfasinda_gec_kutusu_ve_iz_sutunu(panel, defterli):
         assert yk.gecerli_durum(b, "2026-11-18", "10/A", 1) == ({ogrenci_id("0215")}, {ogrenci_id("1047"), ogrenci_id("1102")}, True)
 
 
+def _gorulen(sayfa: str) -> str:
+    return sayfa.split('name="gorulen" value="')[1].split('"')[0]
+
+
+def test_acik_kalan_panel_formu_arada_alinan_yoklamayi_ezmez(panel, defterli, saat):
+    """0.28.1: idareci formu açık bırakır, öğretmen tahtadan yoklamayı alır; bayat form öğretmenin "yok"unu silmez."""
+    yol = "/yoklama/gir?tarih=2026-11-18&sube=10/A&ders_no=1"
+    veri = {"tarih": "2026-11-18", "sube": "10/A", "ders_no": "1", "yok": [str(ogrenci_id("1047"))]}
+    bayat = _gorulen(panel.get(yol).text)
+    saat.ilerlet(60)
+    kayit(18, "10/A", 1, yok=["1047", "1102"], ogretmen_id=defterli["ogretmen_id"], zaman=vt.simdi())
+    saat.ilerlet(60)
+    yanit = panel.post("/yoklama/gir", data={**veri, "gorulen": bayat})
+    assert ileti(yanit) == yk.ILETI_BAYAT_FORM and "ders_no=1" in yanit.headers["location"]
+    assert durum_("10/A", "2026-11-18", "1102", 1) == "yok"
+    assert sorgu("SELECT COUNT(*) AS n FROM yoklama WHERE kaynak = 'panel'")[0]["n"] == 0
+    # Dönülen form günceldir; bilerek kaydedilirse son kayıt geçerlidir (kural 34).
+    guncel = panel.get(yanit.headers["location"]).text
+    assert f'value="{ogrenci_id("1102")}" checked' in guncel and "birleştirilmez" in guncel
+    veri["gorulen"] = _gorulen(guncel)
+    for _ in range(2):  # çift tıklama: ikinci gönderim de hata vermez
+        assert "t=hata" not in panel.post("/yoklama/gir", data=veri).headers["location"]
+    assert durum_("10/A", "2026-11-18", "1102", 1) == "var"
+
+
+def test_acik_kalan_panel_formu_arada_girilen_duzeltmeyi_ezmez(panel, defterli, saat):
+    kayit(18, "10/A", 1, yok=["1047"])
+    bayat = _gorulen(panel.get("/yoklama/gir?tarih=2026-11-18&sube=10/A&ders_no=1").text)
+    saat.ilerlet(60)
+    hucre(panel, "10/A", "2026-11-18", "1102", 1, "yok")
+    yanit = panel.post("/yoklama/gir", data={"tarih": "2026-11-18", "sube": "10/A", "ders_no": "1", "gorulen": bayat,
+                                             "yok": [str(ogrenci_id("1047"))]})  # fmt: skip
+    assert ileti(yanit) == yk.ILETI_BAYAT_FORM and durum_("10/A", "2026-11-18", "1102", 1) == "yok"
+
+
 # ---- saklama, imha, yedek --------------------------------------------------------------------------------------------
 def test_imha_yeni_tablolari_kapsar_pasif_ogrenci_yil_icinde_silinmez(panel, defterli, saat, uygulama):
     kayit(18, "10/A", 1, gec=["1047"])

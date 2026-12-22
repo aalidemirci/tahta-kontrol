@@ -208,14 +208,16 @@ def kaydet(uygulama, y) -> None:
         with vt.islem() as b:
             subeler = yk.aktif_subeler(b)
             saatler = yk.program_ders_saatleri(b, gun, sube) if sube else []
-            ogrenciler, onceki, baska = [], [], False
+            ogrenciler, onceki, baska, gorulen = [], [], False, ""
             if sube and sube in subeler:
                 ogrenciler = [{"id": o["id"], "okul_no": o["okul_no"], "ad_soyad": yk.ad_soyad(o)}
                               for o in yk.ogrenci_sirala(yk.sube_ogrencileri(b, sube))]  # fmt: skip
                 if ders_no:
                     # 0.14.0: form ders saatinin GEÇERLİ durumuyla açılır (en son kaydedilen kayıt + panel düzeltmesi);
                     # kaydedilen gövde tam durum olduğu için başka kayıttaki işaretler kaybolmaz.
-                    onceki = sorted(yk.gecerli_durum(b, gun.isoformat(), sube, ders_no)[0] & {o["id"] for o in ogrenciler})
+                    gecerli = yk.gecerli_durum(b, gun.isoformat(), sube, ders_no)
+                    onceki = sorted(gecerli[0] & {o["id"] for o in ogrenciler})
+                    gorulen = yk.durum_ozeti(gecerli)  # kaydederken karşılaştırılır (0.28.1)
                     baska = yk.baska_yoklama_var(b, gun.isoformat(), sube, ders_no, ogretmen_id, "panel")
             ogretmenler = ogretmen_secenekleri(b)
         return y.sayfa(
@@ -224,7 +226,7 @@ def kaydet(uygulama, y) -> None:
             ders_saatleri=[{"ders_no": s["ders_no"], "metin": f"{s['ders_no']}. ders ({s['baslangic']}–{s['bitis']})"} for s in saatler]
             or [{"ders_no": n, "metin": f"{n}. ders"} for n in range(1, yk.DERS_NO_EN_COK + 1)],
             ders_no=ders_no, ogretmenler=ogretmenler, ogretmen_id=ogretmen_id, ogrenciler=ogrenciler, yok=set(onceki),
-            baska_yoklama=baska, adli_not=yk.ILETI_ADLI_SAYFA,
+            baska_yoklama=baska, gorulen=gorulen, adli_not=yk.ILETI_ADLI_SAYFA,
         )  # fmt: skip
 
     @uygulama.post("/yoklama/gir")
@@ -238,6 +240,7 @@ def kaydet(uygulama, y) -> None:
         try:
             gun = gir_tarihi(form.get("tarih"), an)
             sube = metin.sube_duzelt(form.get("sube", ""))
+            gorulen = str(form.get("gorulen") or "")
             ders_no = _tamsayi(form.get("ders_no"))
             donus = f"/yoklama/gir?tarih={gun.isoformat()}" + (f"&sube={sube}" if sube else "")
             if not sube:
@@ -258,6 +261,12 @@ def kaydet(uygulama, y) -> None:
                         raise ValueError("Öğretmen bulunamadı.")
                     kod = ogr["kod"]
                 yok = yk.yok_idleri_coz([str(x) for x in form.getlist("yok")], {o["id"] for o in ogrenciler})
+                # 0.28.1: form açıkken başka kayıt ya da düzeltme girildiyse bayat liste onu sessizce geçersiz kılmaz (kural
+                # 34'te son kayıt geçerlidir). Geçerli durum zaten gönderilen işaretlerse (çift tıklama) kayıt sürer.
+                gecerli = yk.gecerli_durum(b, gun.isoformat(), sube, ders_no)
+                if gorulen and gorulen != yk.durum_ozeti(gecerli) and not (gecerli[2] and gecerli[0] == set(yok)):
+                    donus += f"&ders_no={ders_no}" + (f"&ogretmen_id={ogretmen_id}" if ogretmen_id is not None else "")
+                    raise ValueError(yk.ILETI_BAYAT_FORM)
                 yk.yoklama_yaz(b, tarih=gun.isoformat(), sube=sube, ders_no=ders_no, ogretmen_id=ogretmen_id, kaynak="panel",
                                kaydeden=k["ad"], tahta_id=None, yok=yok, kim=k["ad"], an=an)  # fmt: skip
                 vt.kayit_dus(b, k["ad"], "Yoklama girildi (panel)", yk.kayit_metni(sube, ders_no, len(yok), kod, gun), ip(istek))
@@ -849,8 +858,9 @@ def kaydet(uygulama, y) -> None:
 #   izler[{zaman, kim, islem, eklenen[ad], cikarilan[ad], aciklama}]}.
 #   Formlar: POST /yoklama/kayit/{id} {eylem=duzelt, yok=<ogrenci_id> (çoklu), aciklama} · {eylem=sil, aciklama}.
 # yoklama_gir.html: tarihler[{iso,yazi}], tarih, tarih_yazi, subeler[str], sube, ders_saatleri[{ders_no,metin}], ders_no,
-#   ogretmenler[{id,etiket}], ogretmen_id, ogrenciler[{id,okul_no,ad_soyad}], yok (set id), baska_yoklama.
-#   Seçim: GET /yoklama/gir?tarih&sube&ders_no&ogretmen_id · Kayıt: POST /yoklama/gir {tarih, sube, ders_no, ogretmen_id?, yok*}.
+#   ogretmenler[{id,etiket}], ogretmen_id, ogrenciler[{id,okul_no,ad_soyad}], yok (set id), baska_yoklama,
+#   gorulen (0.28.1: açılıştaki geçerli durumun özeti; gizli alan, değişmişse kayıt yapılmaz).
+#   Seçim: GET /yoklama/gir?tarih&sube&ders_no&ogretmen_id · Kayıt: POST /yoklama/gir {tarih, sube, ders_no, ogretmen_id?, gorulen?, yok*}.
 # yoklama_icmal.html: icmal (yoklama.icmal) = {tarih, tarih_yazi, tarih_kisa, subeler[{sube, mevcut, sutunlar, alinan,
 #   alinan_metni, alinmayan, alinan_sayisi, sutun_sayisi, ogrenciler[{okul_no, ad, soyad, ad_soyad, hucreler[Y|.|-], sayi}],
 #   alanlar[{ders_no, metin}]}]}, metin (kopyalanacak düz metin), sube, subeler[str], uretim.

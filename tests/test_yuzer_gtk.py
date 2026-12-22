@@ -261,6 +261,53 @@ def test_dokunma_fare_oykunmesi_olmadan_menuyu_acar_ikinci_parmak_karismaz(dugme
     assert nesne.menu_acik and nesne.dokunma_dizisi is None
 
 
+@pytest.fixture
+def mono(monkeypatch):
+    class Saat:
+        t = 1000.0
+
+    monkeypatch.setattr(yuzer.time, "monotonic", lambda: Saat.t)
+    return Saat
+
+
+def test_bitisi_kaybolan_dokunustan_sonra_yeniden_basinca_menu_acilir(dugme, mono):
+    """0.28.1: yok sayılan her dokunuş 10 sn'lik takılma süresini baştan başlatıyordu; bastıkça donma uzuyordu."""
+    nesne, _, olaylar = dugme
+    nesne._dokunuldu(None, dokunma(olaylar.TOUCH_BEGIN))  # bitişi hiç gelmez
+    mono.t += yuzer.DEVRALMA_SN + 0.1
+    nesne._dokunuldu(None, dokunma(olaylar.TOUCH_BEGIN, dizi="ikinci"))
+    nesne._dokunuldu(None, dokunma(olaylar.TOUCH_END, dizi="ikinci"))
+    assert nesne.menu_acik and nesne.dokunma_dizisi is None and nesne.basili is None
+    nesne._dokunuldu(None, dokunma(olaylar.TOUCH_END))  # eskinin geç gelen bitişi menüyü kapatmaz
+    assert nesne.menu_acik
+
+
+def test_bitisi_kaybolan_dokunustan_sonra_fare_basisi_da_calisir(dugme, mono):
+    nesne, _, olaylar = dugme
+    nesne._dokunuldu(None, dokunma(olaylar.TOUCH_BEGIN))
+    mono.t += yuzer.DEVRALMA_SN + 0.1
+    nesne._basildi(None, fare(olaylar))
+    nesne._birakildi(None, SimpleNamespace(button=1))
+    assert nesne.menu_acik
+
+
+def test_yok_sayilan_dokunuslar_takilma_suresini_yenilemez(dugme, mono):
+    nesne, _, olaylar = dugme
+    nesne._dokunuldu(None, dokunma(olaylar.TOUCH_BEGIN))
+    ilk = nesne.olay_an
+    mono.t += yuzer.DEVRALMA_SN / 2
+    nesne._dokunuldu(None, dokunma(olaylar.TOUCH_BEGIN, dizi="ikinci"))
+    nesne._dokunuldu(None, dokunma(olaylar.TOUCH_UPDATE, dizi="ikinci"))
+    nesne._basildi(None, fare(olaylar))
+    nesne._kaydi(None, SimpleNamespace(x_root=1801, y_root=900))
+    assert nesne.olay_an == ilk and nesne.dokunma_dizisi == "ilk"
+    # Süren dokunuşun kendi olayı süreyi yeniler: uzun sürükleme devralınmaz.
+    nesne._dokunuldu(None, dokunma(olaylar.TOUCH_UPDATE))
+    mono.t += yuzer.DEVRALMA_SN / 2 + 0.1
+    nesne._dokunuldu(None, dokunma(olaylar.TOUCH_BEGIN, dizi="ucuncu"))
+    assert nesne.dokunma_dizisi == "ilk"
+
+
 def test_dokunustan_sonra_gelen_fare_oykunmesi_menuyu_geri_kapatmaz(dugme):
     """GTK dokunmayı işaretçi olayına da çevirebilir: aynı dokunuş menüyü açıp hemen kapatmamalı."""
     nesne, _, olaylar = dugme

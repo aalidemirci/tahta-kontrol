@@ -194,7 +194,8 @@ def test_ajan_durum_ozeti_yalniz_yoklama_acik_bilgisini_tasir(servis):
     ozet = servis.durum_ozeti()
     assert ozet["yoklama_acik"] is True
     tum = metin(ozet)
-    for gizli in ("10/A", "Ayşe", "A. Örnek", "112", BELIRTEC):
+    # Kod tırnaklı aranır: çıplak "112" açık kalma süresi gibi sayıların içinde rastgele geçebilir.
+    for gizli in ("10/A", "Ayşe", "A. Örnek", '"112"', BELIRTEC):
         assert gizli not in tum, gizli
 
 

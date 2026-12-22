@@ -25,12 +25,7 @@ ISTANBUL = program.ISTANBUL
 ACMA_YEDEGI_PAYI_SN = 30
 
 
-def durum_oku(tahta) -> dict:
-    try:
-        durum = json.loads(tahta["durum_json"] or "{}")
-    except (ValueError, TypeError):
-        return {}
-    return durum if isinstance(durum, dict) else {}
+durum_oku = acil.durum_oku  # tek tanım acil.py'dedir (0.28.1)
 
 
 def cevrimici(tahta, an: int) -> bool:

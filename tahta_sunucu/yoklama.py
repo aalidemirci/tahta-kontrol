@@ -18,6 +18,7 @@ ders var" bilgisi `ders_saati` + `tahta_ders`'ten okunur. Program yoksa öneri b
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import secrets
@@ -63,6 +64,10 @@ ILETI_TAHTA_KAPALI = "Bu tahtada çok fazla hatalı deneme yapıldı. Yoklama gi
 ILETI_KILITLI = "PIN'iniz çok sayıda hatalı deneme nedeniyle kilitlendi. Okul idaresine başvurun."
 ILETI_OTURUM_BITTI = "Yoklama oturumu sona erdi; PIN'i yeniden girin."
 ILETI_LISTE_DEGISTI = "Sınıf listesi değişti; yoklamayı yeniden açın."
+ILETI_BAYAT_FORM = (
+    "Kaydedilmedi: bu sayfa açıkken ders saatinin yoklaması değişti. Aşağıdaki liste günceldir; "
+    "gerekiyorsa işaretleri yeniden yapıp kaydedin."
+)
 ILETI_LISTE_YOK = "Bu şubenin öğrenci listesi yüklenmemiş. Okul idaresine bildirin."
 ILETI_SINAV = "Sınav sürüyor; ders yoklaması açılamaz."
 ILETI_GELECEK = "Bu ders saati henüz başlamadı."
@@ -939,6 +944,13 @@ def gecerli_durum(b, tarih: str, sube: str, ders_no: int) -> tuple[set[int], set
     veri = yoklama_defter.Veri(b, gun, gun, sube)
     yok, gec = veri.kumeler(tarih, sube, ders_no)
     return set(yok), set(gec), veri.alindi(tarih, sube, ders_no)
+
+
+def durum_ozeti(gecerli: tuple[set[int], set[int], bool]) -> str:
+    """`gecerli_durum`un kısa özeti: panel formu açıkken ders saatinin yoklaması değişti mi (0.28.1)? Yalnız
+    karşılaştırma içindir; öğrenci kimliği taşımaz."""
+    yok, gec, alindi = gecerli
+    return hashlib.sha256(json.dumps([sorted(yok), sorted(gec), bool(alindi)]).encode()).hexdigest()[:16]
 
 
 def yoklama_yaz(

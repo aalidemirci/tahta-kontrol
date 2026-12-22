@@ -13,6 +13,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 import secrets
 import select
@@ -158,10 +159,31 @@ GORUNMEZ_ARAYUZ = (None, "yok", "komut")
 YEREL_SATIR_EN_COK = 64 * 1024
 YEREL_BAGLANTI_EN_COK = 32
 YEREL_ILK_SATIR_SN = 3
+KAYIT_YENILE_SN = 60  # yazılamayan durum.json bu aralıkla yeniden denenir (0.28.1)
+TUR_HATA_SN = 5  # sunucu turunda beklenmeyen hatadan sonra bekleme (0.28.1)
+# Ekran yardımcısının kendini tanıtırken yollayabildiği alanlar (0.28.1). Yerel soket tahtadaki her hesaba açıktır; bilinmeyen
+# ya da uzun alan sunucuya giden durumu şişirmesin.
+EKRAN_BILGI_ALANLARI = (
+    "arayuz", "surum", "genislik", "yukseklik", "klavye_kilidi", "dugme", "bilesik", "masaustu", "oturum_turu",
+    "wayland", "hata",
+)  # fmt: skip
+EKRAN_BILGI_EN_UZUN = 200
 # Kısa ömürlü komut istemcisinin (`arayuz: komut`: "Yoklama Al" kısayolu, arıza penceresi) gönderebileceği
 # iletiler. Kilit kodu, duyuru/kapatma/temizlik iptali, çevrimdışı açma, gözetmen ve yoklama adımları yalnız
 # ekran yardımcısından gelir.
 KOMUT_ILETILERI = ("merhaba", "ekran_durumu", "yoklama_ac", "ariza")
+
+
+def _ekran_bilgisi(mesaj: dict) -> dict:
+    """Ekran yardımcısının iletisinden yalnız bilinen, kısa ve düz (metin, sayı, evet/hayır) alanlar."""
+    bilgi = {}
+    for alan in EKRAN_BILGI_ALANLARI:
+        deger = mesaj.get(alan)
+        if isinstance(deger, str):
+            bilgi[alan] = deger[:EKRAN_BILGI_EN_UZUN]
+        elif isinstance(deger, bool) or (isinstance(deger, int) and abs(deger) < 1_000_000):
+            bilgi[alan] = deger
+    return bilgi
 
 
 class Servis:
@@ -302,7 +324,8 @@ class Servis:
         self._ekran_no = 0
         self._yerel_baglanti = 0  # yerel sokette o an açık bağlantı sayısı (YEREL_BAGLANTI_EN_COK)
         self.hatali_deneme = 0
-        self.bekleme_bitis = 0.0
+        self._kayit_bekliyor: float | None = None  # yazılamayan durum.json'un son denemesi (monotonik); None = sorun yok
+        self.bekleme_bitis = 0.0  # time.monotonic(); hatalı kilit kodu beklemesi (0.28.1: tahtanın saatinden bağımsız)
         self._son_cevrimdisi = None
         self.yapi = {}
         self.istemci = None
@@ -348,6 +371,20 @@ class Servis:
         return bool(self.yapi.get("tahta_id"))
 
     def _kaydet(self):
+        """Durumu diske yazar. Yazılamazsa (disk dolu ya da salt okunur) servis DÜŞMEZ (0.28.1): bellekteki durum geçerli
+        kalır, ekran yenilenir, bekçi `KAYIT_YENILE_SN`'de bir yeniden dener."""
+        try:
+            self._durum_yaz()
+        except OSError as hata:
+            if self._kayit_bekliyor is None:  # günlüğe yalnız ilk hata yazılır
+                gunluk.error("durum.json yazılamadı; durum yalnız bellekte: %s", hata)
+            self._kayit_bekliyor = time.monotonic()
+        else:
+            if self._kayit_bekliyor is not None:
+                gunluk.info("durum.json yeniden yazılabildi.")
+            self._kayit_bekliyor = None
+
+    def _durum_yaz(self):
         ayar.durum_yaz(
             {
                 "kilitli": self.kilitli,
@@ -1754,7 +1791,7 @@ class Servis:
                 "kod_var": bool(self.kilit_kodu),
                 "cevrimdisi": self.cevrimdisi(),
                 "kayitli": self.kayitli(),
-                "bekleme": max(0, int(self.bekleme_bitis - time.time())),
+                "bekleme": max(0, math.ceil(self.bekleme_bitis - time.monotonic())) if self.bekleme_bitis else 0,
                 # Görünüm: sır içermez (kilit kodu özeti, tahta anahtarı buraya girmez).
                 "tema": self.tema or dict(ayar.VARSAYILAN_PALET),
                 "logo_sha256": self.logo_sha,
@@ -1960,7 +1997,7 @@ class Servis:
 
     def _kod_dogru(self, kod: str) -> bool:
         """Kilit kodu denetimi (kilit altında çağrılır); hatalı deneme sayacı ve bekleme `_kod_dene` ile ortaktır."""
-        if time.time() < self.bekleme_bitis or not self.kilit_kodu:
+        if time.monotonic() < self.bekleme_bitis or not self.kilit_kodu:
             return False
         beklenen = self.kilit_kodu
         ozet = hashlib.pbkdf2_hmac("sha256", kod.encode("utf-8"), bytes.fromhex(beklenen["tuz"]), int(beklenen["tur"])).hex()
@@ -1970,7 +2007,7 @@ class Servis:
         self.hatali_deneme += 1
         if self.hatali_deneme >= KOD_DENEME_SINIRI:
             self.hatali_deneme = 0
-            self.bekleme_bitis = time.time() + KOD_BEKLEME_SN
+            self.bekleme_bitis = time.monotonic() + KOD_BEKLEME_SN
             self.olaylar.append("Kilit kodu art arda hatalı girildi; giriş bir dakika durduruldu.")
         return False
 
@@ -2211,7 +2248,7 @@ class Servis:
         if tur in ("merhaba", "ekran_durumu"):
             with self.kilit:
                 if no in self.ekranlar:
-                    bilgi = {k: v for k, v in mesaj.items() if k not in ("tur", "oturum_baslangic")}
+                    bilgi = _ekran_bilgisi(mesaj)
                     if self.ekranlar[no].get("komut"):
                         bilgi["arayuz"] = "komut"  # komut istemcisi sonradan kendini ekran diye tanıtamaz
                     self.ekranlar[no]["bilgi"].update(bilgi)
@@ -3214,8 +3251,13 @@ class Servis:
         threading.Thread(target=_gonder, daemon=True).start()
 
     def _dongu(self):
+        """Bir turun beklenmeyen hatası döngüyü düşürmez (0.28.1; bekçideki korumanın aynısı)."""
         while not self.dur.is_set():
-            bekle = self._tur()
+            try:
+                bekle = self._tur()
+            except Exception:
+                gunluk.exception("Sunucu turu hata verdi")
+                bekle = TUR_HATA_SN
             if bekle:
                 self.dur.wait(bekle)
 
@@ -3322,8 +3364,15 @@ class Servis:
         duran_bitti = self._duran_suresi_denetle()
         duran_bitti = self._sayac_suresi_denetle() or duran_bitti
         duran_bitti = self._faaliyet_suresi_denetle() or duran_bitti
+        with self.kilit:
+            # Hatalı kod beklemesi doldu: ekran "Kilidi aç" düğmesini geri getirsin (0.28.1; eskiden kimse haber vermiyordu).
+            kod_acildi = bool(self.bekleme_bitis) and time.monotonic() >= self.bekleme_bitis
+            if kod_acildi:
+                self.bekleme_bitis = 0.0
+            if self._kayit_bekliyor is not None and time.monotonic() - self._kayit_bekliyor >= KAYIT_YENILE_SN:
+                self._kaydet()
         durum =(self.cevrimdisi(), self.duyuru is not None and self.duyuru["bitis"] <= time.time())
-        if durum != self._son_cevrimdisi or durum[1] or acil_bitti or program_bitti or duran_bitti:
+        if durum != self._son_cevrimdisi or durum[1] or acil_bitti or program_bitti or duran_bitti or kod_acildi:
             self._son_cevrimdisi = durum
             self.yayinla()
 

@@ -1,5 +1,13 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.28.1 (kullanıcı isteği 22.12.2026, "projeyi uçtan uca tara" → "Evet, düzelt"): taramanın bulduğu beş
+kusur. (1) Beş hatalı koddan sonra kilit ekranı takılıyordu (bekleme bitişi yayımlanmıyordu; `_bekci_turu`), (2) yüzer
+düğmede yok sayılan dokunuşlar takılma süresini yeniliyordu (`yuzer.DEVRALMA_SN`), (3) `durum.json` yazılamazsa servis
+düşüyordu (`_kaydet` OSError'ı yutar, bekçi yeniden dener; `_dongu` korumalı), (4) açık kalan "Panelden gir" formu arada
+alınan yoklamayı eziyordu (`yoklama.durum_ozeti`, gizli `gorulen`), (5) uzun durum kesilip bozuk JSON saklanıyordu
+(`web.durum_metni`, `acil.durum_oku`; ajanda `EKRAN_BILGI_ALANLARI`). Ajan DEĞİŞTİ, göç yok, yetenek yok.
+`docs/surum-0.28.1.md`, saha §4.8 (H1–H4). Testlerle denendi; gerçek ETAP'ta denenmedi. YAYIMLANMADI.
+
 Yerel geliştirme 0.28.0 (kullanıcı isteği 15.12.2026; 0.27.0 bir tahtada denendi, "sorunsuz çalıştı. yalnız kaybolan
 bir duyuru verimli olmayabilir"): görevli/izinli listesi yüzer düğmeden ("Görevli/izinli (N)", menünün başında, yalnız
 liste doluyken) BÜTÜN DERS boyunca açılır; ders başı bildirimi Kapat'a basılana ya da ders bitene kadar kalır. Sunucu
@@ -230,7 +238,8 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.28.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; ajan
+- Durum: **0.28.1, yerelde (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; yayımlanmadı).
+  0.28.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; ajan
   değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.27.0, GitHub'da yayımlandı (15.12.2026; aynı gün okulda bir tahtada denendi, sorunsuz; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok;
   gerçek ETAP'ta denenmedi). 0.26.1 (11.12.2026; ayrı yayımlanmadı, v0.27.0'ın içinde; ekran yardımcısı tanılama günlüğü ve takılan dokunuşun sıfırlanması).
@@ -1125,11 +1134,18 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
 
 ## Bilinen tuzaklar
 
+- **Ekranda gösterilen her beklemenin bitişi yayımlanır (0.28.1):** ekran yardımcısı servisin son `durum` iletisini çizer;
+  süre dolunca `_bekci_turu` yayımlamazsa ekran eski sayıda donar (kilit kodu beklemesinde 0.1'den beri böyleydi).
+- **Yüzer düğmede `olay_an`'ı yalnız süren dokunuş yeniler (0.28.1):** yok sayılan dokunuş ya da öykünülmüş fare olayı
+  yenilerse donmuş düğmeye bastıkça donma uzar.
+- **`tahta.durum_json` yalnız `acil.durum_oku` ile okunur, yalnız `web.durum_metni` ile yazılır (0.28.1):** çıplak `json.loads`
+  tek tahtanın bozuk kaydıyla paneli ve zamanlayıcıyı düşürür; JSON metni dilimlenerek kısaltılmaz.
+- **Ekran yardımcısının `merhaba`/`ekran_durumu` iletisine alan eklenirse `servis.EKRAN_BILGI_ALANLARI`'na da eklenir (0.28.1).**
 - **Ekran günlüğüne durum içeriği yazılmaz (0.26.1):** `gunluk.yaz`/`self._yaz` çağrısına `durum.get(...)`, metin,
   ad, kod verme; yalnız sabit olay adı, sayı, mantıksal ve kısa tanımlayıcı (`test_ekran_ve_yuzer_gunluge_durum_icerigi_yazmaz`).
   Hata kaydına istisna iletisi eklenmez (ileti kişi verisi taşıyabilir).
-- **Yüzer düğmede yeni bir olay işleyicisi `self.olay_an`'ı günceller (0.26.1):** güncellemezse süren bir basış
-  `TAKILMA_SN` sonra "takılı" sayılıp iptal edilir.
+- **Yüzer düğmede süren basışın yeni bir olay işleyicisi `self.olay_an`'ı günceller (0.26.1):** güncellemezse basış
+  `TAKILMA_SN` sonra "takılı" sayılıp iptal edilir (yok sayılan olaylar güncellemez, yukarıda).
 - **Kilit sayfası sabit ölçülü üç parçadır (0.26.0):** sol sütun `KILIT_SOL_EN`, sağ kart `KILIT_KART_EN/BOY`, gün
   kartları `GUN_KART_EN/BOY` (hepsi `_olcu` ile). Duyuru, program ve "Bu tahta kilitli" AYNI kartın içindedir (biri
   görünür); `_duran_ciz` `_kilit_program_ciz`'den ÖNCE çağrılır (program duyuru kipine göre gizlenir), `kilit_bos`

@@ -50,11 +50,17 @@ VARSAYILAN_SABLONLAR = [
 
 
 # ---- yardımcılar ------------------------------------------------------------------------
-def yetenekler(tahta) -> list[str]:
+def durum_oku(tahta) -> dict:
+    """Tahtanın sakladığı son durum. Bozuk kayıt boş sayılır: tek tahta paneli ve zamanlayıcıyı düşürmesin (0.28.1)."""
     try:
-        degerler = json.loads(tahta["durum_json"] or "{}").get("yetenekler") or []
-    except (ValueError, AttributeError):
-        return []
+        durum = json.loads(tahta["durum_json"] or "{}")
+    except (ValueError, TypeError):
+        return {}
+    return durum if isinstance(durum, dict) else {}
+
+
+def yetenekler(tahta) -> list[str]:
+    degerler = durum_oku(tahta).get("yetenekler") or []
     return [str(y) for y in degerler if isinstance(y, str)] if isinstance(degerler, list) else []
 
 
@@ -67,11 +73,7 @@ def baslangic_durumu(tahta, simdi: int) -> str:
     """Yayın başlarken tahtanın durumu: "cevrimdisi", "ekran_yok" ya da "" (ulaşılabilir)."""
     if not tahta["son_gorulme"] or simdi - tahta["son_gorulme"] >= ayar.CEVRIMICI_ESIK_SN:
         return "cevrimdisi"
-    try:
-        durum = json.loads(tahta["durum_json"] or "{}")
-    except ValueError:
-        durum = {}
-    return "" if ekran_var(durum) else "ekran_yok"
+    return "" if ekran_var(durum_oku(tahta)) else "ekran_yok"
 
 
 def _yedek_komutlar(b, acil_id: int):
@@ -281,7 +283,7 @@ def rapor_satirlari(b, yayin, cevrimici_esik: int) -> list[dict]:
             # sonra sunucuya hiç bağlanmadıysa çevrimdışıdır.
             elif (t["son_gorulme"] or 0) < yayin["baslangic"] - cevrimici_esik:
                 neden = "Çevrimdışıydı"
-            elif not ekran_var(json.loads(t["durum_json"] or "{}")):
+            elif not ekran_var(durum_oku(t)):
                 neden = "Ekran yardımcısı yok"
         satirlar.append(
             {

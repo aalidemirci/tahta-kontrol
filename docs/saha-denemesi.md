@@ -283,6 +283,17 @@ Hazırlık §4.6 ile aynı; tahtada ajan 0.28.0, yüzer düğme açık.
 | S16 | Tahtada `/var/lib/tahta-kontrol/durum.json` ve servis günlüğü (`journalctl -u tahta-ajan`) | Ad, maske, okul no, gözetmen kodu ya da belirteç yok | |
 | S17 | Kişisel veriyi şimdi sil | Sınav sayfasında yalnız sayılar kalır; icmalde "yalnız sayılar gösterilir" | |
 
+### 4.8 Kilit ekranı takılması ve dayanıklılık (0.28.1)
+
+Tahtada ajan 0.28.1; `docs/surum-0.28.1.md`.
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| H1 | Kilitli tahtada beş kez yanlış kod gir, bekle | "60 saniye bekleyin" geri sayar; süre bitince "Kilidi aç" geri gelir, doğru kod açar | |
+| H2 | Yüzer düğmeye dokun, sürükle, art arda hızlı dokun | Eskisi gibi çalışır; donarsa ikinci dokunuş menüyü açar (günlükte `yuzer_takili_devralindi`) | |
+| H3 | `tahta-ajan tani` | "Ekran yardımcısı" satırında ekran boyutu, oturum türü, klavye kilidi eskisi gibi görünür | |
+| H4 | Panelden gir formunu aç, tahtadan aynı dersin yoklamasını al, formu kaydet | "Kaydedilmedi: … değişti"; form tahtadaki işaretlerle açılır | |
+
 ### 3.4 Ders yoklaması (0.6.0)
 
 Hazırlık: Ayarlar › Ders yoklaması etkin; Yoklama › Öğrenci listesi'ne e-Okul dosyası

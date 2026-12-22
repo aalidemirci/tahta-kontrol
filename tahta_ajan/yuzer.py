@@ -45,6 +45,7 @@ DOKUNMA_GOLGESI_SN = 0.7  # dokunuştan sonra bu süre içinde gelen fare bası�
 SOLUK_SAYDAMLIK = 0.55  # bileşikli (compositor) masaüstünde boştayken
 BELIRGIN_SN = 4  # dokunuştan sonra bu kadar saniye belirgin kalır
 TAKILMA_SN = 10  # 0.26.1: bu kadar olaysız kalan basış/dokunuş "bitmiş" sayılır (bitişi kaybolmuş dokunuş)
+DEVRALMA_SN = 1.5  # 0.28.1: bu kadar sessiz kalan dokunuşun yerini yeni basış alır (donmuş düğmeye yeniden basılınca)
 MENU_KAPANMA_SN = 12  # dokunulmayan menü kendiliğinden kapanır
 GERI_SAYIM_SN = 10  # Kapat / Yeniden başlat onayı
 
@@ -202,6 +203,11 @@ def takili_basis_mi(simdi: float, son_olay: float, suruyor: bool) -> bool:
     """0.26.1: dokunuşun bitişi (TOUCH_END/CANCEL) ya da fare bırakması hiç gelmezse düğme sonraki bütün basışları
     "aynı dokunuşun öykünmesi" sayıp yok sayıyordu (düğme donmuş görünür). TAKILMA_SN olaysız geçen basış bitmiş sayılır."""
     return suruyor and (simdi - son_olay) >= TAKILMA_SN
+
+
+def devralinir_mi(simdi: float, son_olay: float, suruyor: bool) -> bool:
+    """0.28.1: süren dokunuş DEVRALMA_SN'dir sessizse bitişi kaybolmuş sayılır; yeni basış onu iptal edip yerini alır."""
+    return suruyor and (simdi - son_olay) >= DEVRALMA_SN
 
 
 def geri_sayim_metni(islem: str, kalan: int) -> tuple[str, str]:
@@ -389,8 +395,15 @@ def kur(ekran):
                 self._menu_yerlestir()
 
         # ---- dokunma ve sürükleme --------------------------------------------------------
+        def _sessizi_birak(self):
+            """Bitişi gelmeyen eski dokunuşu yeni basıştan önce iptal eder (0.28.1)."""
+            if devralinir_mi(time.monotonic(), self.olay_an, self.dokunma_dizisi is not None):
+                self._yaz("takili_devralindi")
+                self.dokunma_dizisi = None
+                self._bitir(iptal=True)
+
         def _basildi(self, _w, olay):
-            self.olay_an = time.monotonic()
+            self._sessizi_birak()
             if fare_oykunmesi_mi(time.monotonic(), self.dokunma_dizisi is not None, self.dokunma_son):
                 self._yaz("fare_yok_sayildi", dokunma=self.dokunma_dizisi is not None)
                 return True  # aynı dokunuş touch-event ile işlendi/işleniyor: ikinci kez sayılmaz
@@ -401,6 +414,7 @@ def kur(ekran):
             return self._baslat(olay.x_root, olay.y_root)
 
         def _baslat(self, kok_x, kok_y, dokunma=False):
+            self.olay_an = time.monotonic()
             x, y = self._konum()
             self.basili = (kok_x, kok_y, x, y)
             self.esik = DOKUNMA_ESIGI if dokunma else SURUKLEME_ESIGI
@@ -410,7 +424,8 @@ def kur(ekran):
             return True
 
         def _kaydi(self, _w, olay):
-            self.olay_an = time.monotonic()
+            if self.dokunma_dizisi is None:  # dokunma sürerken yalnız o dokunuşun olayları süreyi yeniler (0.28.1)
+                self.olay_an = time.monotonic()
             if not self.basili:
                 return False
             kx, ky, px, py = self.basili
@@ -433,8 +448,13 @@ def kur(ekran):
         def _dokunuldu(self, _w, olay):
             # XI2 dokunma dizisini doğrudan işleriz; fare öykünmesine bağlı
             # kalmayız. True, aynı dokunuşun iki kez düğme sayılmasını önler.
+            # Süreyi (`olay_an`) yalnız süren dokunuş yeniler: yok sayılan dokunuşlar yenilerse donmuş düğmeye
+            # bastıkça donma uzar (0.28.1).
             dizi = olay.get_event_sequence()
-            self.olay_an = time.monotonic()
+            if olay.type == Gdk.EventType.TOUCH_BEGIN:
+                self._sessizi_birak()
+            elif dizi == self.dokunma_dizisi:
+                self.olay_an = time.monotonic()
             if olay.type == Gdk.EventType.TOUCH_BEGIN:
                 self._yaz("dokunma_basladi", suren=self.dokunma_dizisi is not None)
                 if self.dokunma_dizisi is None:

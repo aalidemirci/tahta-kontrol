@@ -206,6 +206,28 @@ def gecen_sure(epoch) -> str:
     return f"{fark // 86400} gün önce"
 
 
+DURUM_EN_UZUN = 20000  # saklanan tahta durumunun üst sınırı (karakter); olağan durum ~1.000
+DURUM_ALAN_EN_UZUN = 2000
+
+
+def durum_metni(durum: dict) -> str:
+    """Tahtanın durumunu saklanacak JSON metnine çevirir. Aşırı uzun durum KESİLMEZ (yarım JSON paneli düşürürdü);
+    uzun alanlar bütünüyle atılır, sonuç her zaman geçerli JSON'dur (0.28.1)."""
+    metin_ = json.dumps(durum, ensure_ascii=False)
+    if len(metin_) <= DURUM_EN_UZUN:
+        return metin_
+    kisa, uzunluk = {}, 2
+    for alan, deger in durum.items():
+        if alan == "ekranlar" and isinstance(deger, list):
+            # Ekranın bağlı olduğu bilgisi korunur; fazlası atılır.
+            deger = [{"arayuz": str(e.get("arayuz"))[:20]} for e in deger[:8] if isinstance(e, dict) and e.get("arayuz")]
+        boy = len(json.dumps({alan: deger}, ensure_ascii=False))
+        if boy <= DURUM_ALAN_EN_UZUN and uzunluk + boy <= DURUM_EN_UZUN:
+            kisa[alan] = deger
+            uzunluk += boy
+    return json.dumps(kisa, ensure_ascii=False)
+
+
 def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
     """guncelleme_getirici: GitHub sürüm denetiminin getiricisi (testler sahte verir; yoksa gerçek ağ)."""
     vt.hazirla()
@@ -373,7 +395,7 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         acil_suruyor, program_kilidi_acik: `liste` alanının (0.17.0; tahta_liste.durum_ozeti — satırın rozetleri,
         birincil düğmesi, menü pasiflikleri) girdileri. Durum kuralı yalnız oradadır; panel.js yeniden hesaplamaz.
         """
-        durum = json.loads(satir["durum_json"] or "{}")
+        durum = acil.durum_oku(satir)
         cevrimici = bool(satir["son_gorulme"]) and (vt.simdi() - satir["son_gorulme"]) < ayar.CEVRIMICI_ESIK_SN
         ekranlar = durum.get("ekranlar") or []
         oturum = (durum.get("oturum") or {}).get("sinif", "yok")
@@ -939,7 +961,7 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             kilit_acik = program_is.program_ozeti(b, datetime.fromtimestamp(vt.simdi(), ISTANBUL))["kilit"] != "kapali"
             otomatik_giris_kipi = otomatik_giris.ayar_al(b)
         tani = json.loads(satir["tani_json"]) if satir["tani_json"] else None
-        durum = json.loads(satir["durum_json"] or "{}")
+        durum = acil.durum_oku(satir)
         t_gorunum = tahta_gorunumu(satir, None, uyelik, None, sinavlar, altyapi, acil_suruyor, kilit_acik)
         bagli = t_gorunum["bagli_adres"]
         # 0.17.0: sayfa dört sekmedir (Genel · Program · Bakım · Bilgiler); yönlendirme yapılmaz, bilinmeyen değer Genel'dir.
@@ -1495,7 +1517,7 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             adres_durumu = {"onayli": 0, "yetenekli": 0, "alan": 0}
             for t in b.execute("SELECT durum_json FROM tahta WHERE durum = 'onayli'"):
                 adres_durumu["onayli"] += 1
-                durum_ = json.loads(t["durum_json"] or "{}")
+                durum_ = acil.durum_oku(t)
                 if ADRES_YETENEGI in (durum_.get("yetenekler") or []):
                     adres_durumu["yetenekli"] += 1
                     if adres_listesi and durum_.get("adres_listesi_ozet") == adres_ozeti:
@@ -2325,7 +2347,7 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
                         vt.simdi(),
                         istemci_ip(istek),
                         str(govde.get("surum", ""))[:20],
-                        json.dumps(durum, ensure_ascii=False)[:20000],
+                        durum_metni(durum),
                         str(durum.get("mac") or tahta["mac"])[:17],
                         str(durum.get("makine_adi") or tahta["makine_adi"])[:60],
                         str(durum.get("platform") or tahta["platform"])[:120],
@@ -2387,7 +2409,7 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
                 if komut["tur"] == "duyuru" and basarili:
                     acil_id = acil.yedek_teslim_acil_id(json.loads(komut["veri_json"] or "{}"))
                     if acil_id:  # eski ajana yedek yolla giden acil yayın gösterildi
-                        acil.teslim_yaz(b, acil_id, tahta["id"], durum or json.loads(tahta["durum_json"] or "{}"), "yedek_duyuru")
+                        acil.teslim_yaz(b, acil_id, tahta["id"], durum or acil.durum_oku(tahta), "yedek_duyuru")
                 b.execute(
                     "UPDATE komut SET durum = ?, sonuc = ?, tamamlanma = ? WHERE id = ?",
                     ("tamam" if basarili else "hata", cikti[:4000], vt.simdi(), komut["id"]),
@@ -2521,7 +2543,7 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             elif kural.get("hafta_sonu") and not acil_suruyor:
                 sinir = int(kural.get("hafta_sonu_dk", 60)) * 60
                 for t in acik:
-                    acik_sure = json.loads(t["durum_json"] or "{}").get("acik_sure", 0)
+                    acik_sure = acil.durum_oku(t).get("acik_sure", 0)
                     if acik_sure > sinir and time.time() - hafta_sonu_son.get(t["id"], 0) > sinir:
                         hafta_sonu_son[t["id"]] = time.time()
                         hedefler.append(t)

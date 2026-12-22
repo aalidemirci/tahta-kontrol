@@ -16,7 +16,6 @@ Masaüstü, Belgeler), tarayıcı geçmişine ve kayıtlı parolalara dokunulmaz
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import date, datetime, timedelta
 
@@ -170,7 +169,7 @@ def tahta_ozeti(b, tahta) -> dict:
         "AND olusturma > ? LIMIT 1",
         (tahta["id"], vt.simdi() - 3600),
     ).fetchone()
-    durum = json.loads(tahta["durum_json"] or "{}")
+    durum = acil.durum_oku(tahta)
     return {
         "yetenekli": yetenekli(tahta),
         "son": {"zaman": son["tamamlanma"] or son["olusturma"], "sonuc": son["sonuc"] or "", "basarili": son["durum"] == "tamam",

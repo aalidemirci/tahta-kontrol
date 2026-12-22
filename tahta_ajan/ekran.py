@@ -839,6 +839,11 @@ _BIRLER_EKI = {0: "", 1: "de", 2: "de", 3: "te", 4: "te", 5: "te", 6: "da", 7: "
 _ONLAR_EKI = {1: "da", 2: "de", 3: "da", 4: "ta", 5: "de"}
 
 
+def kod_bekleme_metni(saniye: int) -> str:
+    """Kilit ekranında art arda hatalı koddan sonraki bekleme satırı."""
+    return f"{KOD_BEKLEME_ON} {saniye} saniye bekleyin."
+
+
 def saat_eki(saat: str) -> str:
     """'SS:DD' saatine Türkçe bulunma ekini ekler: '10:40' → "10:40'ta", '11:00' → "11:00'de"."""
     try:
@@ -900,6 +905,7 @@ KILIT_ARALIK = 56
 KILIT_KART_EN = 960
 KILIT_KART_BOY = 600
 KILIT_KART_PAY = 28  # #kilit-kart dolgusu (CSS ile aynı)
+KOD_BEKLEME_ON = "Kod art arda hatalı girildi."
 KILIT_TUS_BOS_SN = 30  # açılan tuş takımı bu kadar dokunulmazsa kapanır
 GUN_KART_EN = 232
 GUN_KART_BOY = 128
@@ -3423,6 +3429,11 @@ def calistir() -> int:
                     self._ciz()
                 else:
                     self._acil_alt_yaz()
+            if self.durum and int(self.durum.get("bekleme") or 0) > 1:
+                # Hatalı kod beklemesi yerelde azalır; 1'de durur, bittiğini servis bildirir (0.28.1).
+                self.durum["bekleme"] = int(self.durum["bekleme"]) - 1
+                if self.bilgi.get_text().startswith(KOD_BEKLEME_ON):  # çevrimdışı iletisinin üstüne yazılmaz
+                    self.bilgi.set_text(kod_bekleme_metni(self.durum["bekleme"]))
             deneme = self.durum.get("deneme") if self.durum else None
             if isinstance(deneme, dict) and not deneme.get("doldu"):
                 # Kaynak her "durum" iletisinde servisten gelen kalan süredir; arada yerelde azalır.
@@ -3619,7 +3630,7 @@ def calistir() -> int:
                 if cevrimdisi:
                     self.bilgi.set_text("Sunucuya ulaşılamıyor. Kilidi yandaki düğmeyle açabilirsiniz.")
                 elif bekleme:
-                    self.bilgi.set_text(f"Kod art arda hatalı girildi. {bekleme} saniye bekleyin.")
+                    self.bilgi.set_text(kod_bekleme_metni(bekleme))
                 elif kod_var:
                     self.bilgi.set_text("Açmak için Kilidi aç'a dokunup kilit kodunu girin.")
                 elif durum.get("kilit_kaynak") == "program":
