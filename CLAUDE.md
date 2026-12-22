@@ -6,7 +6,8 @@ düğmede yok sayılan dokunuşlar takılma süresini yeniliyordu (`yuzer.DEVRAL
 düşüyordu (`_kaydet` OSError'ı yutar, bekçi yeniden dener; `_dongu` korumalı), (4) açık kalan "Panelden gir" formu arada
 alınan yoklamayı eziyordu (`yoklama.durum_ozeti`, gizli `gorulen`), (5) uzun durum kesilip bozuk JSON saklanıyordu
 (`web.durum_metni`, `acil.durum_oku`; ajanda `EKRAN_BILGI_ALANLARI`). Ajan DEĞİŞTİ, göç yok, yetenek yok.
-`docs/surum-0.28.1.md`, saha §4.8 (H1–H4). Testlerle denendi; gerçek ETAP'ta denenmedi. YAYIMLANMADI.
+`docs/surum-0.28.1.md`, saha §4.8 (H1–H4). Testlerle denendi; gerçek ETAP'ta denenmedi. GitHub'da v0.28.1 olarak
+yayımlandı (22.12.2026, kullanıcı "GitHub'a gönder ve yayınla"; dosyalar indir.okulapp.org'da, okulapp.org kartı güncel).
 
 Yerel geliştirme 0.28.0 (kullanıcı isteği 15.12.2026; 0.27.0 bir tahtada denendi, "sorunsuz çalıştı. yalnız kaybolan
 bir duyuru verimli olmayabilir"): görevli/izinli listesi yüzer düğmeden ("Görevli/izinli (N)", menünün başında, yalnız
@@ -238,7 +239,7 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.28.1, yerelde (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; yayımlanmadı).
+- Durum: **0.28.1, GitHub'da yayımlandı (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.28.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; ajan
   değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.27.0, GitHub'da yayımlandı (15.12.2026; aynı gün okulda bir tahtada denendi, sorunsuz; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok;

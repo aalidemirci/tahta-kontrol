@@ -1,6 +1,6 @@
 # 0.28.1 — Kilit ekranı takılması ve dayanıklılık düzeltmeleri
 
-22 Aralık 2026. Yerelde hazırlandı; yayımlanmadı. Gerçek bir ETAP tahtasında denenmedi.
+22 Aralık 2026. GitHub'da v0.28.1 olarak yayımlandı (dosyalar indir.okulapp.org'da). Gerçek bir ETAP tahtasında denenmedi.
 
 ## Neden
 
