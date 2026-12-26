@@ -5,7 +5,8 @@ Yerel geliştirme 0.30.0 (kullanıcı isteği 26.12.2026, "başa alma, durdurma,
 Ses −/+, Sesi kapat ve süre çubuğu; duyuru formunda "Öğretmen başlatsın (video)" (kip `liste`): video yüzer düğmenin menüsünde
 "Videolar (N)" altında 1 saat – 30 gün durur. Ajan DEĞİŞTİ (yetenek `video_liste`), göç yok. Ayrıntılar VARSAYILDI (§17 soru
 219–224). `docs/surum-0.30.0.md`, saha §4.10 (N1–N8). Testlerle, Xvfb ölçümüyle, tarayıcıyla ve kapta gerçek VLC/mpv ile (ses
-akışı ölçülerek) denendi; gerçek ETAP'ta denenmedi. YAYIMLANMADI.
+akışı ölçülerek) denendi; gerçek ETAP'ta denenmedi. GitHub'da v0.30.0 olarak yayımlandı (26.12.2026, kullanıcı "Evet,
+yayınla"; dosyalar indir.okulapp.org'da, okulapp.org kartı ve kılavuz güncel).
 
 Yerel geliştirme 0.29.0 (kullanıcı istekleri 25.12.2026 "Görselle başla" ve 26.12.2026 "video aşamasını da yapıp öyle
 yayınlayalım"; kural 45–46, tasarım §6.4–6.5): duyuruya en çok 10 PNG/JPEG görsel (kilitli tahtada sağdaki kartta, açık
@@ -256,7 +257,7 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.30.0 yerelde (26.12.2026; video denetimi ve öğretmenin başlattığı video, kural 47; ajan değişti, göç yok; yayımlanmadı).
+- Durum: **0.30.0, GitHub'da yayımlandı (26.12.2026; video denetimi ve öğretmenin başlattığı video, kural 47; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.29.0, GitHub'da yayımlandı (26.12.2026; duyuru görselleri ve video, kural 45–46; ajan değişti, göç var; aynı gün bir ETAP tahtasında denendi, sorunsuz). 0.28.1, GitHub'da yayımlandı (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.28.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; ajan
   değişti, göç yok; gerçek ETAP'ta denenmedi).
