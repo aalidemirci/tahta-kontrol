@@ -1,6 +1,6 @@
 # 0.29.0 — Duyuruya görsel ve video ekleme
 
-26 Aralık 2026. Gerçek bir ETAP tahtasında denenmedi.
+26 Aralık 2026. GitHub'da yayımlandı. Gerçek bir ETAP tahtasında denenmedi.
 
 ## Neden
 

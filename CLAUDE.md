@@ -7,7 +7,8 @@ bizim penceremizin içinde oynatır) eklenir. Ajan DEĞİŞTİ (yetenekler `duyu
 sürümde düzeltme: kaçırılan planın "Yeniden gönder"i kip ve biçimi koruyor. Ayrıntılar VARSAYILDI (§17 soru 203–218).
 `docs/surum-0.29.0.md`, saha §4.9 (I1–I8, V1–V9). Testlerle, Xvfb ölçümüyle, deneme sunucusunda tarayıcıyla ve kapta gerçek
 ajan + VLC/mpv ile denendi; ses, akıcılık ve gerçek ETAP denenmedi. Aynı gün Kelebek Sınav v2026.12.0-beta.4'ün R5 çıktısı
-uydurma veriyle uçtan uca denendi: uyumlu.
+uydurma veriyle uçtan uca denendi: uyumlu. GitHub'da v0.29.0 olarak yayımlandı (26.12.2026; dosyalar indir.okulapp.org'da,
+okulapp.org kartı, kılavuz ve gizlilik sayfası güncel).
 
 Yerel geliştirme 0.28.1 (kullanıcı isteği 22.12.2026, "projeyi uçtan uca tara" → "Evet, düzelt"): taramanın bulduğu beş
 kusur. (1) Beş hatalı koddan sonra kilit ekranı takılıyordu (bekleme bitişi yayımlanmıyordu; `_bekci_turu`), (2) yüzer
@@ -248,7 +249,7 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.29.0 (26.12.2026; duyuru görselleri ve video, kural 45–46; ajan değişti, göç var; gerçek ETAP'ta denenmedi). 0.28.1, GitHub'da yayımlandı (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
+- Durum: **0.29.0, GitHub'da yayımlandı (26.12.2026; duyuru görselleri ve video, kural 45–46; ajan değişti, göç var; gerçek ETAP'ta denenmedi). 0.28.1, GitHub'da yayımlandı (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.28.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; ajan
   değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.27.0, GitHub'da yayımlandı (15.12.2026; aynı gün okulda bir tahtada denendi, sorunsuz; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok;

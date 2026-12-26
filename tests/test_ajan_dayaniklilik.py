@@ -37,7 +37,7 @@ def mono(monkeypatch):
     """Servisin monotonik saati elle ilerletilir."""
 
     class Saat:
-        t = time.monotonic()
+        t = 1000.0  # tam sayı: kesirli başlangıçta (t + 60) - t yuvarlanıp 60'ı tutturamıyordu
 
     monkeypatch.setattr(servis_mod.time, "monotonic", lambda: Saat.t)
     return Saat
