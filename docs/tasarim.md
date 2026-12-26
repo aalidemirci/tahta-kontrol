@@ -422,6 +422,77 @@ Kullanıcı kararı: tuş takımı her zaman görünmez, "Kilidi aç"a dokununca
 - Bütün ölçüler sabittir ve `_olcu` ile ölçeklenir: hiçbir kartın eni metne göre değişmez (0.25.0 CI dersi: karakter
   eni doğal eni sınırlamaz, eni pikselle sabitle). Düzen CI'da dört çözünürlükte `kilit-*` senaryolarıyla ölçülür.
 
+### 6.4 Duyuruya görsel ekleme (0.29.0, 25.12.2026)
+
+Kullanıcı isteği (25.12.2026): tahtaya görsel gönderilsin. Video §6.5'tedir. **Kullanıcı kararları:**
+kilit ekranında görsel sağdaki kartta durur (saat, ders ve düğmeler görünür kalır), dokununca tam ekran büyür · kilidi
+açık tahtada ne olacağı gönderirken seçilir (bugünkü duyuru gibi) · bir duyuruya birden çok görsel eklenir ve
+dönüşümlü gösterilir (en çok 10). Aşağıdaki öbür ayrıntılar VARSAYILDI (§17 soru 203–210).
+
+- **Görsel, duyurunun ekidir; ayrı yayın yolu değildir** (kural 11). Hedef, plan, süre, Kapatılabilir, "Kilit
+  ekranında kalsın", durdurma ve yeniden gönderme aynen kullanılır. Biçim diline resim işareti EKLENMEZ (kural 42).
+  Görselli duyuruda başlık zorunlu, metin isteğe bağlıdır (eski ajan ve ekran okuyucu için yazı kalsın).
+- **Yükleme:** duyuru formunun "Ne yazılsın?" bölümünde dosya seçimi, küçük önizleme, sıra değiştirme, çıkarma.
+  Yalnız PNG ve JPEG; tür sihirli bayttan, ölçü başlıktan okunur (`marka.py` denetimi ortak modüle alınır). Dosya adı
+  saklanmaz. PDF ve PowerPoint kabul edilmez; formda "sunumu resim olarak kaydedip yükleyin" notu durur.
+- **Küçültme tarayıcıda:** `panel.js` görseli en çok 1920x1080'e indirip yeniden kodlar (sunucuya Pillow eklenmez).
+  Bu, telefonun fotoğrafa yazdığı konum ve cihaz bilgisini de atar. JS'siz yükleme de çalışır; sunucu JPEG/PNG'nin
+  üst veri bölümlerini kendisi atar (yön bilgisi de gider: JS'siz yüklenen telefon fotoğrafı yan durabilir). Sunucu sınırı: görsel başına 1 MB, kenar 64–4096 px, duyuru başına 10 görsel.
+- **Saklama (sunucu):** `veri_dizini/gorseller/<sha256>`; aynı görsel bir kez durur. Göç: `gorsel`, `duyuru_gorsel`,
+  `plan_gorsel` (sıra numaralı). Hiçbir etkin plan ya da süren yayında geçmeyen görsel, son yayın bitince 30 gün
+  sonra silinir. Şifreli yedeğe GİRMEZ (yedek büyümesin); geri yüklemeden sonra duyuru yalnız yazısıyla çıkar.
+- **Tahtaya iniş:** yeni yetenek `duyuru_gorsel`. Komut ve `ayar.duran_duyurular` öğesi yalnız `{"sha256"}` listesi ile
+  dönüş süresini taşır; dosya `GET /ajan/gorsel/<sha256>` ile iner (tahta anahtarı ister; yalnız o tahtaya giden ve süren
+  yayının görseli verilir). Ajan sırayla, uzun beklemeyi durdurmayan ayrı iş parçacığında indirir, özeti ve boyutu
+  denetler. 24 tahtaya 10 görsel en çok 240 MB'tır; bu okul içi ağdadır, internet gerekmez. Yeteneği
+  bildirmeyen ajana yalnız yazı gider; panel bunu sayıyla söyler.
+- **Saklama (tahta):** servis dosyaları kendi durum dizininde tutar (0600, atomik yazım, en çok 60 MB); listeden
+  düşen, durdurulan ya da süresi dolan duyurunun görseli silinir. `durum.json`, günlük ve tanılamaya görsel ya da özeti
+  girmez. Ekran yardımcısı dosyayı okuyamaz: özetle ister, servis yerel soketten teker teker yollar (logo gibi).
+- **Kilit ekranı:** sağ kartın ölçüsü DEĞİŞMEZ (960x600). Görsel oranı bozulmadan sığdırılır, kırpılmaz; altında başlık
+  ve "2 / 5". Dokununca aynı görsel tam ekran açılır; yeniden dokununca ya da 60 sn sonra kart görünümüne döner. Bu
+  yalnız görünümdür, kilidi açmaz (klavye ve fare tutma sürer). Birden çok duran duyuru yine kendiliğinden dönmez;
+  dönen, bir duyurunun kendi görselleridir.
+- **Açık tahta:** formda tam ekran seçilmişse seçilen süre boyunca görseller döner, altta Kapat (izin verilmişse) ve
+  Önceki/Sonraki vardır. Görsel henüz inmediyse başlık ve metin görünür, görsel indikçe yerini alır.
+- **Dönüş süresi:** 5, 10 (varsayılan), 20 ya da 30 sn. Geçiş animasyonu ve yanıp sönme yoktur.
+- **Bellek ve hata:** ekranda en çok iki çözülmüş görsel tutulur (görünen ve sıradaki). Bozuk ya da inmemiş görsel
+  atlanır; hiçbiri yoksa duyuru yazısıyla görünür. Görsel hiçbir koşulda kilidi, acil yayını, sınavı geciktirmez;
+  acil ve sınav ekranında görsel çıkmaz.
+- **KVKK:** tahta herkese açık ekrandır ve program görselin içindekini tanıyamaz. Yükleme alanında kalıcı not:
+  "Tanınabilir öğrenci fotoğrafı, liste, not ya da kişisel bilgi içeren görsel yüklemeyin." İşlem kaydına yalnız görsel
+  sayısı yazılır. Görsel ve başlık aramaya girmez (kural 36).
+- **İş sırası:** (1) sunucu: göç, yükleme, form, önizleme, temizlik; (2) ajan: indirme ve saklama; (3) ekran: tam
+  ekran sayfası, kilit kartı, büyütme; (4) CI ekran ölçümü (`kilit-gorsel-*`, `duyuru-gorsel-*`; yatay, dikey ve çok geniş
+  görselle) ve saha adımları. Ajan DEĞİŞİR, göç VAR.
+
+### 6.5 Duyuruya video ekleme (0.29.0, 26.12.2026)
+
+**Kullanıcı kararları (04.12.2026):** içerik MP4 dosyasıdır; kilitli tahtada video oynatılmaz, tahta atlanır ve panelde
+sayılır; YouTube'dan indirme ve bağlantı yoktur. Öbür ayrıntılar VARSAYILDI (§17 soru 211–218).
+
+- **Video, duyurunun ekidir** (kural 11); duyuruda en çok bir video, görselle birlikte değil. "Kilit ekranında kalsın" ile
+  kullanılmaz. Başlık zorunlu, metin isteğe bağlıdır (eski ajanda ve oynatılamayan tahtada görünür).
+- **Kabul:** yalnız H.264 MP4; ≤ 200 MB, ≤ 20 dk, ≤ 1920x1080. Sunucu dosyanın kutularını kendisi okur (`video.py`;
+  ffmpeg yok), dönüştürme yapmaz. Üst veri kutuları ve görüntü/ses olmayan izler yerinde sıfırlanır; boyları değişmediği
+  için görüntü verisinin yeri kaymaz.
+- **Yükleme** formdan ayrı, ham gövdeyle diske akar (200 MB belleğe alınmaz); dosya adı gönderilmez. JS ister.
+- **Süre anlamı:** formdaki süre videonun BAŞLAYABİLECEĞİ penceredir. Tahtalar farklı hızda indirir; süre "ekranda kalma"
+  sayılsaydı geç inen tahtada video yarıda kesilirdi. Yayının bitişi video süresi + 60 sn uzar ki durdurulabilsin.
+- **Dağıtım durumdur** (`ayar.videolar`): süren yayınlar ile bir gün içinde gösterilecek planların videosu. Ajan ayrı iş
+  parçacığında, tek tek, parça parça indirir; kesilirse `Range` ile sürer; özeti denetler. Tahtada en çok 1 GB durur ve
+  diskte 1 GB boş bırakılır; listeden düşen silinir.
+- **Oynatıcı ayrı süreçtir, pencere bizimdir.** VLC (`--drawable-xid`) ya da mpv (`--wid`) görüntüyü ekran yardımcısının
+  penceresindeki siyah alana çizer. Kendi penceresinde açılsaydı bizim pencereyle öne geçme yarışına girer, Kapat düğmesi
+  altta kalırdı. GStreamer (GTK içinde) seçilmedi: H.264 eklentisi ETAP'ta kurulu sayılamaz. Oynatıcıyı root değil, oturum
+  sahibinin süreci başlatır; bu yüzden inen dosya herkesçe okunur (0644), dizin listelenemez (0711).
+- **Ne zaman başlar:** dosya inmiş, tahta kilitsiz, ekranda acil, sınav, yoklama, kapatma, temizlik ya da deneme sayacı
+  yokken. O ana kadar ekranda hiçbir şey görünmez. Üst öncelikli bir sayfa gelirse oynatıcı hemen kapanır, sonradan sürmez.
+- **Sonuç ertelenir:** komut "gösterildi" demez; oynatma bitince, kesilince ya da pencere dolunca gerçek sonuç gider.
+  Metinler `tahta_ajan.video.SONUC`'tadır, panel aynı sabitlerden sayar.
+- **Doğrulanmadı:** ETAP 23'te VLC ya da mpv'nin kurulu olduğu, ekran kartı hızlandırmasıyla akıcı ve sesli oynadığı,
+  Muffin'in pencereye karışmadığı. Tanılamada "Video oynatıcı" satırı vardır; saha denemesi §4.9 V1.
+
 ## 7. Acil durum ve tatbikat yayını
 
 Bütün yönetici ve idareciler (16.11.2026 kararı; 0.8.0'a kadar ayrı `acil_yetki` vardı,
@@ -2923,6 +2994,25 @@ Altyapı (0.7.0 ve 6B):
     dışarıda bırakıyordu). Cihaz verisidir ama ağ yönetimi bilgisidir; CSV'den çıkarılsın mı?
 53. **Arıza penceresi okulun renklerini kullansın mı?** Şimdi varsayılan tahta paletiyle çiziliyor
     (pencere servisten durum yayını almaz). İstenirse servis pencereye yalnız paleti verebilir.
+Duyuruya görsel (tasarım 25.12.2026, §6.4; yanıt gelene kadar yazılan karar geçerli):
+
+203. **Görselli duyuruda başlık zorunlu, metin isteğe bağlı** mı? (Karar: evet.)
+204. **Dönüş süresi** 5/10/20/30 sn, varsayılan 10 sn uygun mu? (Karar: evet.)
+205. **Kilit ekranında büyütülen görsel** 60 sn sonra kendiliğinden küçülsün mü? (Karar: evet.)
+206. **Görseller yedeğe girsin mi?** (Karar: girmez; geri yüklemeden sonra eski duyurunun yalnız yazısı kalır.)
+207. **Kullanılmayan görsel** ne zaman silinsin? (Karar: son yayından 30 gün sonra.)
+208. **Kim yükleyebilsin?** (Karar: duyuru gönderebilen herkes, yani yönetici ve idareciler.)
+209. **PDF/PowerPoint** doğrudan yüklenebilsin mi? (Karar: hayır; resim olarak kaydedilir.)
+210. **Görsel tahtanın diskinde dursun mu?** (Karar: duyuru sürdüğü sürece evet; her açılışta yeniden inmesin.)
+211. **Video sınırları yeterli mi?** (Karar: 200 MB, 20 dk, 1920x1080, yalnız H.264.)
+212. **Seçilen süre video için ne demek?** (Karar: videonun başlayabileceği süre; başlayan video sonuna kadar oynar.)
+213. **Aynı duyuruda görsel ve video birlikte olsun mu?** (Karar: hayır.)
+214. **Oynarken kilitlenen ya da araya acil yayın giren tahtada video sonradan sürsün mü?** (Karar: hayır; "yarıda kaldı".)
+215. **Oynatılamayan tahtada ne görünsün?** (Karar: metin yazıldıysa kalan sürede yazı; yazılmadıysa hiçbir şey.)
+216. **Planlı video ne zaman dağıtılsın?** (Karar: gösterimden bir gün önce.)
+217. **Program tahtanın sesini açsın mı?** (Karar: hayır; tahtanın o anki sesi kullanılır.)
+218. **Oynatıcı kurulu değilse program kursun mu?** (Karar: hayır, kural 1 ve 40; tanılama ve panel haber verir.)
+
 USB anahtar (0.11.0; yanıt gelene kadar karar geçerli):
 
 60. **Öğretmen anahtarında PIN sorulsun mu?** (Karar, 0.11.0: varsayılan sorulmaz; Ayarlar'dan açılır.

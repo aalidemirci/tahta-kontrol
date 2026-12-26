@@ -591,6 +591,43 @@ GOCLER = [
         PRIMARY KEY (sayac_id, tahta_id)) WITHOUT ROWID;
     CREATE INDEX sayac_tahta_tahta ON sayac_tahta (tahta_id);
     """,
+    # 0.29.0 — duyuruya görsel ekleme (kural 45). Dosya veri_dizini/gorseller/<sha256>'dadır; bağ tabloları görsel
+    # silinse de kalır (geçmişteki "3 görsel" bilgisi), bu yüzden gorsel'e yabancı anahtar verilmez.
+    """
+    CREATE TABLE gorsel (
+        sha256 TEXT PRIMARY KEY,
+        tur TEXT NOT NULL CHECK (tur IN ('png', 'jpeg')),
+        en INTEGER NOT NULL,
+        boy INTEGER NOT NULL,
+        boyut INTEGER NOT NULL,
+        olusturma INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE TABLE duyuru_gorsel (
+        duyuru_id INTEGER NOT NULL REFERENCES duyuru(id) ON DELETE CASCADE,
+        sira INTEGER NOT NULL,
+        sha256 TEXT NOT NULL,
+        PRIMARY KEY (duyuru_id, sira)) WITHOUT ROWID;
+    CREATE INDEX duyuru_gorsel_sha ON duyuru_gorsel (sha256);
+    CREATE TABLE plan_gorsel (
+        plan_id INTEGER NOT NULL REFERENCES duyuru_plani(id) ON DELETE CASCADE,
+        sira INTEGER NOT NULL,
+        sha256 TEXT NOT NULL,
+        PRIMARY KEY (plan_id, sira)) WITHOUT ROWID;
+    ALTER TABLE duyuru ADD COLUMN gorsel_sn INTEGER NOT NULL DEFAULT 10;
+    ALTER TABLE duyuru_plani ADD COLUMN gorsel_sn INTEGER NOT NULL DEFAULT 10;
+    """,
+    # 0.29.0 — duyuruya video ekleme (kural 46). Dosya veri_dizini/videolar/<sha256>'dadır; duyuruda en çok bir video
+    # vardır, `video` sütunu özetidir ('' = yok). Video silinse de özet geçmişte kalır, yabancı anahtar verilmez.
+    """
+    CREATE TABLE video (
+        sha256 TEXT PRIMARY KEY,
+        boyut INTEGER NOT NULL,
+        sure_sn INTEGER NOT NULL,
+        en INTEGER NOT NULL,
+        boy INTEGER NOT NULL,
+        olusturma INTEGER NOT NULL) WITHOUT ROWID;
+    ALTER TABLE duyuru ADD COLUMN video TEXT NOT NULL DEFAULT '';
+    ALTER TABLE duyuru_plani ADD COLUMN video TEXT NOT NULL DEFAULT '';
+    """,
 ]
 GOC_ONCESI_KALAN = 3
 # Göç (ve göç öncesi kopya), yedek alma ve geri yükleme aynı anda çalışmaz (A6 K-B2).

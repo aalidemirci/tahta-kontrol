@@ -1,5 +1,14 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.29.0 (kullanıcı istekleri 25.12.2026 "Görselle başla" ve 26.12.2026 "video aşamasını da yapıp öyle
+yayınlayalım"; kural 45–46, tasarım §6.4–6.5): duyuruya en çok 10 PNG/JPEG görsel (kilitli tahtada sağdaki kartta, açık
+tahtada tam ekranda; 5/10/20/30 sn döner) ya da bir MP4 video (yalnız kilidi açık tahtada; tahta önceden indirir, VLC/mpv
+bizim penceremizin içinde oynatır) eklenir. Ajan DEĞİŞTİ (yetenekler `duyuru_gorsel`, `duyuru_video`), göç VAR. Aynı
+sürümde düzeltme: kaçırılan planın "Yeniden gönder"i kip ve biçimi koruyor. Ayrıntılar VARSAYILDI (§17 soru 203–218).
+`docs/surum-0.29.0.md`, saha §4.9 (I1–I8, V1–V9). Testlerle, Xvfb ölçümüyle, deneme sunucusunda tarayıcıyla ve kapta gerçek
+ajan + VLC/mpv ile denendi; ses, akıcılık ve gerçek ETAP denenmedi. Aynı gün Kelebek Sınav v2026.12.0-beta.4'ün R5 çıktısı
+uydurma veriyle uçtan uca denendi: uyumlu.
+
 Yerel geliştirme 0.28.1 (kullanıcı isteği 22.12.2026, "projeyi uçtan uca tara" → "Evet, düzelt"): taramanın bulduğu beş
 kusur. (1) Beş hatalı koddan sonra kilit ekranı takılıyordu (bekleme bitişi yayımlanmıyordu; `_bekci_turu`), (2) yüzer
 düğmede yok sayılan dokunuşlar takılma süresini yeniliyordu (`yuzer.DEVRALMA_SN`), (3) `durum.json` yazılamazsa servis
@@ -239,7 +248,7 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.28.1, GitHub'da yayımlandı (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
+- Durum: **0.29.0 (26.12.2026; duyuru görselleri ve video, kural 45–46; ajan değişti, göç var; gerçek ETAP'ta denenmedi). 0.28.1, GitHub'da yayımlandı (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.28.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; ajan
   değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.27.0, GitHub'da yayımlandı (15.12.2026; aynı gün okulda bir tahtada denendi, sorunsuz; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok;
@@ -378,6 +387,14 @@ tahta_sunucu/   FastAPI + SQLite + Jinja2 (HTMX yok, az miktar düz JavaScript)
                     ajan_gorunumu (ders başı 600 sn; 0.28.0 `butun_ders` → ders sonuna + `bildir`, DERS_YETENEGI
                     `faaliyet_ders`, KALAN_EN_COK_SN 7200; ≤ 12 öğrenci, ≤ 4 ders); uç web.py `faaliyet_kaydet`
                     (bolum=faaliyet); kart _ayar_yoklama.html `#faaliyet`
+  gorsel.py         duyuru görselleri (0.29.0, FastAPI'siz; kural 45): hazirla (tür, ölçü, üst veri atma), ekle/oku
+                    (`veri_dizini/gorseller/<sha256>`), bagla/listesi/sayilari (duyuru | plan), tahta_gorebilir,
+                    temizlik; uçlar panel_duyuru.py (POST /api/duyuru-gorsel, GET /duyurular/gorsel/{sha}) ve web.py
+                    (GET /ajan/gorsel/{sha}, `gorsel_temizligi` zamanlayıcısı)
+  video.py          duyuru videosu (0.29.0, FastAPI'siz; kural 46): hazirla (MP4 kutuları, H.264, üst veriyi yerinde sıfırlar),
+                    ekle/bilgisi (`veri_dizini/videolar/<sha256>`), tahta_listesi (`ayar.videolar`), sonuclar (panel sayımı),
+                    temizlik; uçlar panel_duyuru.py (POST /api/duyuru-video ham gövde, GET /duyurular/video/{sha}) ve web.py
+                    (GET /ajan/video/{sha}, Range)
   panel_sayac.py    /sayaclar (GET, POST ekle), /sayaclar/{id}/gorunur|sil|bitir, /sayaclar/ayar (yalnız yönetici);
                     şablon sayaclar.html; hedef bölümü `_hedef.html::secim` (duyuru formuyla ORTAK makro)
   arama.py          genel aramanın dizini, TEK yer (0.20.0, FastAPI'siz; web'i içe aktarmaz, `_secili` parametreyle gelir;
@@ -674,6 +691,12 @@ tahta_ajan/     YALNIZ standart kitaplık (ekran.py ayrıca PyGObject/GTK3)
                 `_sayac_isle`, `_sayac_suresi_denetle` (bekçi), `sayac_baslat` (yüzer düğme), `sayac_kapat` (kod),
                 `_kod_dogru` (`_kod_dene` ile ortak); yerel iletiler `sayac_baslat`, `sayac_kapat`; ekran.py: kilit
                 sayfası 0.26.0 düzeni (`gun_sayaclari_gorunumu`, `ders_ilerleme`), "sayac" sayfası (`sayac_gorunumu`)
+  gorsel.py     duyuru görselleri (0.29.0): coz/donus_coz/gecerli, depo (`<durum>/gorsel`), slaytlar + Sira (dönüş);
+                servis.py `_gorsel_*` (bekçiden, ayrı iş parçacığında indirme), yerel ileti `gorsel_iste` → `gorsel`;
+                ekran.py `GorselAlani`, `_gorsel_buyut/_kucult` (perde), `_duyuru_gorseli_ciz`
+  video.py      duyuru videosu (0.29.0): coz/liste_coz, depo (`<durum>/video`), SONUC (sunucu da sayar), oynaticilar/komut
+                (VLC, mpv), bitis_kodu; servis.py `_video_*` (bekçiden; duyuru `bekliyor` → `oynuyor` → `_video_sonucla`),
+                `baglanti.Istemci.indir`; ekran.py "video" sayfası, `_video_turu/_durdur/_bildir`; `sistem.oynatici_baslat`
   faaliyet.py   görevli/izinli öğrenciler (0.27.0, saf): coz (sınırlar, 11 haneli etiket atılır), liste_coz,
                 bildirim_metni, imza, ogrenci_sayisi, kendiliginden_acilir (0.28.0; `bildir` yoksa True); servis.py
                 `self.faaliyet` (bellek, kalan süre), `_faaliyet_isle/_gorunumu/_suresi_denetle`; ekran.py
@@ -1133,7 +1156,44 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
      çevrimdışı/kayıtsız tahtada ekrana gitmez, 401/403'te silinir. Etiket yoklama durumunu değiştirmez.
    - Başka yer yok: Bugün'e, tahta listesine, kilit ekranı kartına, aramaya (kural 36) girmez.
 
+45. **Görsel duyurunun ekidir; ayrı yayın yolu değildir** (0.29.0, kullanıcı kararı 25.12.2026; tasarım §6.4,
+   `gorsel.py` iki tarafta).
+   - **Yayın:** yalnız `duyuru.duyuru_yayimla` (kural 11). Komutta ve durumda yalnız özet listesi ve `gorsel_sn`; baytlar
+     `GET /ajan/gorsel/<sha>` ile, yalnız o tahtaya giden ve SÜREN yayın için iner. `duyuru_gorsel` bildirmeyen ajana yazı.
+   - **Kabul:** yalnız PNG/JPEG (sihirli bayt), ≤ 1 MB, 64–4096 px, ≤ 10. Üst veri (konum, cihaz) sunucuda atılır, dosya
+     adı saklanmaz. PDF/PowerPoint/SVG kabul edilmez; Pillow eklenmez. Başlık zorunludur.
+   - **Tahtada:** 0600, atomik, ≤ 60 MB; düşen duyurunun görseli silinir. `durum.json`'a, günlüğe, tanılamaya görsel ya da
+     özeti yazılmaz; ekran yardımcısı dosyayı okumaz, servisten ister. İndirme uzun beklemeyi ve komutları bekletmez.
+   - **Ekranda:** kart 960x600 kalır; büyütme kilidi açmaz. Acil ve sınavda görünmez. Bozuk/inmemiş görsel atlanır.
+   - **İz:** işlem kaydına yalnız sayı; aramaya (kural 36) ve yedeğe girmez. Sınırlar iki tarafta (test eşler).
+
+46. **Video duyurunun ekidir, yalnız kilidi açık tahtada oynar** (0.29.0, kullanıcı kararları 04.12.2026 ve 26.12.2026;
+   tasarım §6.5, `video.py` iki tarafta).
+   - **Kabul:** yalnız H.264 MP4, ≤ 200 MB, ≤ 20 dk, ≤ 1920x1080, duyuruda bir tane, görselle birlikte değil, `kip=duran` ile
+     değil. Dönüştürme (ffmpeg), YouTube bağlantısı ve indirme eklenmez. Üst veri sunucuda silinir, dosya adı saklanmaz.
+   - **Kilit:** kilitli tahtada oynatılmaz; oynarken kilitlenirse durur. Video kilidi açmaz, geciktirmez. Acil, sınav, yoklama
+     ve kapatma uyarısı önündedir; kesilen video sürdürülmez.
+   - **Dağıtım:** `ayar.videolar` durumdur; `/ajan/video/<sha>` yalnız o tahtanın listesindekini verir. İndirme ayrı iş
+     parçacığındadır, uzun beklemeyi ve komutları bekletmez.
+   - **Oynatıcı:** tahtada kurulu VLC ya da mpv; program kurmaz. Root ÇALIŞTIRMAZ: ekran yardımcısı oturum sahibinin
+     kimliğiyle, bizim penceremizin içinde başlatır; ayar okutulmaz, ağa çıkarılmaz.
+   - **Sonuç:** ertelenir (`komut_uygula` None döner) ve yalnız `SONUC` metinlerinden biridir; metin değişirse sunucu
+     sayımı da aynı sabitten değişir.
+   - **İz:** `durum.json`, günlük, tanılama ve işlem kaydında özet yoktur; aramaya ve yedeğe girmez.
+
 ## Bilinen tuzaklar
+
+- **Videolu duyuru `self.duyuru`'da durur ama ekrana ancak `oynuyor`ken gider (0.29.0):** `self.duyuru`'yu boşaltan yeni bir
+  yol önce `_video_sonucla(kod)` çağırır; yoksa komutun sonucu hiç bildirilmez ve panelde "sonuç bildirilmedi" kalır.
+- **Oynatıcının çıkış koduna güvenme (0.29.0):** ses aygıtı olmayan yerde mpv görüntüyü oynatıp 2 döner; karar geçen
+  süreyledir (`bitis_kodu`). Kapta ölen süreç zombi kalır; sayarken `Z` durumunu atla.
+- **Ajan Python 3.9'da da çalışır:** `hashlib.file_digest` (3.11) gibi yenilikleri ajanda kullanma.
+
+- **Görsel `Gtk.ScrolledWindow` (EXTERNAL) içinde durur (0.29.0):** `Gtk.Image` doğrudan karta konursa kart görselin
+  boyuna büyür. `cairo`/`DrawingArea` kullanma (python3-gi-cairo tahtada varsayılamaz). Ölçü `size-allocate` içinde
+  değil `idle_add` ile uygulanır.
+- **`ekran_olcum.py` sahte `gi` ile de içe aktarılır (0.29.0):** modül düzeyinde GdkPixbuf/GLib kullanma; görseller
+  `gorsel_uret()` ile çalışırken üretilir (`tests/test_kilit_ders_ozeti.py` betiği içe aktarır).
 
 - **Ekranda gösterilen her beklemenin bitişi yayımlanır (0.28.1):** ekran yardımcısı servisin son `durum` iletisini çizer;
   süre dolunca `_bekci_turu` yayımlamazsa ekran eski sayıda donar (kilit kodu beklemesinde 0.1'den beri böyleydi).

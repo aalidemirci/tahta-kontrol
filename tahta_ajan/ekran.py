@@ -50,7 +50,7 @@ import threading
 import time
 from datetime import date
 
-from . import __version__, ayar, bicim, ekran_gunlugu, sayac, sistem, usb_anahtar
+from . import __version__, ayar, bicim, ekran_gunlugu, gorsel, sayac, sistem, usb_anahtar, video
 from .faaliyet import bildirim_metni as faaliyet_bildirim_metni
 from .faaliyet import imza as faaliyet_imzasi
 from .faaliyet import kendiliginden_acilir as faaliyet_kendiliginden
@@ -177,6 +177,10 @@ STIL_OLCU = b"""
 #duran-metin.kucuk { font-size: 22px; }
 #duran-gezgin button { font-size: 22px; padding: 4px 14px; }
 #duran-sayfa { font-size: 24px; }
+#gorsel-sayi { font-size: 20px; padding: 4px 14px; border-radius: 10px; }
+#gorsel-baslik { font-size: 44px; font-weight: 700; }
+#gorsel-buyuk-baslik { font-size: 30px; font-weight: 600; }
+#video-baslik { font-size: 34px; font-weight: 600; }
 #kapatma-baslik { font-size: 64px; font-weight: 700; }
 #kapatma-sayac { font-size: 170px; font-weight: 700; }
 #kapatma-neden { font-size: 30px; }
@@ -799,12 +803,17 @@ def renk_stili(palet: dict) -> str:
         f"#ders-ozet-baslik.simdi {{ color: {p['vurgu']}; }}\n"
         f"#ders-ozet-ayrinti.sonra {{ color: {p['soluk']}; }}\n"
         f"#gunluk-program-satir.simdi {{ background-color: {p['ana']}; color: {p['ana_metin']}; }}\n"
-        f"#duyuru-baslik, #duran-baslik {{ color: {p['vurgu']}; }}\n"
+        f"#duyuru-baslik, #duran-baslik, #gorsel-baslik {{ color: {p['vurgu']}; }}\n"
         f"#duran-kutu {{ border-left-color: {p['vurgu']}; }}\n"
         f"#duran-sayfa {{ color: {p['soluk']}; }}\n"
         # 0.26.0 kilit düzeni: kartlar yüzey renginde; tuş katmanı zemini yarı saydam koyu.
         f"#kilit-kart, #kilit-alt, #ders-ozet, #gun-kart, #tus-kart {{ background-color: {p['yuzey']}; }}\n"
         f"#tus-kart {{ border: 2px solid {p['dugme_kenar']}; }}\n"
+        "#gorsel-sayi { background-color: rgba(0, 0, 0, 0.65); color: #ffffff; }\n"
+        "#gorsel-perde { background-color: #000000; }\n"
+        "#gorsel-buyuk-baslik { color: #ffffff; }\n"
+        "#video-sayfa, #video-alan { background-color: #000000; }\n"
+        "#video-baslik { color: #ffffff; }\n"
         "#tus-perde { background-color: rgba(0, 0, 0, 0.55); }\n"
         f"#gun-sayi, #sayac-kalan.son {{ color: {p['vurgu']}; }}\n"
         f"#gun-ad, #gun-alt, #kilit-bos, #sayac-bitis {{ color: {p['soluk']}; }}\n"
@@ -915,6 +924,11 @@ DURAN_SOL_PAY = 24  # #duran-kutu sol dolgusu (CSS ile aynı)
 DURAN_CIZGI = 6  # #duran-kutu sol çizgisi (CSS ile aynı)
 DURAN_YAZI_EN = DURAN_SUTUN_EN - DURAN_SOL_PAY - DURAN_CIZGI
 DURAN_BASLIK_SATIRI = 2
+GORSEL_BUYUK_SN = 60  # kilit ekranında büyütülen görsel bu kadar sonra karta döner (0.29.0, kural 45)
+GORSEL_ISTEK_SN = 10  # servise istenen görsel gelmezse yeniden istenir
+GORSEL_BUYUTME = 3.0  # küçük görsel en çok bu kadar büyütülür (4K tahtada 1920 piksellik görsel de ekranı doldurur)
+GORSEL_BELLEK = 2  # çözülmüş en çok görsel (görünen ve sıradaki)
+GORSEL_METIN_SINIRI = 1_500_000  # 1 MB görselin base64 hâli + pay
 DURAN_ELLE_SN = 60  # Önceki/Sonraki ile seçilen duyuru bu kadar kalır, sonra en yenisine döner
 # (düz metin uzunluğu sınırı, CSS sınıfı, satır sınırı); yazı boyları STIL_OLCU'da (30 / 26 / 22).
 DURAN_METIN_SINIFLARI = ((260, "", 9), (460, "orta", 11), (None, "kucuk", 13))
@@ -1072,6 +1086,14 @@ def kilit_program_satir_metni(satir: dict, tek_sube: bool, en: int = KILIT_PROGR
     return yazi
 
 
+def gorsel_olcusu(en: int, boy: int, alan_en: int, alan_boy: int, en_cok_kat: float = 1.0) -> tuple[int, int]:
+    """Görselin alana oranı bozulmadan sığan ölçüsü; küçük görsel en çok `en_cok_kat` kadar büyütülür."""
+    if en <= 0 or boy <= 0:
+        return 1, 1
+    oran = min(en_cok_kat, alan_en / en, alan_boy / boy)
+    return max(1, int(en * oran)), max(1, int(boy * oran))
+
+
 def duran_metin_sinifi(metin: str) -> tuple[str, int]:
     """Duran duyuru metninin (sınıf, satır sınırı); uzunluk biçim işaretleri atılmış metinden."""
     uzunluk = len(bicim.duz(metin))
@@ -1087,10 +1109,10 @@ def duran_duyuru_gorunumu(durum: dict, sayfa: int | None = 0, vurgu: str = "") -
     Dönen: {"gorunur", "baslik", "pango", "sinif", "satir", "sayfa", "sayfa_sayisi", "sayfa_metni"}. Eski servis
     alanı göndermez ya da bozuk gönderirse sütun gizlidir. Başlık boşsa "Duyuru" yazılır."""
     ham = durum.get("duran_duyurular") if isinstance(durum, dict) else None
-    liste = [d for d in ham if isinstance(d, dict) and isinstance(d.get("metin"), str) and d["metin"].strip()] \
-        if isinstance(ham, list) else []
+    liste = [d for d in ham if isinstance(d, dict) and isinstance(d.get("metin"), str)
+             and (d["metin"].strip() or d.get("gorselli") is True)] if isinstance(ham, list) else []  # fmt: skip
     if not liste:
-        return {"gorunur": False, "baslik": "", "pango": "", "sinif": "", "satir": DURAN_METIN_SINIFLARI[0][2], "sayfa": 0, "sayfa_sayisi": 0, "sayfa_metni": ""}
+        return {"gorunur": False, "baslik": "", "pango": "", "sinif": "", "satir": DURAN_METIN_SINIFLARI[0][2], "sayfa": 0, "sayfa_sayisi": 0, "sayfa_metni": "", "oge": None}
     sayi = len(liste)
     sayfa = 0 if sayfa is None else max(0, min(int(sayfa), sayi - 1))
     oge = liste[sayfa]
@@ -1105,6 +1127,7 @@ def duran_duyuru_gorunumu(durum: dict, sayfa: int | None = 0, vurgu: str = "") -
         "sayfa": sayfa,
         "sayfa_sayisi": sayi,
         "sayfa_metni": f"{sayfa + 1} / {sayi}" if sayi > 1 else "",
+        "oge": oge,  # görseller (0.29.0): gorsel.slaytlar bundan çıkar
     }
 
 
@@ -1312,6 +1335,10 @@ def _tek_ornek_al():
         return True
 
 
+def _uid() -> int | None:
+    return os.getuid() if hasattr(os, "getuid") else None
+
+
 def calistir() -> int:
     # 0.26.1: tanılama günlüğü (ekran_gunlugu.py; yalnız olay adları ve sayılar, kişi verisi yok).
     gunluk = ekran_gunlugu.Gunluk()
@@ -1396,6 +1423,14 @@ def calistir() -> int:
             self.kilit_program_elle_bitis = 0.0  # Önceki/Sonraki seçimi bu ana dek (monotonik) korunur
             self.duran_sayfa = 0
             self.duran_elle_bitis = 0.0  # Önceki/Sonraki seçimi bu ana dek (monotonik) korunur
+            # Duyuru görselleri (0.29.0, kural 45): baytlar servisten özetle istenir; en çok iki çözülmüş görsel durur.
+            self.gorsel_bellek = {}  # özet -> GdkPixbuf (sıra: en eski kullanılan önde)
+            self.gorsel_istek = {}  # özet -> istenme anı (monotonik)
+            self.gorsel_bozuk = set()  # çözülemeyen görseller: atlanır
+            self.duyuru_sira = gorsel.Sira()
+            self.duran_sira = gorsel.Sira()
+            self.gorsel_buyuk = None  # kilit ekranında büyütülen görselin (duyuru kimliği, özet) çifti
+            self.gorsel_buyuk_an = 0.0
             self.duran_kipi = False  # kilit sayfasında duyuru kartı görünüyor
             self.tus_acik = False  # kilit sayfasında tuş takımı katmanı açık (0.26.0)
             self.tus_dokunma = 0.0
@@ -1459,6 +1494,7 @@ def calistir() -> int:
             self.pencere.add(self.yigin)
             self.yigin.add_named(self._kilit_sayfasi(), "kilit")
             self.yigin.add_named(self._duyuru_sayfasi(), "duyuru")
+            self.yigin.add_named(self._video_sayfasi(), "video")
             self.yigin.add_named(self._kapatma_sayfasi(), "kapatma")
             self.yigin.add_named(self._sayac_sayfasi(), "sayac")
             self.yigin.add_named(self._acil_sayfasi(), "acil")
@@ -1885,7 +1921,139 @@ def calistir() -> int:
             katman.add(self._kaydirma(ana))
             katman.add_overlay(perde)
             sayfa.pack_start(katman, True, True, 0)
-            return sayfa
+
+            # Büyütülen duyuru görseli (0.29.0): bütün sayfanın üstünde siyah katman; dokununca ya da süreyle kapanır.
+            self.gorsel_perde = Gtk.EventBox()
+            self.gorsel_perde.set_name("gorsel-perde")
+            self.gorsel_perde.set_no_show_all(True)
+            self.gorsel_perde.connect("button-press-event", lambda *_: self._gorsel_kucult() or True)
+            buyuk = self._kutu(Gtk.Orientation.VERTICAL, 12)
+            self._kenar(buyuk, 24, 24, 24, 24)
+            self.gorsel_buyuk_alan = GorselAlani(self)
+            self.gorsel_buyuk_baslik = self._tek_satir("gorsel-buyuk-baslik")
+            buyuk.pack_start(self.gorsel_buyuk_alan.kap, True, True, 0)
+            buyuk.pack_start(self.gorsel_buyuk_baslik, False, False, 0)
+            self.gorsel_perde.add(buyuk)
+            self.gorsel_buyuk_kutu = buyuk
+            ust_katman = Gtk.Overlay()
+            ust_katman.add(sayfa)
+            ust_katman.add_overlay(self.gorsel_perde)
+            return ust_katman
+
+        def _tek_satir(self, ad):
+            """Tek satırlık, sığmazsa "…" ile kesilen ve doğal eni yerleşimi büyütmeyen etiket."""
+            etiket = self._etiket(ad)
+            etiket.set_line_wrap(False)
+            etiket.set_width_chars(1)
+            etiket.set_max_width_chars(1)
+            etiket.set_ellipsize(Pango.EllipsizeMode.END)
+            etiket.set_hexpand(True)
+            return etiket
+
+        # ---- duyuru görselleri (0.29.0, kural 45) -----------------------------------------------
+        def _gorsel_al(self, sha):
+            """Çözülmüş görsel ya da None (o zaman servisten istenir; gelince alanlar kendini yeniler)."""
+            if sha in self.gorsel_bellek:
+                self.gorsel_bellek[sha] = self.gorsel_bellek.pop(sha)  # en son kullanılan sona
+                return self.gorsel_bellek[sha]
+            simdi = time.monotonic()
+            if sha not in self.gorsel_bozuk and simdi - self.gorsel_istek.get(sha, -GORSEL_ISTEK_SN) >= GORSEL_ISTEK_SN:
+                self.gorsel_istek[sha] = simdi
+                self.baglanti.gonder({"tur": "gorsel_iste", "sha256": sha})
+            return None
+
+        def _gorsel_geldi(self, mesaj):
+            """Servisten gelen görseli çözer. Çözülemeyen görsel bir daha istenmez ve sıradan düşer."""
+            sha, metin = mesaj.get("sha256"), mesaj.get("veri")
+            if not gorsel.ozet_mi(sha) or sha not in self.gorsel_istek:
+                return
+            if metin is None:
+                return  # servis yeniden indirecek; GORSEL_ISTEK_SN sonra yeniden istenir
+            self.gorsel_istek.pop(sha)
+            try:
+                if not isinstance(metin, str) or len(metin) > GORSEL_METIN_SINIRI:
+                    raise ValueError("boyut")
+                veri = base64.b64decode(metin, validate=True)
+                if not gorsel.gecerli(veri, sha):
+                    raise ValueError("özet")
+                pixbuf = self._gorsel_coz(veri)
+            except Exception as hata:
+                self.gunluk.hata("gorsel_cozulemedi", type(hata), hata.__traceback__)
+                self.gorsel_bozuk.add(sha)
+                return
+            self.gorsel_bellek[sha] = pixbuf
+            while len(self.gorsel_bellek) > GORSEL_BELLEK:
+                self.gorsel_bellek.pop(next(iter(self.gorsel_bellek)))
+
+        def _gorsel_coz(self, veri):
+            """Baytları ekrandan büyük olmayan bir pixbuf'a çevirir (büyük görsel bellekte tam boy durmaz)."""
+            yukleyici = GdkPixbuf.PixbufLoader()
+
+            def _boyut(y_, en, boy):
+                yeni = gorsel_olcusu(en, boy, max(1, self.ekran_en), max(1, self.ekran_boy))
+                if yeni[0] < en:
+                    y_.set_size(*yeni)
+
+            yukleyici.connect("size-prepared", _boyut)
+            try:
+                yukleyici.write(veri)
+            finally:
+                yukleyici.close()
+            pixbuf = yukleyici.get_pixbuf()
+            if pixbuf is None:
+                raise ValueError("boş")
+            return pixbuf
+
+        def _gorsel_goster(self, alan, slayt, sira, ek=""):
+            """Alanda sıradaki görseli çizer ve bir sonrakini önceden ister."""
+            sayi = f"{sira + 1} / {len(slayt)}" if len(slayt) > 1 else ""
+            alan.goster(slayt[sira], " · ".join(p for p in (sayi, ek) if p))
+            sonraki = slayt[(sira + 1) % len(slayt)]
+            if slayt[sira] in self.gorsel_bellek and sonraki is not None:
+                self._gorsel_al(sonraki)
+
+        def _gorselleri_ilerlet(self):
+            """Saniyede bir: görünen sayfadaki duyurunun sırası dolduysa sonraki görsele geçer; büyütme süreyle kapanır."""
+            simdi = time.monotonic()
+            sayfa = self.yigin.get_visible_child_name()
+            if self.gorsel_buyuk is not None:
+                if simdi - self.gorsel_buyuk_an >= GORSEL_BUYUK_SN:
+                    self._gorsel_kucult()
+                return  # büyütülen görsel elle kapatılana ya da süresi dolana dek değişmez
+            if sayfa == "duyuru":
+                duyuru, sira, ciz = (self.durum or {}).get("duyuru"), self.duyuru_sira, self._duyuru_gorseli_ciz
+            elif sayfa == "kilit" and self.duran_oge:
+                duyuru, sira, ciz = self.duran_oge, self.duran_sira, self._duran_ciz
+            else:
+                return
+            slayt = gorsel.slaytlar(duyuru, self.gorsel_bozuk)
+            if not slayt:
+                return
+            if sira.ilerlet(len(slayt), gorsel.donus_coz(duyuru.get("gorsel_sn")), simdi) or any(
+                g is not None and g not in self.gorsel_bellek for g in slayt[sira.simdiki(len(slayt)):][:1]
+            ):  # fmt: skip
+                ciz()
+
+        def _gorsel_buyut(self):
+            """Kilit ekranındaki görsele dokununca tam ekran açar. Yalnız görünümdür: kilidi açmaz, girdi tutmayı bırakmaz."""
+            slayt = gorsel.slaytlar(self.duran_oge, self.gorsel_bozuk)
+            sha = slayt[self.duran_sira.simdiki(len(slayt))] if slayt else None
+            if sha is None or sha not in self.gorsel_bellek:
+                return
+            self._tus_kapat()
+            self.gorsel_buyuk, self.gorsel_buyuk_an = (self.duran_oge.get("id"), sha), time.monotonic()
+            self.gorsel_buyuk_baslik.set_text(self.duran_baslik.get_text())
+            self.gorsel_buyuk_kutu.show_all()  # perde set_no_show_all taşır: önce içi, sonra perde
+            self.gorsel_perde.show()
+            self.gorsel_buyuk_alan.goster(sha, "Kapatmak için dokunun")
+
+        def _gorsel_kucult(self):
+            if self.gorsel_buyuk is None:
+                return
+            self.gorsel_buyuk = None
+            self.gorsel_perde.hide()
+            self.gorsel_buyuk_alan.goster(None)
+            self.duran_sira.degisme = time.monotonic()  # kartta aynı görsel tam süre kalsın
 
         def _kod_alani(self, etiket):
             etiket.set_line_wrap(False)
@@ -1895,6 +2063,7 @@ def calistir() -> int:
             self._olcu(etiket.set_size_request, KOD_ALANI_EN, 72)
 
         def _tus_ac(self):
+            self._gorsel_kucult()
             self.tus_acik = True
             self.tus_dokunma = time.monotonic()
             self.girilen = ""
@@ -1943,8 +2112,12 @@ def calistir() -> int:
             self.duran_metin.set_yalign(0)
             self.duran_metin.set_justify(Gtk.Justification.LEFT)
             self.duran_metin.set_valign(Gtk.Align.START)
+            # Görselli duyuruda (0.29.0) metnin yerine görsel çizilir; alan kalan yeri kaplar, kartı büyütmez.
+            self.duran_gorsel = GorselAlani(self, self._gorsel_buyut)
             kutu.pack_start(self.duran_baslik, False, False, 0)
             kutu.pack_start(self.duran_metin, True, True, 0)
+            kutu.pack_start(self.duran_gorsel.kap, True, True, 0)
+            self.duran_oge = None
             self.duran_gezgin = self._kutu(Gtk.Orientation.HORIZONTAL, 12)
             self.duran_gezgin.set_name("duran-gezgin")
             self.duran_gezgin.set_halign(Gtk.Align.START)
@@ -1981,6 +2154,12 @@ def calistir() -> int:
             self.duran_sayfa = gorunum["sayfa"]
             kip = gorunum["gorunur"]
             self.duran_kipi = kip
+            self.duran_oge = gorunum["oge"]
+            if self.gorsel_buyuk is not None and (
+                not kip or self.gorsel_buyuk[0] != self.duran_oge.get("id")
+                or self.gorsel_buyuk[1] not in gorsel.coz(self.duran_oge.get("gorseller"))
+            ):  # fmt: skip
+                self._gorsel_kucult()  # duyuru durduruldu, değişti ya da süresi doldu
             self.duran_kutu.set_visible(kip)
             if kip:
                 self.duran_baslik.set_text(gorunum["baslik"])
@@ -1988,6 +2167,15 @@ def calistir() -> int:
                     self._sinif_ayarla(self.duran_metin, sinif, gorunum["sinif"] == sinif)
                 self.duran_metin.set_lines(gorunum["satir"])
                 self.duran_metin.set_markup(gorunum["pango"])
+                self.duran_sira.ayarla(gorunum["oge"].get("id"), time.monotonic())
+                slayt = gorsel.slaytlar(gorunum["oge"], self.gorsel_bozuk)
+                sira = self.duran_sira.simdiki(len(slayt))
+                gorselde = bool(slayt) and slayt[sira] is not None
+                self.duran_gorsel.kap.set_visible(gorselde)
+                self.duran_metin.set_visible(not gorselde)
+                self.duran_baslik.set_lines(1 if gorselde else DURAN_BASLIK_SATIRI)
+                if gorselde:
+                    self._gorsel_goster(self.duran_gorsel, slayt, sira, "Büyütmek için dokunun")
                 self.duran_gezgin.set_visible(gorunum["sayfa_sayisi"] > 1)
                 self.duran_sayfa_etiketi.set_text(gorunum["sayfa_metni"])
                 self.duran_onceki.set_sensitive(gorunum["sayfa"] > 0)
@@ -2083,8 +2271,157 @@ def calistir() -> int:
             sayfa = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
             sayfa.pack_start(self._ust_bant(), False, False, 0)
             sayfa.pack_start(kaydirma, True, True, 0)
-            sayfa.pack_end(self.duyuru_kapat, False, False, 0)
+            # Görselli duyuru (0.29.0): yazı sayfası ile görseller aynı yerde sırayla görünür.
+            self.duyuru_kaydirma = kaydirma
+            self.duyuru_gorsel_kutu = self._kutu(Gtk.Orientation.VERTICAL, 12)
+            self._kenar(self.duyuru_gorsel_kutu, 48, 48, 16, 0)
+            self.duyuru_gorsel_baslik = self._tek_satir("gorsel-baslik")
+            self.duyuru_gorsel = GorselAlani(self)
+            self.duyuru_gorsel_kutu.pack_start(self.duyuru_gorsel_baslik, False, False, 0)
+            self.duyuru_gorsel_kutu.pack_start(self.duyuru_gorsel.kap, True, True, 0)
+            sayfa.pack_start(self.duyuru_gorsel_kutu, True, True, 0)
+            alt = self._kutu(Gtk.Orientation.HORIZONTAL, 24)
+            alt.set_halign(Gtk.Align.CENTER)
+            self.duyuru_onceki = self._dugme("Önceki", lambda: self._duyuru_gec(-1))
+            self.duyuru_sonraki = self._dugme("Sonraki", lambda: self._duyuru_gec(1))
+            for dugme in (self.duyuru_onceki, self.duyuru_sonraki):
+                self._kenar(dugme, ust=16, alt=32)
+            for dugme in (self.duyuru_onceki, self.duyuru_kapat, self.duyuru_sonraki):
+                alt.pack_start(dugme, False, False, 0)
+            sayfa.pack_end(alt, False, False, 0)
             return sayfa
+
+        def _duyuru_slaytlari(self):
+            return gorsel.slaytlar((self.durum or {}).get("duyuru"), self.gorsel_bozuk)
+
+        def _duyuru_gec(self, fark):
+            self.duyuru_sira.gec(fark, len(self._duyuru_slaytlari()), time.monotonic())
+            self._duyuru_gorseli_ciz()
+
+        def _duyuru_gorseli_ciz(self):
+            """Tam ekran duyurunun o anki sayfası: yazı ya da görsel. Görsel yoksa (ya da henüz inmediyse) yalnız yazı."""
+            duyuru = (self.durum or {}).get("duyuru") or {}
+            self.duyuru_sira.ayarla((duyuru.get("id"), duyuru.get("baslik"), duyuru.get("metin")), time.monotonic())
+            slayt = self._duyuru_slaytlari()
+            sira = self.duyuru_sira.simdiki(len(slayt))
+            gorselde = bool(slayt) and slayt[sira] is not None
+            self.duyuru_kaydirma.set_visible(not gorselde)
+            self.duyuru_gorsel_kutu.set_visible(gorselde)
+            for dugme in (self.duyuru_onceki, self.duyuru_sonraki):
+                dugme.set_visible(len(slayt) > 1)
+            if gorselde:
+                self.duyuru_gorsel_baslik.set_text(duyuru.get("baslik") or "DUYURU")
+                self._gorsel_goster(self.duyuru_gorsel, slayt, sira)
+
+        # ---- duyuru videosu (0.29.0, kural 46) --------------------------------------------------
+        def _video_sayfasi(self):
+            """Videonun çizildiği siyah alan ve altında başlık + Kapat. Oynatıcı ayrı süreçtir ve görüntüyü bu alanın
+            içine çizer; böylece Kapat her zaman erişilir, oynatıcı pencerenin önüne geçemez."""
+            self.video_kimlik = None  # oynatılan (ya da sonucu bildirilen) duyuru
+            self.video_surec = None
+            self.video_kalan_oynatici = []
+            self.video_bas = 0.0
+            self.video_alan = Gtk.DrawingArea()
+            self.video_alan.set_name("video-alan")
+            self.video_baslik = self._tek_satir("video-baslik")
+            self.video_kapat = self._dugme("Kapat", lambda: self.baglanti.gonder({"tur": "duyuru_kapat"}))
+            alt = self._kutu(Gtk.Orientation.HORIZONTAL, 24)
+            self._kenar(alt, 48, 48, 12, 12)
+            alt.pack_start(self.video_baslik, True, True, 0)
+            alt.pack_end(self.video_kapat, False, False, 0)
+            sayfa = Gtk.EventBox()
+            sayfa.set_name("video-sayfa")
+            kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+            kutu.pack_start(self.video_alan, True, True, 0)
+            kutu.pack_end(alt, False, False, 0)
+            sayfa.add(kutu)
+            return sayfa
+
+        def _video_ciz(self, duyuru):
+            self.video_baslik.set_text(duyuru.get("baslik") or "DUYURU")
+            self.video_kapat.set_visible(bool(duyuru.get("kapatilabilir")))
+            self.yigin.set_visible_child_name("video")
+            self._goster(kilit=False)
+            if self.video_kimlik != duyuru.get("id"):
+                self._video_durdur()
+                self.video_kimlik = duyuru.get("id")
+                self.video_kalan_oynatici = video.oynaticilar()
+                self.video_bas = time.monotonic()
+                if not self.video_kalan_oynatici:
+                    self._video_bildir("oynatici_yok")
+                    return
+                GLib.timeout_add(200, self._video_turu, self.video_kimlik, duyuru["video"])
+
+        def _video_turu(self, kimlik, v):
+            """Oynatıcıyı alan ekrana yerleşince başlatır, sonra izler; False dönünce zamanlayıcı biter."""
+            if kimlik != self.video_kimlik:
+                return False  # sayfa kapandı ya da yeni video başladı
+            gecen = time.monotonic() - self.video_bas
+            if self.video_surec is None:
+                alan = self.video_alan.get_window()
+                if alan is None or not alan.is_viewable():
+                    if gecen < 5:
+                        return True
+                    self._video_bildir("hata")
+                    return False
+                try:
+                    gi.require_version("GdkX11", "3.0")
+                    from gi.repository import GdkX11  # noqa: F401  (get_xid'i ekler)
+
+                    alan.ensure_native()
+                    ad, program = self.video_kalan_oynatici.pop(0)
+                    self.video_surec = sistem.oynatici_baslat(video.komut(ad, program, alan.get_xid(), v["yol"]))
+                    self.video_bas = time.monotonic()
+                    self.gunluk.yaz("video_basladi", oynatici=ad)
+                except Exception as hata:  # X11 değil ya da program başlamadı
+                    self.gunluk.hata("video", type(hata), hata.__traceback__)
+                    self._video_bildir("hata")
+                    return False
+                return True
+            if self.video_surec.poll() is None:
+                if gecen <= v["sure_sn"] + 10:
+                    return True
+                self._video_bildir("oynatildi")  # oynatıcı sonda takıldı
+                return False
+            self.video_surec = None
+            kod = video.bitis_kodu(gecen, v["sure_sn"])
+            if kod == "hata" and gecen < 3 and self.video_kalan_oynatici:
+                self.video_bas = time.monotonic()
+                return True  # öbür oynatıcı denenir
+            self._video_bildir(kod)
+            return False
+
+        def _video_durdur(self):
+            """Oynatıcıyı kapatır; 2 sn içinde kapanmazsa öldürür. Ana döngü beklemez."""
+            surec, self.video_surec = self.video_surec, None
+            self.video_kimlik = None
+            if surec is None:
+                return
+
+            def _bekle():
+                surec.terminate()
+                try:
+                    surec.wait(2)
+                except Exception:
+                    surec.kill()
+                    surec.wait()
+
+            threading.Thread(target=_bekle, daemon=True).start()
+
+        def _video_bildir(self, kod):
+            kimlik = self.video_kimlik
+            self._video_durdur()
+            self.video_kimlik = kimlik  # servis duyuruyu kaldırana dek yeniden başlatılmaz
+            self.gunluk.yaz("video_bitti", kod=kod)
+            self.baglanti.gonder({"tur": "video_sonuc", "id": kimlik, "kod": kod})
+
+        def _video_sayfa_denetle(self):
+            """Video sayfası ekrandan kalktıysa (kilit, acil, kapatma uyarısı, durdurma) oynatıcı hemen kapanır."""
+            if self.video_kimlik is None or (self.gorunur and self.yigin.get_visible_child_name() == "video"):
+                return
+            if self.video_surec is not None:
+                self._video_bildir("kesildi")
+            self.video_kimlik = None
 
         def _duyuru_metni_yaz(self, metin, bicimli=False):
             imza = (metin, bicimli, self.palet.get("vurgu"))
@@ -3301,6 +3638,7 @@ def calistir() -> int:
                 # Güncellemeden sonra (servis yeni sürümde): yeni süreç bunu ortamdan okur ve günlüğe yazar.
                 self.gunluk.yaz("yeniden_baslat_istendi", gorunur=self.gorunur,
                                 menu=bool(self.yuzer is not None and self.yuzer.menu_acik))  # fmt: skip
+                self._video_durdur()
                 os.environ[ekran_gunlugu.YENIDEN_ORTAM] = "1"
                 os.execv(sys.executable, [sys.executable, "-m", "tahta_ajan", "ekran"])
             if mesaj.get("tur") == "pencereleri_kapat":
@@ -3319,6 +3657,10 @@ def calistir() -> int:
                 threading.Thread(target=_kapat, daemon=True).start()
             if mesaj.get("tur") == "dugme_sonuc" and self.yuzer is not None:
                 self.yuzer.sonuc(mesaj)
+            if mesaj.get("tur") == "gorsel":
+                self._gorsel_geldi(mesaj)
+                if self.durum and self.gorunur:
+                    self._ciz()
             if mesaj.get("tur") == "marka":
                 self._marka(mesaj)
                 if self.durum:
@@ -3400,6 +3742,8 @@ def calistir() -> int:
             self.tarih.set_text(f"{simdi.tm_mday} {AYLAR[simdi.tm_mon - 1]} {simdi.tm_year} {GUNLER[simdi.tm_wday]}")
             if self.tus_acik and time.monotonic() - self.tus_dokunma > KILIT_TUS_BOS_SN:
                 self._tus_kapat()
+            if self.gorunur and self.durum:
+                self._gorselleri_ilerlet()
             if self.durum and self.durum.get("kilitli"):
                 # Şimdiki/sıradaki ders ve "N dk kaldı" dakikada bir değişir: her saniye değil, yalnız (düzeltilmiş)
                 # dakika değişince ya da elle sayfa seçiminin süresi dolunca yeniden çizilir.
@@ -3497,6 +3841,7 @@ def calistir() -> int:
 
         def _ciz(self):
             self._sayfayi_ciz()
+            self._video_sayfa_denetle()
             # Yüzer düğme yalnız tam ekran sayfa yokken (ana pencere gizliyken) görünür.
             if self.yuzer is not None:
                 self.yuzer.guncelle(self.durum, self.gorunur)
@@ -3508,6 +3853,8 @@ def calistir() -> int:
         def _sayfayi_ciz(self):
             durum = self.durum or {}
             duyuru = durum.get("duyuru")
+            if duyuru and isinstance(duyuru.get("video"), dict) and duyuru["video"].get("uid") not in (None, _uid()):
+                duyuru = None  # video yalnız ekrandaki oturumda oynar (arka plandaki oturumdan ikinci ses gelmesin)
             kapatma = durum.get("kapatma")
             # Eski servis "temizlik" alanını göndermez: uyarı yok sayılır.
             temizlik = durum.get("temizlik") if isinstance(durum.get("temizlik"), dict) else None
@@ -3517,6 +3864,8 @@ def calistir() -> int:
             # Eski servis "sinav" alanını göndermez: sınav yok sayılır (eski davranış sürer).
             sinav = durum.get("sinav") if isinstance(durum.get("sinav"), dict) else None
             gozetmen = (sinav or {}).get("gozetmen") or {}
+            if sinav and duyuru and duyuru.get("video"):
+                duyuru = None  # sınav başlarsa video sınavın önünde kalmaz
             if not sinav:
                 self.gozetmen_kod_acik = False
                 self._izgara_temizle()
@@ -3614,10 +3963,13 @@ def calistir() -> int:
                 self._sayac_ciz(sayac_g)
                 self.yigin.set_visible_child_name("sayac")
                 self._goster(kilit=bool(durum.get("kilitli")))
+            elif duyuru and isinstance(duyuru.get("video"), dict):
+                self._video_ciz(duyuru)
             elif duyuru:
                 self.duyuru_baslik.set_text(duyuru.get("baslik") or "DUYURU")
                 self._duyuru_metni_yaz(duyuru.get("metin") or "", duyuru.get("bicim") is True)
                 self.duyuru_kapat.set_visible(bool(duyuru.get("kapatilabilir")))
+                self._duyuru_gorseli_ciz()
                 self.yigin.set_visible_child_name("duyuru")
                 # Sınav sürerken üstte görünen duyuru da klavyeyi bağlar (alttaki sınav ekranı aşılmasın).
                 self._goster(kilit=bool(sinav))
@@ -3700,6 +4052,9 @@ def calistir() -> int:
             self.gorunur = False
             self.kilit_modu = False
             self._tus_kapat()
+            self._gorsel_kucult()
+            self._video_sayfa_denetle()
+            self.gorsel_bellek.clear()  # ekranda tam ekran sayfa yokken görsel bellekte durmaz
             self.gozetmen_kod_acik = False
             self.gozetmen_girilen = ""
             self.gk_kod.set_text("")
@@ -3730,6 +4085,63 @@ def calistir() -> int:
                 Gdk.Display.get_default().get_default_seat().ungrab()
             except Exception:
                 pass
+
+    class GorselAlani:
+        """Kendisine ayrılan yeri dolduran görsel (0.29.0): oranı bozulmadan sığdırılır, kırpılmaz.
+
+        Yer, kaydırma kabının payından gelir: kap içeriğine göre boyutlanmadığı için görselin ölçüsü ne olursa olsun
+        çevresindeki yerleşim oynamaz ve sayfa ekrandan taşmaz. Sağ altta "2 / 5" yazısı görselin üstündedir."""
+
+        def __init__(self, ekran, basildi=None):
+            self.ekran, self.sha, self.yer, self.cizim = ekran, None, (0, 0), None
+            self.resim = Gtk.Image()
+            olay = Gtk.EventBox()
+            olay.add(self.resim)
+            if basildi is not None:
+                olay.connect("button-press-event", lambda *_: basildi() or True)
+            kaydirma = Gtk.ScrolledWindow()
+            kaydirma.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.EXTERNAL)
+            kaydirma.set_kinetic_scrolling(False)
+            kaydirma.set_shadow_type(Gtk.ShadowType.NONE)
+            kaydirma.add(olay)
+            kaydirma.connect("size-allocate", self._yer_degisti)
+            self.yazi = Gtk.Label(label="")
+            self.yazi.set_name("gorsel-sayi")
+            self.yazi.set_halign(Gtk.Align.END)
+            self.yazi.set_valign(Gtk.Align.END)
+            self.kap = Gtk.Overlay()
+            self.kap.add(kaydirma)
+            self.kap.add_overlay(self.yazi)
+            self.kap.set_overlay_pass_through(self.yazi, True)  # yazının üstüne dokunmak da görsele dokunmaktır
+
+        def _yer_degisti(self, _w, pay):
+            if (pay.width, pay.height) != self.yer:
+                self.yer = (pay.width, pay.height)
+                GLib.idle_add(lambda: self._ciz() and False)  # ölçü verilirken yeniden boyutlandırılmaz
+
+        def goster(self, sha, yazi=""):
+            self.sha = sha
+            self.yazi.set_text(yazi)
+            self.yazi.set_visible(bool(yazi))
+            self._ciz()
+
+        def _ciz(self):
+            if self.sha is None:
+                self.resim.clear()
+                self.cizim = None
+                return
+            if min(self.yer) < 2:
+                return  # henüz yer ayrılmadı; ayrılınca çizilir
+            pixbuf = self.ekran._gorsel_al(self.sha)
+            if pixbuf is None:
+                return  # gelene dek önceki görsel durur (boş kare yanıp sönmesin)
+            if self.cizim == (self.sha, self.yer):
+                return
+            en, boy = gorsel_olcusu(pixbuf.get_width(), pixbuf.get_height(), *self.yer, GORSEL_BUYUTME)
+            if (en, boy) != (pixbuf.get_width(), pixbuf.get_height()):
+                pixbuf = pixbuf.scale_simple(en, boy, GdkPixbuf.InterpType.BILINEAR)
+            self.resim.set_from_pixbuf(pixbuf)
+            self.cizim = (self.sha, self.yer)
 
     class UsbBildirimi:
         """Köşedeki USB anahtar bildirimi: odak çalmayan (override-redirect) küçük pencere, klavye almaz.

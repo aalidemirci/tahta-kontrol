@@ -23,7 +23,7 @@
   <tbody>
   {% for d in yayinda %}
   <tr>
-    <td data-etiket="Başlık"><strong>{{ d.baslik or 'DUYURU' }}</strong><div class="not kirp">{{ d.metin }}</div></td>
+    <td data-etiket="Başlık"><strong>{{ d.baslik or 'DUYURU' }}</strong>{% if d.gorsel %}<div class="not" data-gorsel-sayisi>{{ d.gorsel }} görsel</div>{% endif %}{% if d.video %}<div class="not" data-video-satiri>Video{% if d.video_sonuc %}: {{ d.video_sonuc }}{% endif %}</div>{% endif %}<div class="not kirp">{{ d.metin }}</div></td>
     <td data-etiket="Hedef">{{ d.hedef }}</td>
     <td data-etiket="Bitiş">{{ d.bitis | saat }}</td>
     <td data-etiket="Teslim">{{ d.teslim.ulasan }}/{{ d.teslim.toplam }} tahtada gösterildi</td>
@@ -45,7 +45,7 @@
   <tbody>
   {% for p in planlar %}
   <tr>
-    <td data-etiket="Başlık"><a href="/duyurular/plan/{{ p.id }}">{{ p.baslik or (p.metin | truncate(60)) }}</a></td>
+    <td data-etiket="Başlık"><a href="/duyurular/plan/{{ p.id }}">{{ p.baslik or (p.metin | truncate(60)) }}</a>{% if p.gorsel %}<div class="not" data-gorsel-sayisi>{{ p.gorsel }} görsel</div>{% endif %}{% if p.video %}<div class="not" data-video-satiri>Video</div>{% endif %}</td>
     <td data-etiket="Zamanlama">{{ p.zamanlama }}</td>
     <td data-etiket="Hedef">{{ p.hedef }}</td>
     <td data-etiket="Sonraki gösterim">{{ p.sonraki | tarih }}</td>
@@ -84,7 +84,7 @@
   {% for d in gecmis %}
   <tr>
     <td data-etiket="Zaman" class="tarih-hucre">{{ d.an | tarih }}</td>
-    <td data-etiket="Başlık">{{ d.baslik or '—' }}</td>
+    <td data-etiket="Başlık">{{ d.baslik or '—' }}{% if d.gorsel %}<div class="not" data-gorsel-sayisi>{{ d.gorsel }} görsel</div>{% endif %}{% if d.video %}<div class="not" data-video-satiri>Video{% if d.video_sonuc %}: {{ d.video_sonuc }}{% endif %}</div>{% endif %}</td>
     <td data-etiket="Metin" class="kirp">{{ d.metin }}</td>
     <td data-etiket="Süre">{{ d.sure_dk }} dk{% if d.kapatilabilir %}<div class="not">kapatılabilir</div>{% endif %}{% if d.duran %}<div class="not" data-duran>kilit ekranında · bitiş {{ d.bitis | zaman }}</div>{% endif %}</td>
     <td data-etiket="Hedef">{{ d.hedef }}</td>

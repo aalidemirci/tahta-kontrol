@@ -294,6 +294,30 @@ Tahtada ajan 0.28.1; `docs/surum-0.28.1.md`.
 | H3 | `tahta-ajan tani` | "Ekran yardımcısı" satırında ekran boyutu, oturum türü, klavye kilidi eskisi gibi görünür | |
 | H4 | Panelden gir formunu aç, tahtadan aynı dersin yoklamasını al, formu kaydet | "Kaydedilmedi: … değişti"; form tahtadaki işaretlerle açılır | |
 
+### 4.9 Duyuru görselleri ve video (0.29.0)
+
+Tahtada ajan 0.29.0; `docs/surum-0.29.0.md`. Kişi içermeyen görsellerle denenir.
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| I1 | Üç görselli duyuruyu "Tam ekran" ile açık bir tahtaya gönder | Önce yazı, birkaç saniyede görseller; seçilen sürede döner, Önceki/Sonraki/Kapat çalışır | |
+| I2 | Aynısını "Kilit ekranında kalsın" ile gönder, tahtayı kilitle | Görsel sağdaki kartta; saat, ders ve düğmeler yer değiştirmez | |
+| I3 | Karttaki görsele dokun; yeniden dokun; bir kez de 60 sn bekle | Tam ekran büyür, geri döner; kilit açılmaz | |
+| I4 | Görsel büyükken USB anahtar tak ya da panelden kilidi aç | Kilit her zamanki gibi açılır | |
+| I5 | Duyuruyu panelden durdur | Görsel birkaç saniyede kalkar | |
+| I6 | Görselli duyuru sürerken tahtayı yeniden başlat | Görseller yeniden görünür | |
+| I7 | Görselli duyuru sürerken tatbikat yayını başlat ve bitir | Tatbikat hemen görünür; bitince görsel geri gelir | |
+| I8 | Bütün tahtalara 10 görselli duyuru gönder | Komutlar ve kilit gecikmez; bütün tahtalarda görünme süresini not edin | |
+| V1 | **Önce bu.** Tahta sayfasında tanılamayı çalıştır; "Video oynatıcı" satırına bak. Sonra kısa bir MP4'ü tek açık tahtaya gönder | Satırda vlc ya da mpv; video tam ekran, akıcı ve sesli oynar, altta Kapat; bitince ekran kalkar | |
+| V2 | Video oynarken Kapat'a dokun | Görüntü ve ses hemen kesilir; panelde "yarıda kaldı" | |
+| V3 | Video oynarken panelden kilitle | Kilit ekranı gelir, ses kesilir | |
+| V4 | Kilitli tahtaya video gönder | Hiçbir şey oynamaz; panelde "tahta kilitliydi" | |
+| V5 | Video oynarken tatbikat yayını başlat | Tatbikat hemen görünür, ses kesilir | |
+| V6 | Video oynarken yüzer düğmeye ve ekrana dokun | Oynatıcı tepki vermez, menüsü açılmaz; Kapat çalışır | |
+| V7 | Yarına planlanan videoyu bugün kaydet | Tahta videoyu önceden indirir; saati gelince birkaç saniyede başlar | |
+| V8 | 100 MB'lık videoyu bütün tahtalara gönder | Komutlar ve kilit gecikmez; son tahtanın başlama süresini not edin | |
+| V9 | Büyük video inerken ağ kablosunu çek, tak | İndirme kaldığı yerden sürer, video başlar | |
+
 ### 3.4 Ders yoklaması (0.6.0)
 
 Hazırlık: Ayarlar › Ders yoklaması etkin; Yoklama › Öğrenci listesi'ne e-Okul dosyası

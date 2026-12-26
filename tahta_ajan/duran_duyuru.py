@@ -7,6 +7,8 @@ Sınırlar sunucudakiyle (`tahta_sunucu.duyuru.DURAN_*`) eşlenir; test karşıl
 
 from __future__ import annotations
 
+from . import gorsel
+
 EN_COK = 3  # bir tahtada aynı anda en çok duran duyuru (en yenisi önde)
 BASLIK_EN_UZUN = 80
 METIN_EN_UZUN = 600
@@ -18,7 +20,8 @@ def _tamsayi(deger) -> int | None:
 
 
 def coz(ham) -> list[dict]:
-    """Sunucunun gönderdiği listeyi süzer: [{"id", "baslik", "metin", "kalan_sn"}], en çok EN_COK öğe, sıra korunur.
+    """Sunucunun gönderdiği listeyi süzer: [{"id", "baslik", "metin", "kalan_sn", "gorseller",
+    "gorsel_sn"}], en çok EN_COK öğe, sıra korunur. Görselli öğede (0.29.0) metin boş olabilir.
 
     Liste olmayan değer (None dahil) boş liste verir. Kimliği, metni ya da kalan süresi geçersiz öğe atlanır; aynı
     kimlik ikinci kez gelirse atlanır. Başlık ve metin sınırda kesilir (biçim işaretleri kesikte düz görünebilir).
@@ -34,7 +37,8 @@ def coz(ham) -> list[dict]:
         metin, baslik = oge.get("metin"), oge.get("baslik", "")
         if kimlik is None or kimlik <= 0 or kimlik in gorulen or kalan is None or kalan <= 0:
             continue
-        if not isinstance(metin, str) or not metin.strip() or not isinstance(baslik, str):
+        gorseller = gorsel.coz(oge.get("gorseller"))
+        if not isinstance(metin, str) or not (metin.strip() or gorseller) or not isinstance(baslik, str):
             continue
         gorulen.add(kimlik)
         sonuc.append({
@@ -42,6 +46,8 @@ def coz(ham) -> list[dict]:
             "baslik": baslik.strip()[:BASLIK_EN_UZUN],
             "metin": metin[:METIN_EN_UZUN],
             "kalan_sn": min(kalan, KALAN_EN_COK),
+            "gorseller": gorseller,
+            "gorsel_sn": gorsel.donus_coz(oge.get("gorsel_sn")),
         })  # fmt: skip
         if len(sonuc) >= EN_COK:
             break

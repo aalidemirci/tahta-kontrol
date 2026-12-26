@@ -18,7 +18,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-from . import __version__, etap_guncelleme, otomatik_giris, sistem
+from . import __version__, etap_guncelleme, otomatik_giris, sistem, video
 
 TAMAM, UYARI, SORUN, BILGI = "tamam", "uyari", "sorun", "bilgi"
 
@@ -466,6 +466,13 @@ def _servis():
     return (TAMAM if kod == 0 and kod2 == 0 else UYARI), ayrinti
 
 
+def _video_oynatici():
+    adlar = [ad for ad, _ in video.oynaticilar()]
+    if not adlar:
+        return UYARI, "VLC ya da mpv bulunamadı; duyuru videoları bu tahtada oynatılamaz"
+    return TAMAM, ", ".join(adlar)
+
+
 def topla(
     sunucu_makine: str = "", sunucu_port: int = 0, sunucu_saat=None, ekranlar=None, sinav_kipi=None, sunucular=None,
     kilit=None, dugme=None, usb=None, etap=None,
@@ -499,6 +506,7 @@ def topla(
         ("Yoklama kısayolu", _yoklama_kisayolu),
         ("Arıza bildirimi kısayolu", _ariza_kisayolu),
         ("Kapatma / yeniden başlatma yetkisi", _guc),
+        ("Video oynatıcı", _video_oynatici),
         ("Ağ", lambda: _ag(ag)),
         ("Sunucu adresleri", lambda: _sunucu_adresleri(sunucular or [])),
         ("Uzaktan açma (Wake-on-LAN)", lambda: _wol(ag.get("arayuz"))),

@@ -56,7 +56,7 @@ AYRAC = " › "
 # "Sık işler"deki sırası (en çok SIK_EN_COK tane; günlük iş sırası); `one` taşımayan iş yalnız aranınca çıkar.
 SIK_ISLER: list[dict] = [
     {"ad": "Duyuru yap", "yol": "/duyurular/yeni", "one": 1,
-     "sozcukler": "yeni duyuru mesaj anons ilan gönder yayımla yaz planla zamanla yarın tekrarlı"},
+     "sozcukler": "yeni duyuru mesaj anons ilan gönder yayımla yaz planla zamanla yarın tekrarlı görsel resim afiş fotoğraf video film"},
     {"ad": "Kapat, kilitle, yeniden başlat (tahtalar)", "yol": "/tahtalar", "one": 2,
      "sozcukler": "tahtaları kapatma kilit kilidi aç uzaktan komut seç"},
     {"ad": "Planlı duyurular", "yol": "/duyurular",

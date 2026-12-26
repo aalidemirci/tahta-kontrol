@@ -19,7 +19,7 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.datastructures import UploadFile
@@ -38,6 +38,7 @@ from . import (
     duyuru,
     etap_guncelleme,
     faaliyet,
+    gorsel,
     guncelleme,
     guvenlik,
     hedef,
@@ -56,6 +57,7 @@ from . import (
     tahta_liste,
     tema,
     usb_anahtar,
+    video,
     vt,
     wol,
     yedek,
@@ -2257,7 +2259,12 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         # 0.25.0 (kural 42): kilit ekranında duran duyurular durumdur; yalnız `duran_duyuru` bildiren ajana gider (eski ajan
         # duyuruyu yalnız tam ekran komutuyla görür). Boş liste de gönderilir: durdurulan duyuru tahtadan düşsün.
         if duyuru.DURAN_YETENEGI in acil.yetenekler(guncel):
-            sonuc["duran_duyurular"] = duyuru.duran_gorunumu(b, tahta["id"], vt.simdi())
+            sonuc["duran_duyurular"] = duyuru.duran_gorunumu(
+                b, tahta["id"], vt.simdi(), gorselli=gorsel.YETENEK in acil.yetenekler(guncel)
+            )
+        # Kural 46: tahtanın diskinde durması gereken videolar (süren yayın + yaklaşan plan). Boş liste de gönderilir: silinsin.
+        if video.YETENEK in acil.yetenekler(guncel):
+            sonuc["videolar"] = video.tahta_listesi(b, tahta["id"], vt.simdi())
         # 0.26.0 (kural 43): sayaçlar durumdur; yalnız `sayac` bildiren ajana. `deneme` yoksa None (biten/bitirilen kalkar).
         if sayac.YETENEK in acil.yetenekler(guncel):
             sonuc["sayaclar"] = sayac.gun_gorunumu(b, tahta["id"], vt.simdi())
@@ -2504,6 +2511,30 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             headers={"X-Sha256": bilgi["sha256"], "Cache-Control": "no-store"},
         )
 
+    @uygulama.get("/ajan/gorsel/{sha}")
+    async def ajan_gorsel(istek: Request, sha: str):
+        """0.29.0 (kural 45): yalnız bu tahtaya giden ve süren yayının görseli."""
+        tahta = tahta_dogrula(istek)
+        if not tahta or tahta["durum"] != "onayli":
+            return JSONResponse({"hata": "Tahta tanınmıyor."}, status_code=401)
+        with vt.islem() as b:
+            bulunan = gorsel.oku(b, sha) if gorsel.tahta_gorebilir(b, tahta["id"], sha, vt.simdi()) else None
+        if not bulunan:
+            return JSONResponse({"hata": "Görsel yok."}, status_code=404)
+        return Response(bulunan[0], media_type=gorsel.TURLER[bulunan[1]], headers={"X-Sha256": sha, "Cache-Control": "no-store"})
+
+    @uygulama.get("/ajan/video/{sha}")
+    async def ajan_video(istek: Request, sha: str):
+        """Kural 46: yalnız bu tahtanın listesindeki video. Dosya parça parça akar; `Range` ile kaldığı yerden sürer."""
+        tahta = tahta_dogrula(istek)
+        if not tahta or tahta["durum"] != "onayli":
+            return JSONResponse({"hata": "Tahta tanınmıyor."}, status_code=401)
+        with vt.islem() as b:
+            izinli = any(v["sha256"] == sha for v in video.tahta_listesi(b, tahta["id"], vt.simdi()))
+        if not izinli:
+            return JSONResponse({"hata": "Video yok."}, status_code=404)
+        return FileResponse(video.yol(sha), media_type="video/mp4", headers={"Cache-Control": "no-store"})
+
     # ---- otomatik kapatma ----------------------------------------------------
     hafta_sonu_son: dict[int, float] = {}
 
@@ -2576,6 +2607,17 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             idler = list(idler) + sayac.baslayanlar(b, int(simdi.timestamp()))
         uyandir_hepsi(idler)
         return sayi
+
+    gorsel_son = [0]
+
+    def gorsel_temizligi(simdi: datetime | None = None) -> int:
+        """Artık kullanılmayan duyuru görsellerini ve videolarını saatte bir siler (0.29.0)."""
+        an = int(simdi.timestamp()) if simdi else vt.simdi()
+        if 0 <= an - gorsel_son[0] < 3600:
+            return 0
+        gorsel_son[0] = an
+        with vt.islem() as b:
+            return gorsel.temizlik(b, an) + video.temizlik(b, an)
 
     def acil_denetim(simdi: datetime | None = None) -> int:
         """Süresi dolan acil yayını zamanında kapatır (kayıt düşsün); süren yayın varsa 1."""
@@ -2735,6 +2777,7 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         ("acil_denetim", acil_denetim),
         ("otomatik_kapatma", zamanlayici),
         ("duyuru_planlari", duyuru_zamanlayici),
+        ("gorsel_temizligi", gorsel_temizligi),
         ("program", program_zamanlayici),
         ("oturum_temizligi", temizlik_zamanlayici),
         ("sinav_saklama", sinav_zamanlayici),

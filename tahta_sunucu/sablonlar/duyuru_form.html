@@ -37,7 +37,7 @@
 {% endif %}
 {% if plan and not duzenlenebilir %}<div class="bant uyari" role="status">Bu plan {{ plan.olusturan }} kullanıcısına ait; yalnız oluşturan ya da yönetici değiştirebilir. Aşağıdaki bilgiler salt okunurdur; <a href="/duyurular/yeni?kopya={{ plan.id }}">çoğaltarak</a> kendi planınızı oluşturabilirsiniz.</div>{% endif %}
 
-<form method="post" action="{{ '/duyurular/plan/' ~ plan.id if plan else '/duyurular' }}" id="duyuru-formu" class="duyuru-formu" data-bugun="{{ bugun }}">
+<form method="post" action="{{ '/duyurular/plan/' ~ plan.id if plan else '/duyurular' }}" enctype="multipart/form-data" id="duyuru-formu" class="duyuru-formu" data-bugun="{{ bugun }}">
   {% if plan %}<input type="hidden" name="eylem" value="kaydet">{% endif %}
   {# Sahibi olmayan kullanıcıda bütün alanlar devre dışı (salt okunur görünüm). #}
   <fieldset class="duz"{% if not duzenlenebilir %} disabled{% endif %}>
@@ -48,7 +48,7 @@
       <section class="kutu" aria-labelledby="icerik-baslik">
         <h2 id="icerik-baslik">1. Ne yazılsın?</h2>
         {{ bolum_hatasi('icerik') }}
-        <label for="baslik">Başlık (isteğe bağlı)</label>
+        <label for="baslik">Başlık (isteğe bağlı; görsel ya da video eklerseniz zorunlu)</label>
         <input type="text" id="baslik" name="baslik" maxlength="200" value="{{ form.baslik }}" placeholder="DUYURU">
         <label for="metin">Duyuru metni</label>
         {# 0.25.0: biçim düğmeleri yalnız JS ile görünür (seçili metni işaretlerle sarar); işaretler JS'siz de elle yazılır. #}
@@ -58,6 +58,38 @@
         <textarea id="metin" name="metin" maxlength="4000" rows="5" aria-describedby="metin-sayac bicim-ipucu">{{ form.metin }}</textarea>
         <p class="ipucu sayac" id="metin-sayac" data-sayac="metin">En çok 4000 karakter.</p>
         <p class="ipucu" id="bicim-ipucu">Biçim: <code>**kalın**</code> · <code>*italik*</code> · <code>==vurgu==</code> · satır başında <code>## Ara başlık</code> ve <code>- madde</code>. Yıldızı düz yazmak için <code>\*</code>.</p>
+        {# 0.29.0 (kural 45) — görseller. JS varken seçilen dosya tarayıcıda küçültülür, /api/duyuru-gorsel ile hemen
+           yüklenir ve listeye gizli `gorsel` alanıyla girer; JS'siz dosyalar formla birlikte gönderilir (`gorsel_dosya`),
+           çıkarma onay kutusuyladır. Dosya adı hiçbir yerde yazılmaz. #}
+        <fieldset class="secim-grubu gorseller" data-gorseller data-en-cok="{{ gorsel_en_cok }}">
+          <legend>Görseller (isteğe bağlı)</legend>
+          <ol class="gorsel-liste" data-gorsel-liste>
+            {% for sha in form.gorseller %}<li data-gorsel="{{ sha }}"><img src="/duyurular/gorsel/{{ sha }}" alt="{{ loop.index }}. görsel"><input type="hidden" name="gorsel" value="{{ sha }}"><label class="satir js-yokken"><input type="checkbox" name="gorsel_cikar" value="{{ sha }}"> Çıkar</label></li>{% endfor %}
+          </ol>
+          <label for="gorsel_dosya">Görsel ekle</label>
+          <input type="file" id="gorsel_dosya" name="gorsel_dosya" accept="image/png,image/jpeg" multiple aria-describedby="gorsel-ipucu gorsel-kvkk">
+          <p class="not" data-gorsel-durum role="status" aria-live="polite"></p>
+          <p class="ipucu" id="gorsel-ipucu">PNG ya da JPEG, en çok {{ gorsel_en_cok }} görsel. Sunumu ya da PDF'i resim olarak kaydedip yükleyin.<span class="js-yokken"> Görsel başına en çok 1 MB.</span> Birden çok görsel ve varsa metin sırayla gösterilir.</p>
+          <label for="gorsel_sn">Her görselin ekranda kalma süresi</label>
+          <select id="gorsel_sn" name="gorsel_sn" class="alan-dar">{% for s in gorsel_sureleri %}<option value="{{ s }}"{% if form.gorsel_sn == s %} selected{% endif %}>{{ s }} saniye</option>{% endfor %}</select>
+          <p class="bant uyari kvkk-not" id="gorsel-kvkk"><svg class="simge" aria-hidden="true"><use href="#s-bilgi"/></svg>Tanınabilir öğrenci fotoğrafı, liste, not ya da kişisel bilgi içeren görsel ya da video yüklemeyin.</p>
+        </fieldset>
+        {# 0.29.0 (kural 46) — video. Dosya yalnız JS ile, formdan ayrı yüklenir (/api/duyuru-video); form yalnız gizli `video`
+           alanını taşır. Dosya girdisinin adı bilerek YOKTUR: JS'siz gönderim 200 MB'lık gövde yollamasın. #}
+        <fieldset class="secim-grubu videolar" data-video-alani data-en-cok-mb="{{ video_mb }}">
+          <legend>Video (isteğe bağlı)</legend>
+          <div data-video-kutu>
+            {% if video %}<div class="video-secili" data-video="{{ video.sha256 }}"><video controls preload="metadata" src="/duyurular/video/{{ video.sha256 }}"></video><p class="not" data-video-bilgi>Süre {{ video.sure }}</p><input type="hidden" name="video" value="{{ video.sha256 }}"><label class="satir js-yokken"><input type="checkbox" name="video_cikar" value="1"> Çıkar</label></div>{% endif %}
+          </div>
+          <div data-video-ekle hidden>
+            <label for="video_sec">Video ekle</label>
+            <input type="file" id="video_sec" accept="video/mp4,.mp4" aria-describedby="video-ipucu gorsel-kvkk">
+          </div>
+          <progress data-video-ilerleme max="100" value="0" aria-label="Video yükleniyor" hidden></progress>
+          <p class="not" data-video-durum role="status" aria-live="polite"></p>
+          <p class="ipucu" id="video-ipucu">MP4 (H.264), en çok {{ video_mb }} MB, {{ video_dk }} dakika, 1920x1080. Video yalnız kilidi açık tahtada, sesiyle oynar; kilitli tahta atlanır. Tahta videoyu önce indirir; aşağıdaki süre içinde başlar ve sonuna kadar oynar. Görselle birlikte kullanılmaz.</p>
+          <p class="ipucu js-yokken">Video eklemek için tarayıcıda JavaScript açık olmalı.</p>
+        </fieldset>
         <fieldset class="secim-grubu">
           <legend>Nerede görünsün?</legend>
           <div class="dugme-secim">
@@ -169,6 +201,7 @@
     <aside class="duyuru-yan kutu" aria-hidden="true">
       <h2>Tahtada böyle görünür</h2>
       <div class="duyuru-oniz">
+        <img data-alan="oniz-gorsel" alt=""{% if form.gorseller %} src="/duyurular/gorsel/{{ form.gorseller[0] }}"{% else %} hidden{% endif %}>
         <b data-alan="oniz-baslik">{{ form.baslik or 'DUYURU' }}</b>
         <span class="bicimli" data-alan="oniz-metin">{{ bicim_.ciz(oniz_bloklar) }}</span>
       </div>
@@ -185,7 +218,7 @@
   <div class="gonder-cubugu">
     <p class="gonder-ozet" data-alan="gonder-ozet" hidden>
       <strong><span data-alan="ozet-hedef">{% if onizleme %}{{ onizleme.sayi ~ ' tahtaya' if onizleme.sayi else 'Hiçbir tahtaya ulaşmıyor' }}{% else %}Tahta seçilmedi{% endif %}</span> · <span data-alan="ozet-zaman">{{ {'hemen': 'hemen', 'bir_kez': 'bir kez', 'tekrarli': 'tekrarlı'}[zaman_] }}</span></strong>
-      <span class="not"><span data-alan="ozet-sure">{{ form.sure_dk }}</span> dk ekranda · <span data-alan="ozet-kapat">{{ 'öğretmen kapatabilir' if form.kapatilabilir else 'öğretmen kapatamaz' }}</span></span>
+      <span class="not"><span data-alan="ozet-sure">{{ form.sure_dk }}</span> dk ekranda<span data-alan="ozet-video">{% if video %} · video{% endif %}</span><span data-alan="ozet-gorsel">{% if form.gorseller %} · {{ form.gorseller | length }} görsel{% endif %}</span> · <span data-alan="ozet-kapat">{{ 'öğretmen kapatabilir' if form.kapatilabilir else 'öğretmen kapatamaz' }}</span></span>
     </p>
     <a class="dugme" href="/duyurular">Vazgeç</a>
     <button class="ana" id="duyuru-gonder" data-hemen="Şimdi yayımla" data-plan="Planı kaydet">{{ 'Planı kaydet' if plan else 'Yayımla ya da planı kaydet' }}</button>

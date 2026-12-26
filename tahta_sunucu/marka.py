@@ -24,7 +24,7 @@ TURLER = {"png": "image/png", "jpeg": "image/jpeg"}
 _SOF = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
 
 
-def _jpeg_olcu(veri: bytes) -> tuple[int, int]:
+def jpeg_olcu(veri: bytes) -> tuple[int, int]:
     s = 2
     boy_ = len(veri)
     while s < boy_:
@@ -63,7 +63,7 @@ def logo_dogrula(veri: bytes) -> tuple[str, int, int]:
         en, boy = struct.unpack(">II", veri[16:24])
         tur = "png"
     elif veri.startswith(b"\xff\xd8\xff"):
-        en, boy = _jpeg_olcu(veri)
+        en, boy = jpeg_olcu(veri)
         tur = "jpeg"
     else:
         raise ValueError("Logo PNG ya da JPEG olmalı.")

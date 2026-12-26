@@ -31,7 +31,9 @@ Kullanım (Docker'da: debian:12 + python3-gi gir1.2-gtk-3.0 xvfb openbox imagema
 from __future__ import annotations
 
 import argparse
+import base64
 import gc
+import hashlib
 import os
 import subprocess
 import sys
@@ -222,6 +224,26 @@ OZET_BLOKLARI = {
     "kilit-duran": 2, "kilit-duran-tek": 2, "kilit-duran-tam": 2, "kilit-duran-kodsuz": 2, "kilit-duran-cevrimdisi": 2,
 }
 
+GORSELLER: dict[str, bytes] = {}  # özet -> baytlar; betik çalışınca dolar (`gorsel_uret`), içe aktarınca değil
+GORSEL_OZET: list[str] = []
+
+
+def gorsel_uret() -> None:
+    """Uydurma renkli görseller: yatay, dikey, çok geniş, küçük; biri PNG, öbürleri JPEG."""
+    from gi.repository import GdkPixbuf
+
+    for en, boy, renk, tur in {
+        "yatay": (1920, 1080, 0x2E7D32FF, "jpeg"), "dikey": (1080, 1920, 0x1565C0FF, "png"),
+        "genis": (4096, 256, 0xC62828FF, "jpeg"), "kucuk": (64, 64, 0xF9A825FF, "jpeg"),
+    }.values():  # fmt: skip
+        pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, en, boy)
+        pixbuf.fill(renk)
+        veri = pixbuf.save_to_bufferv(tur, [], [])[1]
+        GORSELLER[hashlib.sha256(veri).hexdigest()] = veri
+    GORSEL_OZET.extend(GORSELLER)
+
+
+GORSELLI = {"gorselli": True, "gorseller": GORSEL_OZET, "gorsel_sn": 30}
 # Kilit ekranında duran duyurular (0.25.0). Metinler biçimli; en uzunu sunucunun sınırı (600 karakter).
 DURAN_KISA = {"id": 3, "baslik": "Veli toplantısı", "metin": "**Cuma 14:00**'te konferans salonunda.", "kalan": 3600}
 DURAN_ORTA = {"id": 2, "baslik": "Kütüphane haftası etkinlikleri ve kitap bağışı kampanyası",
@@ -324,6 +346,19 @@ SENARYOLAR = [
     ("kilit-duran-cevrimdisi", taban(kilitli=True, cevrimdisi=True, duran_duyurular=DURAN_UC,
                                      gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
      "kilit", False, "duran"),  # fmt: skip
+    # ---- 0.29.0: görselli duyuru (kural 45); kartta ve tam ekranda yatay, dikey, çok geniş ve küçük görsel ----
+    ("kilit-gorsel", taban(kilitli=True, duran_duyurular=[dict(DURAN_KISA, **GORSELLI), DURAN_ORTA, DURAN_UZUN],
+                           gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
+     "kilit", False, "gorsel-kart"),  # fmt: skip
+    ("kilit-gorsel-tam", taban(kilitli=True, kilit_kaynak="program", kilit_neden="Bu saatte bu derslikte ders yok",
+                               kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True},
+                               sayaclar=GUN_UZUN, duran_duyurular=[dict(DURAN_UZUN, metin="", **GORSELLI)],
+                               gun_programi=gun_programi(10, "Bugün ortak sınav vardır.", tek_sube="Hazırlık/G", ogretmenli=True)),
+     "kilit", False, "gorsel-kart"),  # fmt: skip
+    ("duyuru-gorsel", taban(duyuru={"id": 7, "baslik": "Kütüphane haftası", "metin": DURAN_ORTA["metin"], "kalan": 600,
+                                    "kapatilabilir": True, "bicim": True, **GORSELLI}), "duyuru", False, "gorsel-tam"),
+    ("duyuru-gorsel-uzun", taban(duyuru={"id": 8, "baslik": "Çok uzun bir duyuru başlığı " * 7, "metin": "", "kalan": 600,
+                                         "kapatilabilir": True, "bicim": True, **GORSELLI}), "duyuru", False, "gorsel-tam"),
     # ---- 0.26.0: gün kartları, açılan tuş takımı katmanı, tam ekran sayaç ----
     ("kilit-sayac", taban(kilitli=True, sayaclar=GUN_UC, duran_duyurular=DURAN_UC,
                           gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
@@ -343,6 +378,11 @@ SENARYOLAR = [
     ("sayac-tahta", taban(deneme={"ad": "Süre sayacı", "kalan": 2400, "toplam": 2400, "bitis_saati": "10:40",
                                   "kaynak": "tahta", "doldu": False, "gizle_kodsuz": True}), "sayac", False, None),  # fmt: skip
     ("sayac-kod", taban(kilitli=True, deneme=DENEME), "sayac", False, "sayac_kod"),
+    ("duyuru-video", taban(duyuru={"id": 9, "baslik": "Okul tanıtım filmi", "metin": "", "kalan": 600, "kapatilabilir": True,
+                                   "video": {"yol": "/yok.mp4", "sure_sn": 60, "uid": None}}), "video", False, "video"),
+    ("duyuru-video-uzun", taban(duyuru={"id": 10, "baslik": "Çok uzun bir duyuru başlığı " * 7, "metin": "", "kalan": 600,
+                                        "kapatilabilir": True, "video": {"yol": "/yok.mp4", "sure_sn": 60, "uid": None}}),
+     "video", False, "video"),  # fmt: skip
     ("duyuru-bicimli", taban(duyuru={"baslik": "Kütüphane haftası", "metin": DURAN_ORTA["metin"], "kalan": 600,
                                      "kapatilabilir": True, "bicim": True}), "duyuru", False, None),  # fmt: skip
     ("duyuru", taban(duyuru={"baslik": "Zümre toplantısı", "metin": UZUN_METIN, "kalan": 600, "kapatilabilir": True}),
@@ -615,6 +655,45 @@ def ders_ozeti_denetle(nesne, ad) -> tuple[str, str]:
     return ("OYNADI" if oynadi else ""), ek + ("  [dakika değişince yerleşim oynadı]" if oynadi else "")
 
 
+def gorsel_denetle(nesne, kartta: bool) -> str:
+    """Duyuru görselleri (0.29.0): her sayfada görsel çizildi, alanına sığdı ve görsel değişince çevresi oynamadı;
+    kartta büyütme açılıp kapandı. Boş metin = sorun yok."""
+    alan = nesne.duran_gorsel if kartta else nesne.duyuru_gorsel
+    sira = nesne.duran_sira if kartta else nesne.duyuru_sira
+    cevre = ((nesne.saat, nesne.kilit_sag, nesne.duran_kutu, nesne.kilit_ac_dugmesi) if kartta
+             else (nesne.duyuru_kapat, nesne.duyuru_onceki, nesne.duyuru_sonraki))  # fmt: skip
+    slayt = ekran.gorsel.slaytlar(nesne.duran_oge if kartta else nesne.durum["duyuru"], nesne.gorsel_bozuk)
+    ilk = yerlesim(nesne, cevre)
+    for i, sha in enumerate(slayt):
+        sira.sira, sira.degisme = i, time.monotonic()
+        (nesne._duran_ciz if kartta else nesne._duyuru_gorseli_ciz)()
+        pompala(0.4)
+        if yerlesim(nesne, cevre) != ilk:
+            return f"{i + 1}. sayfada yerleşim oynadı"
+        if sha is None:
+            continue
+        pixbuf = alan.resim.get_pixbuf()
+        if not alan.kap.get_mapped() or pixbuf is None or alan.cizim is None or alan.cizim[0] != sha:
+            return f"{i + 1}. görsel çizilmedi"
+        if pixbuf.get_width() > alan.yer[0] or pixbuf.get_height() > alan.yer[1]:
+            return f"{i + 1}. görsel alanına sığmadı"
+        if min(alan.yer) < 200:
+            return f"görsel alanı çok küçük ({alan.yer[0]}x{alan.yer[1]})"
+        if kartta:
+            nesne._gorsel_buyut()
+            pompala(0.4)
+            buyuk = nesne.gorsel_buyuk_alan
+            if not nesne.gorsel_perde.get_mapped() or buyuk.cizim is None or buyuk.cizim[0] != sha:
+                return f"{i + 1}. görsel büyümedi"
+            if buyuk.yer[0] <= alan.yer[0] or buyuk.yer[1] <= alan.yer[1]:
+                return "büyütülen alan karttan büyük değil"
+            nesne._gorsel_kucult()
+            pompala(0.2)
+            if nesne.gorsel_perde.get_mapped():
+                return "büyütülen görsel kapanmadı"
+    return ""
+
+
 def duran_denetle(nesne, ad) -> tuple[str, str]:
     """Duyuru sütunu (0.25.0): görünür, ders listesi gizli; Önceki/Sonraki ile sayfa değişince tuş takımı, sütun ve
     gezgin yer değiştirmez ("OYNADI"). Ölçümden sonra en yeni duyuruya dönülür."""
@@ -681,6 +760,18 @@ def ekran_olc(arg) -> int:
 
     def calis():
         nesne = next(o for o in gc.get_objects() if type(o).__name__ == "Ekran" and hasattr(o, "yigin"))
+        from gi.repository import GLib
+
+        gorsel_uret()
+
+        def gonder(mesaj):  # servisin yerine: istenen görseli yollar
+            if mesaj.get("tur") == "gorsel_iste" and mesaj["sha256"] in GORSELLER:
+                yanit = {"tur": "gorsel", "sha256": mesaj["sha256"],
+                         "veri": base64.b64encode(GORSELLER[mesaj["sha256"]]).decode("ascii")}  # fmt: skip
+                GLib.idle_add(nesne._mesaj, yanit)
+            return True
+
+        nesne.baglanti.gonder = gonder
         for ad, durum, beklenen, uzun, is_ in SENARYOLAR:
             if arg.yalniz and arg.yalniz not in ad:
                 continue
@@ -724,6 +815,17 @@ def ekran_olc(arg) -> int:
                     sonuc = "TAŞTI"
             if is_ == "sayac_kod" and nesne.sayac_yigin.get_visible_child_name() != "kod":
                 sonuc, ek = "TAŞTI", "  [kod görünümü açılmadı]"
+            if is_ in ("gorsel-kart", "gorsel-tam"):
+                sorun = gorsel_denetle(nesne, is_ == "gorsel-kart")
+                ek += f"  [{sorun}]" if sorun else "  görseller çizildi"
+                if sorun:
+                    sonuc = "TAŞTI"
+                ekran_goruntusu(arg.cikti, en, boy, ad + "-son")
+            if is_ == "video":
+                alan = nesne.video_alan.get_allocation()
+                ek = f"  video alanı {alan.width}x{alan.height}"
+                if alan.width != en or alan.height < boy * 0.8 or not nesne.video_kapat.get_mapped():
+                    sonuc = "TAŞTI"
             if is_ == "duran":
                 ozet_sonuc, ek = ders_ozeti_denetle(nesne, ad)
                 duran_sonuc, duran_ek = duran_denetle(nesne, ad)

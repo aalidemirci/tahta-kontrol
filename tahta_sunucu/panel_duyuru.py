@@ -8,20 +8,27 @@ yardımcıları taşır (kullanici, sayfa, yonlendir, uyandir_hepsi, istemci_ip 
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
+from starlette.requests import ClientDisconnect
 
 from tahta_ajan import bicim
 
-from . import duyuru, guvenlik, hedef, metin, program, sinav, vt, zamanlama
+from . import acil, duyuru, gorsel, guvenlik, hedef, metin, program, sinav, video, vt, zamanlama
 from .zamanlama import ISTANBUL
 
 GECMIS_EN_COK = 100
 YETKI_ILETISI = "Bu {tur} {sahip} kullanıcısına ait; yalnız oluşturan ya da yönetici değiştirebilir."
 
 
+FORM_EN_COK = 12 * 1024 * 1024  # duyuru formunun gövdesi: en çok 10 görsel x 1 MB + alanlar
+FORM_BUYUK = "Gönderilen dosyalar çok büyük ya da okunamadı. Görsel başına en çok 1 MB, en çok 10 görsel ekleyin."
 ON_SECIM_EN_COK = 500  # /duyurular/yeni?tahta=… ön seçiminde okunan en çok değer
 
 
@@ -55,6 +62,11 @@ def bos_form() -> dict:
         "bitis": "",
         "kime": "tumu",
         "hedef": {},
+        # 0.29.0 (kural 45): görsel özetleri (sırayla) ve dönüş süresi.
+        "gorseller": [],
+        "gorsel_sn": gorsel.DONUS_VARSAYILAN,
+        # Kural 46: video özeti ('' = yok).
+        "video": "",
     }
 
 
@@ -81,6 +93,7 @@ def plandan_form(plan) -> dict:
         metin=plan["metin"],
         sure_dk=plan["sure_sn"] // 60,
         kapatilabilir=bool(plan["kapatilabilir"]),
+        gorsel_sn=plan["gorsel_sn"],
         **_kalis_formu(plan["kip"], plan["kalis_sn"]),
     )
     if plan["tekrar"] == "tek":
@@ -109,6 +122,7 @@ def yayindan_form(yayin) -> dict:
         metin=yayin["metin"],
         sure_dk=max(1, yayin["sure_sn"] // 60),
         kapatilabilir=bool(yayin["kapatilabilir"]),
+        gorsel_sn=yayin["gorsel_sn"],
         **_kalis_formu(yayin["kip"], yayin["kalis_sn"]),
     )
     try:
@@ -118,9 +132,13 @@ def yayindan_form(yayin) -> dict:
     return form
 
 
-def gonderilen_form(form) -> dict:
-    """Hatalı gönderimde formu kullanıcının yazdıklarıyla yeniden doldurmak için."""
+def gonderilen_form(form, gorseller=(), video_ozeti: str = "") -> dict:
+    """Hatalı gönderimde formu kullanıcının yazdıklarıyla yeniden doldurmak için (yüklenen görseller kaybolmaz)."""
     sonuc = bos_form()
+    sonuc["gorseller"] = list(gorseller)
+    sonuc["video"] = video_ozeti
+    if str(form.get("gorsel_sn")) in {str(s) for s in gorsel.DONUS_SN}:
+        sonuc["gorsel_sn"] = int(str(form.get("gorsel_sn")))
     for ad in ("baslik", "metin", "zaman", "bir_tarih", "bir_saat", "siklik", "tekrar_saat", "baslangic", "bitis",
                "kip", "kalis", "kalis_birim"):
         if form.get(ad) is not None:
@@ -172,7 +190,7 @@ def secenekler(b) -> dict:
 
 
 # Duyuru metni/süre iletileri (zamanlama.form_coz bunları zaman alanlarından ÖNCE denetler).
-_ICERIK_HATALARI = ("Duyuru metni ", "Süre ", "Kilit ekranında ", "Duyurunun nerede ")
+_ICERIK_HATALARI = ("Duyuru metni ", "Duyuru başlığı", "Görsel", "Video", "Duyuruya ya görsel", "Süre ", "Kilit ekranında ", "Duyurunun nerede ")
 
 
 def hata_yeri(hata: Exception) -> str:
@@ -186,11 +204,66 @@ def hata_yeri(hata: Exception) -> str:
     return "zaman"
 
 
+async def formu_oku(istek: Request):
+    """Duyuru formunu okur (JS'siz gönderimde görsel dosyaları da taşır). Çok büyük ya da bozuk gövdede None."""
+    try:
+        if int(istek.headers.get("content-length") or 0) > FORM_EN_COK:
+            return None
+        return await istek.form(max_files=gorsel.EN_COK + 1)
+    except Exception:
+        return None
+
+
+async def gorselleri_al(form, simdi: int) -> tuple[list[str], str]:
+    """(görsel özetleri, hata iletisi). Gizli `gorsel` alanları (daha önce yüklenenler, sırayla), `gorsel_cikar` ile
+    çıkarılanlar düşülür, `gorsel_dosya` dosyaları (JS'siz) sona eklenir. Hatada da geçerli olanlar döner ki form
+    yeniden çizilince kaybolmasın."""
+    cikar = {str(d) for d in form.getlist("gorsel_cikar")}
+    istenen = [o for o in dict.fromkeys(str(d) for d in form.getlist("gorsel")) if o not in cikar]
+    dosyalar = [d for d in form.getlist("gorsel_dosya") if isinstance(d, UploadFile) and d.filename]
+    if not istenen and not dosyalar:
+        return [], ""
+    icerikler = [await d.read(gorsel.BOYUT_EN_COK + 1) for d in dosyalar]
+    hata = ""
+    with vt.islem() as b:
+        liste = gorsel.var_olanlar(b, istenen)
+        if len(liste) != len(istenen):
+            hata = gorsel.ILETI_YOK
+        for veri in icerikler:
+            if len(liste) >= gorsel.EN_COK:
+                hata = gorsel.ILETI_COK
+                break
+            try:
+                sha = gorsel.ekle(b, veri, simdi)["sha256"]
+            except ValueError as sorun:
+                hata = str(sorun)
+                continue
+            if sha not in liste:
+                liste.append(sha)
+    if len(liste) > gorsel.EN_COK:
+        liste, hata = liste[: gorsel.EN_COK], gorsel.ILETI_COK
+    return liste, hata
+
+
+def videoyu_al(form, gorseller) -> tuple[str, str]:
+    """(video özeti, hata iletisi). Video formda yalnız gizli `video` alanıdır (yükleme /api/duyuru-video ile yapılır)."""
+    sha = "" if form.get("video_cikar") == "1" else str(form.get("video") or "")
+    if not sha:
+        return "", ""
+    with vt.islem() as b:
+        if not video.bilgisi(b, sha):
+            return "", video.ILETI_YOK
+    if gorseller:
+        return sha, video.ILETI_IKISI
+    return sha, video.ILETI_KIP if form.get("kip") == "duran" else ""
+
+
 def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
     def form_sayfasi(istek: Request, k, form: dict, *, plan=None, hata: str = "", durum_kodu: int = 200, on_secim=None,
                      hata_yeri: str = ""):
         with vt.islem() as b:
             sec = secenekler(b)
+            vid = video.bilgisi(b, form.get("video"))
             onizleme = None
             if form.get("kime") == "tumu" or form.get("hedef"):
                 try:
@@ -214,6 +287,11 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
             bugun=_bugun(),
             sure_siniri=zamanlama.DUYURU_SURE_DK,
             oniz_bloklar=bicim.coz(str(form.get("metin") or "")),
+            gorsel_en_cok=gorsel.EN_COK,
+            gorsel_sureleri=gorsel.DONUS_SN,
+            video=dict(vid, sure=video.sure_yaz(vid["sure_sn"])) if vid else None,
+            video_mb=video.BOYUT_EN_COK // 1024 // 1024,
+            video_dk=video.SURE_EN_COK // 60,
         )
 
     # ---- liste -------------------------------------------------------------------------
@@ -233,6 +311,9 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
             ).fetchall()
             gecmis = b.execute(f"SELECT * FROM duyuru ORDER BY an DESC, id DESC LIMIT {GECMIS_EN_COK}").fetchall()
             teslim = duyuru.teslimler(b, [d["id"] for d in [*yayindaki, *gecmis]])
+            gorsel_sayisi = gorsel.sayilari(b, "duyuru", {d["id"] for d in [*yayindaki, *gecmis]})
+            plan_gorselleri = gorsel.sayilari(b, "plan", [p["id"] for p in planlar])
+            video_sonuc = video.sonuclar(b, {d["id"] for d in [*yayindaki, *gecmis] if d["video"]}, vt.simdi())
             sahipler = {d["id"]: duyuru.sahip(b, d) for d in [*yayindaki, *gecmis]}
             plan_satirlari = []
             for p in planlar:
@@ -246,6 +327,8 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                         "id": p["id"],
                         "baslik": p["baslik"],
                         "metin": p["metin"][:120],
+                        "gorsel": plan_gorselleri.get(p["id"], 0),
+                        "video": bool(p["video"]),
                         "zamanlama": zamanlama.ozet(p),
                         "hedef": hedef_ozet,
                         "sonraki": sonraki[0] if sonraki else None,
@@ -265,6 +348,9 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                 "metin": bicim.duz(d["metin"])[:120] if d["bicim"] else d["metin"][:120],
                 "sure_dk": d["sure_sn"] // 60,
                 "duran": d["kip"] == "duran",
+                "gorsel": gorsel_sayisi.get(d["id"], 0),
+                "video": bool(d["video"]),
+                "video_sonuc": video_sonuc.get(d["id"], ""),
                 "kapatilabilir": bool(d["kapatilabilir"]),
                 "hedef": d["hedef"],
                 "teslim": {"ulasan": ulasan, "toplam": toplam},
@@ -299,10 +385,14 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                 kaynak = b.execute("SELECT * FROM duyuru_plani WHERE id = ? AND durum != 'silindi'", (int(kopya),)).fetchone()
                 if kaynak:
                     form = plandan_form(kaynak)
+                    form["gorseller"] = gorsel.var_olanlar(b, gorsel.listesi(b, "plan", kaynak["id"]))
+                    form["video"] = kaynak["video"] if video.bilgisi(b, kaynak["video"]) else ""
             elif yayin_id.isdigit() and hedef.kimlik_mi(yayin_id):
                 kaynak = b.execute("SELECT * FROM duyuru WHERE id = ?", (int(yayin_id),)).fetchone()
                 if kaynak:
                     form = yayindan_form(kaynak)
+                    form["gorseller"] = gorsel.var_olanlar(b, gorsel.listesi(b, "duyuru", kaynak["id"]))
+                    form["video"] = kaynak["video"] if video.bilgisi(b, kaynak["video"]) else ""
             if not kaynak:
                 on_secim = _on_secim(b, istek.query_params)
                 if on_secim is not None:
@@ -338,13 +428,49 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
             return y.yonlendir("/giris")
         with vt.islem() as b:
             plan = b.execute("SELECT * FROM duyuru_plani WHERE id = ? AND durum != 'silindi'", (plan_id,)).fetchone()
+            gorseller = gorsel.var_olanlar(b, gorsel.listesi(b, "plan", plan_id))
+            vid = plan["video"] if plan and video.bilgisi(b, plan["video"]) else ""
         if not plan:
             return y.yonlendir("/duyurular", "Plan bulunamadı.", hata=True)
-        return form_sayfasi(istek, k, plandan_form(plan), plan=plan)
+        return form_sayfasi(istek, k, dict(plandan_form(plan), gorseller=gorseller, video=vid), plan=plan)
 
-    def formu_coz(form, simdi: int) -> tuple[dict, dict]:
+    def gorsel_notu(b, idler, gorseller) -> str:
+        """Görseli gösteremeyen (yeteneği bildirmeyen) hedef tahtaların sayısı; hepsi gösterebiliyorsa boş."""
+        if not gorseller or not idler:
+            return ""
+        isaret = ",".join("?" * len(idler))
+        eski = sum(gorsel.YETENEK not in acil.yetenekler(t)
+                   for t in b.execute(f"SELECT * FROM tahta WHERE id IN ({isaret})", list(idler)))  # fmt: skip
+        return f" {eski} tahtanın ajanı eski: orada yalnız yazı görünür." if eski else ""
+
+    def video_notu(b, idler, vid: str, hemen: bool) -> str:
+        """Videoyu oynatamayacak hedef tahtalar, sayıyla: eski ajan, oynatıcısı yok, (hemen gönderimde) kilitli."""
+        if not vid or not idler:
+            return ""
+        isaret = ",".join("?" * len(idler))
+        eski = oynaticisiz = kilitli = 0
+        for t in b.execute(f"SELECT * FROM tahta WHERE id IN ({isaret})", list(idler)):
+            durum = acil.durum_oku(t)
+            if video.YETENEK not in acil.yetenekler(t):
+                eski += 1
+            elif durum.get("video_oynatici") == "":
+                oynaticisiz += 1
+            elif durum.get("kilitli"):
+                kilitli += 1
+        ek = f" {eski} tahtanın ajanı eski: orada yalnız yazı görünür." if eski else ""
+        if oynaticisiz:
+            ek += f" {oynaticisiz} tahtada video oynatıcı (VLC ya da mpv) yok: orada varsa yazı görünür."
+        if kilitli and hemen:
+            ek += f" {kilitli} tahta kilitli: orada video oynatılmaz."
+        return ek
+
+    def formu_coz(form, simdi: int, gorseller=(), gorsel_hatasi: str = "", vid: str = "") -> tuple[dict, dict]:
         """(zamanlama sözlüğü, temiz hedef); hatada ValueError."""
-        bilgi = zamanlama.form_coz(form, simdi)
+        if gorsel_hatasi:
+            hata = ValueError(gorsel_hatasi)
+            hata.yer = "icerik"
+            raise hata
+        bilgi = zamanlama.form_coz(form, simdi, gorselli=bool(gorseller or vid))
         try:
             return bilgi, hedef.dogrula(hedef.formdan(form))
         except ValueError as hata:
@@ -356,16 +482,21 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
         k = y.kullanici(istek)
         if not k:
             return y.yonlendir("/giris")
-        form = await istek.form()
+        form = await formu_oku(istek)
+        if form is None:
+            return y.yonlendir("/duyurular/yeni", FORM_BUYUK, hata=True)
         simdi = vt.simdi()
         ip = y.istemci_ip(istek)
+        gorseller, gorsel_hatasi = await gorselleri_al(form, simdi)
+        vid, video_hatasi = videoyu_al(form, gorseller)
         try:
-            bilgi, temiz = formu_coz(form, simdi)
+            bilgi, temiz = formu_coz(form, simdi, gorseller, gorsel_hatasi or video_hatasi, vid)
         except ValueError as hata:
             if str(hata) == guvenlik.TC_KIMLIK_ILETISI:
                 with vt.islem() as b:
                     vt.kayit_dus(b, k["ad"], "Duyuru reddedildi", "T.C. kimlik numarasına benzeyen sayı", ip)
-            return form_sayfasi(istek, k, gonderilen_form(form), hata=str(hata), durum_kodu=400, hata_yeri=hata_yeri(hata))
+            return form_sayfasi(istek, k, gonderilen_form(form, gorseller, vid), hata=str(hata), durum_kodu=400,
+                                hata_yeri=hata_yeri(hata))
         if bilgi["zaman"] == "hemen":
             with vt.islem() as b:
                 if not hedef.coz(b, temiz):
@@ -387,16 +518,20 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                         kip=bilgi["kip"],
                         kalis_sn=bilgi["kalis_sn"],
                         bicim=True,
+                        gorseller=gorseller,
+                        gorsel_sn=bilgi["gorsel_sn"],
+                        video=vid,
                     )
+                    ek = gorsel_notu(b, sonuc[1], gorseller) + video_notu(b, sonuc[1], vid, True)
             if not sonuc:
-                return form_sayfasi(istek, k, gonderilen_form(form), hata=hata, durum_kodu=400, hata_yeri="kime")
+                return form_sayfasi(istek, k, gonderilen_form(form, gorseller, vid), hata=hata, durum_kodu=400, hata_yeri="kime")
             y.uyandir_hepsi(sonuc[1])
-            return y.yonlendir("/duyurular", f"Duyuru {len(sonuc[1])} tahtaya gönderildi.")
+            return y.yonlendir("/duyurular", f"Duyuru {len(sonuc[1])} tahtaya gönderildi.{ek}")
         with vt.islem() as b:
             plan_id = b.execute(
                 "INSERT INTO duyuru_plani (baslik, metin, sure_sn, kapatilabilir, hedef_json, tekrar, saat, baslangic, "
-                "bitis, gunler, durum, gecerlilik, olusturan, olusturma, kip, kalis_sn, bicim) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'etkin', ?, ?, ?, ?, ?, 1)",
+                "bitis, gunler, durum, gecerlilik, olusturan, olusturma, kip, kalis_sn, gorsel_sn, video, bicim) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'etkin', ?, ?, ?, ?, ?, ?, ?, 1)",
                 (
                     bilgi["baslik"],
                     bilgi["metin"],
@@ -413,13 +548,17 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                     simdi,
                     bilgi["kip"],
                     bilgi["kalis_sn"],
+                    bilgi["gorsel_sn"],
+                    vid,
                 ),
             ).lastrowid
+            gorsel.bagla(b, "plan", plan_id, gorseller)
             plan = b.execute("SELECT * FROM duyuru_plani WHERE id = ?", (plan_id,)).fetchone()
-            sayi = len(hedef.coz(b, temiz))
-            ozet = hedef.ozet(b, temiz)
+            hedefler = [t["id"] for t in hedef.coz(b, temiz)]
+            ek = gorsel_notu(b, hedefler, gorseller) + video_notu(b, hedefler, vid, False)
+            ozet = hedef.ozet(b, temiz) + (f" · {len(gorseller)} görsel" if gorseller else "") + (" · video" if vid else "")
             vt.kayit_dus(b, k["ad"], "Duyuru planı oluşturuldu", f"#{plan_id} {zamanlama.ozet(plan)} · {ozet}", ip)
-        return y.yonlendir("/duyurular", plan_iletisi(plan, simdi, sayi))
+        return y.yonlendir("/duyurular", plan_iletisi(plan, simdi, len(hedefler)) + ek)
 
     def plan_iletisi(plan, simdi: int, sayi: int) -> str:
         sonraki = zamanlama.sonraki(plan, simdi, 1)
@@ -434,7 +573,9 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
         k = y.kullanici(istek)
         if not k:
             return y.yonlendir("/giris")
-        form = await istek.form()
+        form = await formu_oku(istek)
+        if form is None:
+            return y.yonlendir(f"/duyurular/plan/{plan_id}", FORM_BUYUK, hata=True)
         eylem = str(form.get("eylem", ""))
         simdi = vt.simdi()
         ip = y.istemci_ip(istek)
@@ -475,21 +616,23 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                 return y.yonlendir("/duyurular", "Plan silindi. Yayındaki gösterim varsa ayrıca durdurun.")
             if eylem != "kaydet":
                 return y.yonlendir("/duyurular", "Bilinmeyen işlem.", hata=True)
+        gorseller, gorsel_hatasi = await gorselleri_al(form, simdi)
+        vid, video_hatasi = videoyu_al(form, gorseller)
         try:
-            bilgi, temiz = formu_coz(form, simdi)
+            bilgi, temiz = formu_coz(form, simdi, gorseller, gorsel_hatasi or video_hatasi, vid)
             if bilgi["zaman"] == "hemen":
                 raise ValueError("Kayıtlı plan 'Hemen' olarak değiştirilemez; yeni duyuru oluşturun.")
         except ValueError as hata:
             if str(hata) == guvenlik.TC_KIMLIK_ILETISI:  # POST /duyurular ile aynı iz (numara yazılmaz)
                 with vt.islem() as b:
                     vt.kayit_dus(b, k["ad"], "Duyuru reddedildi", f"Plan #{plan_id}: T.C. kimlik numarasına benzeyen sayı", ip)
-            return form_sayfasi(istek, k, gonderilen_form(form), plan=plan, hata=str(hata), durum_kodu=400,
+            return form_sayfasi(istek, k, gonderilen_form(form, gorseller, vid), plan=plan, hata=str(hata), durum_kodu=400,
                                 hata_yeri=hata_yeri(hata))
         with vt.islem() as b:
             b.execute(
                 "UPDATE duyuru_plani SET baslik = ?, metin = ?, sure_sn = ?, kapatilabilir = ?, hedef_json = ?, tekrar = ?, "
                 "saat = ?, baslangic = ?, bitis = ?, gunler = ?, gecerlilik = ?, guncelleyen = ?, guncelleme = ?, "
-                "kip = ?, kalis_sn = ?, bicim = 1, durum = CASE durum WHEN 'bitti' THEN 'etkin' ELSE durum END WHERE id = ?",
+                "kip = ?, kalis_sn = ?, gorsel_sn = ?, video = ?, bicim = 1, durum = CASE durum WHEN 'bitti' THEN 'etkin' ELSE durum END WHERE id = ?",
                 (
                     bilgi["baslik"],
                     bilgi["metin"],
@@ -506,15 +649,19 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                     simdi,
                     bilgi["kip"],
                     bilgi["kalis_sn"],
+                    bilgi["gorsel_sn"],
+                    vid,
                     plan_id,
                 ),
             )
+            gorsel.bagla(b, "plan", plan_id, gorseller)
             guncel = b.execute("SELECT * FROM duyuru_plani WHERE id = ?", (plan_id,)).fetchone()
-            sayi = len(hedef.coz(b, temiz))
+            hedefler = [t["id"] for t in hedef.coz(b, temiz)]
+            ek = gorsel_notu(b, hedefler, gorseller) + video_notu(b, hedefler, vid, False)
             vt.kayit_dus(
                 b, k["ad"], "Duyuru planı düzenlendi", f"#{plan_id} {zamanlama.ozet(guncel)} · {hedef.ozet(b, temiz)}", ip
             )
-        return y.yonlendir("/duyurular", plan_iletisi(guncel, simdi, sayi))
+        return y.yonlendir("/duyurular", plan_iletisi(guncel, simdi, len(hedefler)) + ek)
 
     # ---- yayınlar ------------------------------------------------------------------------
     @uygulama.post("/duyurular/yayin/{duyuru_id}/durdur")
@@ -569,6 +716,9 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                 kip=yayin["kip"],
                 kalis_sn=yayin["kalis_sn"],
                 bicim=bool(yayin["bicim"]),
+                gorseller=gorsel.listesi(b, "duyuru", duyuru_id),
+                gorsel_sn=yayin["gorsel_sn"],
+                video=yayin["video"],
             )
         y.uyandir_hepsi(idler)
         return y.yonlendir("/duyurular", f"Duyuru yeniden gönderildi: {len(idler)} tahta.")
@@ -582,6 +732,87 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
         form = await istek.form()
         metin_ = str(form.get("metin") or "")[: zamanlama.METIN_EN_UZUN]
         return JSONResponse({"bloklar": bicim.coz(metin_)}, headers={"Cache-Control": "no-store"})
+
+    # ---- görseller (0.29.0, kural 45) ----------------------------------------------------
+    @uygulama.post("/api/duyuru-gorsel")
+    async def gorsel_yukle(istek: Request):
+        """Formdaki tek görseli yükler (panel.js; küçültülmüş). Yanıt yalnız özet ve ölçü; işlem kaydına yazılmaz."""
+        if not y.kullanici(istek):
+            return JSONResponse({"hata": "Oturum gerekli."}, status_code=401)
+        try:
+            if int(istek.headers.get("content-length") or 0) > gorsel.BOYUT_EN_COK + 64 * 1024:
+                return JSONResponse({"hata": gorsel.ILETI_BOYUT}, status_code=413)
+            form = await istek.form(max_files=1, max_fields=1)
+        except Exception:
+            return JSONResponse({"hata": gorsel.ILETI_BOZUK}, status_code=400)
+        dosya = form.get("gorsel_dosya")
+        if not isinstance(dosya, UploadFile):
+            return JSONResponse({"hata": gorsel.ILETI_BOZUK}, status_code=400)
+        veri = await dosya.read(gorsel.BOYUT_EN_COK + 1)
+        try:
+            with vt.islem() as b:
+                return JSONResponse(gorsel.ekle(b, veri, vt.simdi()))
+        except ValueError as hata:
+            return JSONResponse({"hata": str(hata)}, status_code=400)
+
+    @uygulama.get("/duyurular/gorsel/{sha}")
+    async def gorsel_goster(istek: Request, sha: str):
+        """Formdaki küçük önizleme; oturum ister, dosya adı ya da başka bilgi taşımaz."""
+        if not y.kullanici(istek):
+            return Response(status_code=401)
+        with vt.islem() as b:
+            bulunan = gorsel.oku(b, sha)
+        if not bulunan:
+            return Response(status_code=404)
+        return Response(bulunan[0], media_type=gorsel.TURLER[bulunan[1]],
+                        headers={"Content-Security-Policy": "default-src 'none'; sandbox"})  # fmt: skip
+
+    # ---- video (kural 46) -----------------------------------------------------------------
+    @uygulama.post("/api/duyuru-video")
+    async def video_yukle(istek: Request):
+        """Videoyu istek gövdesinden parça parça diske yazar (belleğe alınmaz); dosya adı gönderilmez, işlem kaydına
+        yazılmaz. Yanıt: özet, süre, boyut."""
+        if not y.kullanici(istek):
+            return JSONResponse({"hata": "Oturum gerekli."}, status_code=401)
+        boyut = istek.headers.get("content-length", "")
+        if not boyut.isdigit() or int(boyut) > video.BOYUT_EN_COK:
+            return JSONResponse({"hata": video.ILETI_BOYUT}, status_code=413)
+        with vt.islem() as b:
+            if not video.yer_var_mi(b, int(boyut)):
+                return JSONResponse({"hata": video.ILETI_YER}, status_code=507)
+        dosya = video.gecici_ac()
+        gecici = Path(dosya.name)
+        try:
+            with dosya:
+                yazilan = 0
+                async for parca in istek.stream():
+                    yazilan += len(parca)
+                    if yazilan > video.BOYUT_EN_COK:
+                        return JSONResponse({"hata": video.ILETI_BOYUT}, status_code=413)
+                    dosya.write(parca)
+            bilgi = await run_in_threadpool(video.denetle_ve_ozetle, gecici)
+            with vt.islem() as b:
+                sonuc = video.ekle(b, gecici, bilgi, vt.simdi())
+            return JSONResponse(dict(sonuc, sure=video.sure_yaz(sonuc["sure_sn"])))
+        except ClientDisconnect:
+            return Response(status_code=400)
+        except ValueError as hata:
+            return JSONResponse({"hata": str(hata)}, status_code=400)
+        finally:
+            dosya.close()
+            if gecici.exists():
+                os.unlink(gecici)
+
+    @uygulama.get("/duyurular/video/{sha}")
+    async def video_goster(istek: Request, sha: str):
+        """Formdaki önizleme oynatıcısı; oturum ister."""
+        if not y.kullanici(istek):
+            return Response(status_code=401)
+        with vt.islem() as b:
+            if not video.bilgisi(b, sha):
+                return Response(status_code=404)
+        return FileResponse(video.yol(sha), media_type="video/mp4",
+                            headers={"Content-Security-Policy": "default-src 'none'; sandbox"})  # fmt: skip
 
     # ---- hedef önizlemesi ---------------------------------------------------------------
     @uygulama.get("/api/hedef-onizleme")

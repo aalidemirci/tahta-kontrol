@@ -45,6 +45,23 @@ def calistir_tam(komut: list[str], zaman_asimi: float = 8) -> tuple[int | None, 
     return calistir(komut, zaman_asimi, TAM_CIKTI_EN_COK)
 
 
+def oynatici_baslat(komut: list[str]) -> subprocess.Popen:
+    """Duyuru videosunun oynatıcısı (0.29.0, kural 46); ekran yardımcısı çağırır, oturum sahibinin kimliğiyle çalışır.
+    Ekran yardımcısı ölürse çekirdek oynatıcıyı da kapatır: sahipsiz ses kalmasın."""
+    hazirla = None
+    if LINUX:
+        import ctypes
+
+        libc = ctypes.CDLL(None)
+
+        def hazirla():
+            libc.prctl(1, 15)  # PR_SET_PDEATHSIG, SIGTERM
+
+    return subprocess.Popen(
+        komut, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=hazirla,
+    )
+
+
 def platform_adi() -> str:
     if LINUX:
         try:

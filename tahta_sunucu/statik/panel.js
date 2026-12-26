@@ -1949,6 +1949,238 @@
       });
     }
 
+    var videoAlani = form.querySelector("[data-video-alani]");
+    var videoSec = document.getElementById("video_sec");
+
+    // Görseller (0.29.0, kural 45): seçilen dosya tarayıcıda en çok 1920x1080'e küçültülüp yeniden kodlanır (konum ve
+    // cihaz bilgisi de böylece gider), tek tek yüklenir; listede gizli `gorsel` alanı durur. Sunucu yeniden denetler.
+    var GORSEL_EN = 1920, GORSEL_BOY = 1080, GORSEL_BAYT = 1024 * 1024;
+    var gorselListe = form.querySelector("[data-gorsel-liste]");
+    var gorselDosya = form.querySelector('input[name="gorsel_dosya"]');
+    var gorselDurum = form.querySelector("[data-gorsel-durum]");
+    function gorselOgeleri() { return Array.prototype.slice.call(gorselListe.querySelectorAll("[data-gorsel]")); }
+    function gorselYaz() {
+      var ogeler = gorselOgeleri();
+      alanYaz("ozet-gorsel", ogeler.length ? " · " + ogeler.length + " görsel" : "");
+      var oniz = form.querySelector('[data-alan="oniz-gorsel"]');
+      if (oniz) {
+        oniz.hidden = !ogeler.length;
+        if (ogeler.length) oniz.src = "/duyurular/gorsel/" + ogeler[0].getAttribute("data-gorsel");
+        else oniz.removeAttribute("src");
+      }
+      ogeler.forEach(function (li, i) {
+        li.querySelector("img").alt = (i + 1) + ". görsel";
+        Array.prototype.forEach.call(li.querySelectorAll("[data-gorsel-islem]"), function (d) {
+          var islem = d.getAttribute("data-gorsel-islem");
+          d.setAttribute("aria-label", (i + 1) + ". görseli " + { geri: "öne al", ileri: "sona al", cikar: "çıkar" }[islem]);
+          d.disabled = (islem === "geri" && i === 0) || (islem === "ileri" && i === ogeler.length - 1);
+        });
+      });
+    }
+    function gorselDugmeleri(li) {
+      var kutu = document.createElement("div");
+      kutu.className = "gorsel-islem";
+      [["geri", "←"], ["ileri", "→"], ["cikar", "Çıkar"]].forEach(function (x) {
+        var d = document.createElement("button");
+        d.type = "button";
+        d.setAttribute("data-gorsel-islem", x[0]);
+        d.textContent = x[1];
+        kutu.appendChild(d);
+      });
+      li.appendChild(kutu);
+    }
+    function gorselEkle(sha) {
+      if (gorselOgeleri().some(function (li) { return li.getAttribute("data-gorsel") === sha; })) return;
+      var li = document.createElement("li");
+      li.setAttribute("data-gorsel", sha);
+      var img = document.createElement("img");
+      img.src = "/duyurular/gorsel/" + sha;
+      var gizli = document.createElement("input");
+      gizli.type = "hidden"; gizli.name = "gorsel"; gizli.value = sha;
+      li.appendChild(img); li.appendChild(gizli);
+      gorselDugmeleri(li);
+      gorselListe.appendChild(li);
+    }
+    function kodla(tuval, tur, kalite) {
+      return new Promise(function (coz) { tuval.toBlob(coz, tur, kalite); });
+    }
+    function kucult(dosya) {
+      if (["image/png", "image/jpeg"].indexOf(dosya.type) < 0) {
+        return Promise.reject(new Error("Görsel PNG ya da JPEG olmalı. Sunum ya da PDF'i resim olarak kaydedip yükleyin."));
+      }
+      return createImageBitmap(dosya, { imageOrientation: "from-image" }).catch(function () {
+        throw new Error("Görsel dosyası okunamadı.");
+      }).then(function (resim) {
+        var oran = Math.min(1, GORSEL_EN / resim.width, GORSEL_BOY / resim.height);
+        var tuval = document.createElement("canvas");
+        tuval.width = Math.max(1, Math.round(resim.width * oran));
+        tuval.height = Math.max(1, Math.round(resim.height * oran));
+        var c = tuval.getContext("2d");
+        c.imageSmoothingQuality = "high";
+        c.drawImage(resim, 0, 0, tuval.width, tuval.height);
+        if (resim.close) resim.close();
+        function jpeg(kaliteler) {
+          return kodla(tuval, "image/jpeg", kaliteler[0]).then(function (b) {
+            if (b && b.size <= GORSEL_BAYT) return b;
+            if (kaliteler.length > 1) return jpeg(kaliteler.slice(1));
+            throw new Error("Görsel 1 MB'a küçültülemedi.");
+          });
+        }
+        if (dosya.type !== "image/png") return jpeg([0.88, 0.75, 0.6, 0.45]);
+        return kodla(tuval, "image/png").then(function (b) {
+          if (b && b.size <= GORSEL_BAYT) return b;
+          c.globalCompositeOperation = "destination-over"; // saydam yerler JPEG'de siyah olmasın
+          c.fillStyle = "#fff";
+          c.fillRect(0, 0, tuval.width, tuval.height);
+          return jpeg([0.88, 0.75, 0.6, 0.45]);
+        });
+      });
+    }
+    function gorselGonder(blob) {
+      var govde = new FormData();
+      govde.append("gorsel_dosya", blob, "gorsel"); // asıl dosya adı gönderilmez
+      return fetch("/api/duyuru-gorsel", { method: "POST", body: govde, credentials: "same-origin", cache: "no-store" })
+        .then(function (y) {
+          return y.json().catch(function () { return {}; }).then(function (v) {
+            if (!y.ok || !v.sha256) throw new Error(v.hata || "Görsel yüklenemedi.");
+            gorselEkle(v.sha256);
+          });
+        }, function () { throw new Error("Görsel yüklenemedi; sunucuya ulaşılamıyor."); });
+    }
+    if (gorselListe && gorselDosya && !gorselDosya.matches(":disabled") && window.createImageBitmap) {
+      gorselOgeleri().forEach(gorselDugmeleri);
+      gorselYaz();
+      gorselListe.addEventListener("click", function (olay) {
+        var d = olay.target.closest ? olay.target.closest("[data-gorsel-islem]") : null;
+        if (!d) return;
+        var li = d.closest("[data-gorsel]"), islem = d.getAttribute("data-gorsel-islem");
+        if (islem === "cikar") { li.parentNode.removeChild(li); gorselDosya.focus(); }
+        else if (islem === "geri" && li.previousElementSibling) gorselListe.insertBefore(li, li.previousElementSibling);
+        else if (islem === "ileri" && li.nextElementSibling) gorselListe.insertBefore(li.nextElementSibling, li);
+        gorselYaz();
+        if (islem !== "cikar" && !d.disabled) d.focus();
+      });
+      gorselDosya.addEventListener("change", function () {
+        var dosyalar = Array.prototype.slice.call(gorselDosya.files || []);
+        gorselDosya.value = ""; // dosyalar tek tek yüklenir; formla ikinci kez gitmesin
+        if (!dosyalar.length) return;
+        var enCok = parseInt(form.querySelector("[data-gorseller]").getAttribute("data-en-cok"), 10);
+        var hatalar = [];
+        gorselDosya.disabled = true;
+        if (videoSec) videoSec.disabled = true;
+        if (gonder) gonder.disabled = true; // yükleme bitmeden gönderilirse görsel eksik kalırdı
+        dosyalar.reduce(function (once, dosya, i) {
+          return once.then(function () {
+            if (gorselOgeleri().length >= enCok) { hatalar.push("En çok " + enCok + " görsel eklenebilir."); return null; }
+            gorselDurum.textContent = "Yükleniyor: " + (i + 1) + " / " + dosyalar.length;
+            return kucult(dosya).then(gorselGonder).catch(function (h) { hatalar.push(h.message); });
+          });
+        }, Promise.resolve()).then(function () {
+          gorselDosya.disabled = false;
+          if (videoSec) videoSec.disabled = false;
+          if (gonder) gonder.disabled = false;
+          gorselDurum.textContent = hatalar.filter(function (h, i) { return hatalar.indexOf(h) === i; }).join(" ");
+          gorselYaz();
+        });
+      });
+    }
+
+    // Video (0.29.0, kural 46): dosya formdan ayrı, ham gövdeyle yüklenir (dosya adı gönderilmez); formda yalnız özeti durur.
+    if (videoAlani && videoSec && !videoSec.matches(":disabled")) {
+      var videoKutu = videoAlani.querySelector("[data-video-kutu]");
+      var videoEkle = videoAlani.querySelector("[data-video-ekle]");
+      var videoIlerleme = videoAlani.querySelector("[data-video-ilerleme]");
+      var videoDurum = videoAlani.querySelector("[data-video-durum]");
+      var videoYukleme = null;
+      var videoVar = function () { return videoKutu.querySelector("[data-video]"); };
+      var videoYaz = function () {
+        videoEkle.hidden = !!videoVar();
+        alanYaz("ozet-video", videoVar() ? " · video" : "");
+      };
+      var videoDugmesi = function (metin, islev) {
+        var d = document.createElement("button");
+        d.type = "button";
+        d.textContent = metin;
+        d.addEventListener("click", islev);
+        return d;
+      };
+      var videoCikar = function () {
+        videoKutu.textContent = "";
+        videoDurum.textContent = "";
+        videoYaz();
+        videoSec.focus();
+      };
+      var videoKoy = function (v) {
+        var kutu = document.createElement("div");
+        kutu.className = "video-secili";
+        kutu.setAttribute("data-video", v.sha256);
+        var oynatici = document.createElement("video");
+        oynatici.controls = true;
+        oynatici.preload = "metadata";
+        oynatici.src = "/duyurular/video/" + v.sha256;
+        var bilgi = document.createElement("p");
+        bilgi.className = "not";
+        bilgi.textContent = "Süre " + v.sure + " · " + Math.max(1, Math.round(v.boyut / 1048576)) + " MB";
+        var gizli = document.createElement("input");
+        gizli.type = "hidden"; gizli.name = "video"; gizli.value = v.sha256;
+        [oynatici, bilgi, gizli, videoDugmesi("Videoyu çıkar", videoCikar)].forEach(function (o) { kutu.appendChild(o); });
+        videoKutu.textContent = "";
+        videoKutu.appendChild(kutu);
+      };
+      var videoBitti = function (ileti) {
+        videoYukleme = null;
+        videoIlerleme.hidden = true;
+        videoSec.disabled = false;
+        if (gorselDosya) gorselDosya.disabled = false;
+        if (gonder) gonder.disabled = false;
+        videoDurum.textContent = ileti;
+        videoYaz();
+      };
+      if (videoVar()) videoVar().appendChild(videoDugmesi("Videoyu çıkar", videoCikar));
+      videoYaz();
+      videoSec.addEventListener("change", function () {
+        var dosya = (videoSec.files || [])[0];
+        if (!dosya || videoYukleme) return;
+        var enCokMb = parseInt(videoAlani.getAttribute("data-en-cok-mb"), 10);
+        videoDurum.textContent = "";
+        if (gorselListe && gorselOgeleri().length) {
+          videoSec.value = "";
+          videoDurum.textContent = "Görselle video birlikte kullanılmaz; önce görselleri çıkarın.";
+          return;
+        }
+        if (dosya.size > enCokMb * 1048576) {
+          videoSec.value = "";
+          videoDurum.textContent = "Video en çok " + enCokMb + " MB olabilir.";
+          return;
+        }
+        var x = videoYukleme = new XMLHttpRequest(); // fetch yükleme ilerlemesini bildirmez
+        x.open("POST", "/api/duyuru-video");
+        x.setRequestHeader("Content-Type", "application/octet-stream");
+        x.upload.addEventListener("progress", function (o) {
+          if (!o.lengthComputable) return;
+          var yuzde = Math.floor(o.loaded * 100 / o.total);
+          videoIlerleme.value = yuzde;
+          if (yuzde === 100) videoDurum.textContent = "Video denetleniyor…";
+        });
+        x.addEventListener("load", function () {
+          var v = {};
+          try { v = JSON.parse(x.responseText); } catch (h) { v = {}; }
+          if (x.status !== 200 || !v.sha256) { videoBitti(v.hata || "Video yüklenemedi."); return; }
+          videoKoy(v);
+          videoBitti("Video eklendi.");
+        });
+        x.addEventListener("error", function () { videoBitti("Video yüklenemedi; sunucuya ulaşılamıyor."); });
+        videoIlerleme.value = 0;
+        videoIlerleme.hidden = false;
+        videoDurum.textContent = "Video yükleniyor…";
+        videoSec.disabled = true;
+        if (gorselDosya) gorselDosya.disabled = true;
+        if (gonder) gonder.disabled = true; // yükleme bitmeden gönderilirse video eksik kalırdı
+        x.send(dosya);
+        videoSec.value = "";
+      });
+    }
+
     // Hızlı süre düğmeleri (yalnız JS ile görünür).
     var sureAlani = form.querySelector('input[name="sure_dk"]');
     var hizliSure = form.querySelector("[data-hizli-sure]");

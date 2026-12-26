@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 JSON_SINIRI = 4 * 1024 * 1024
 PAKET_SINIRI = 16 * 1024 * 1024
 LOGO_SINIRI = 256 * 1024
+GORSEL_SINIRI = 1024 * 1024  # duyuru görseli (0.29.0; tahta_ajan.gorsel.BOYUT_EN_COK ile aynı)
 
 
 class BaglantiHatasi(Exception):
@@ -77,12 +78,58 @@ class Istemci:
             raise ParmakIziHatasi("Sunucu sertifikası kayıtlı parmak iziyle uyuşmuyor.")
         return baglanti
 
-    def istek(self, yontem: str, yol: str, govde=None, zaman_asimi: float = 15, ham: bool = False):
-        """(durum kodu, veri, başlıklar) döndürür. ham=True ise veri bayttır."""
-        basliklar = {"Accept": "application/json", "User-Agent": "tahta-ajan"}
+    def _kimlik_basliklari(self) -> dict:
+        basliklar = {"User-Agent": "tahta-ajan"}
         if self.tahta_id is not None:
             basliklar["X-Tahta-Id"] = str(self.tahta_id)
             basliklar["X-Tahta-Anahtar"] = self.anahtar
+        return basliklar
+
+    def indir(self, yol: str, dosya, boyut: int, devam=lambda: True, zaman_asimi: float = 30) -> int:
+        """Büyük dosyayı (duyuru videosu) belleğe almadan `dosya`nın sonuna yazar; HTTP kodunu döndürür.
+
+        Dosyada duran baytlar yeniden istenmez (`Range`); sunucu aralığı tanımazsa baştan yazılır. `boyut`tan fazlası
+        kabul edilmez. `devam()` yanlış dönünce durur: yazılan kısım kalır, sonraki çağrı oradan sürer."""
+        bas = dosya.tell()
+        basliklar = self._kimlik_basliklari()
+        if bas:
+            basliklar["Range"] = f"bytes={bas}-"
+        baglanti = None
+        try:
+            baglanti = self._baglan(zaman_asimi)
+            baglanti.request("GET", yol, headers=basliklar)
+            yanit = baglanti.getresponse()
+            if yanit.status not in (200, 206):
+                return yanit.status
+            if yanit.status == 200 or not (yanit.getheader("Content-Range") or "").startswith(f"bytes {bas}-"):
+                if yanit.status == 206:
+                    raise BaglantiHatasi("Sunucu istenen aralığı göndermedi.")
+                dosya.seek(0)
+                dosya.truncate()
+                bas = 0
+            while devam():
+                parca = yanit.read(256 * 1024)
+                if not parca:
+                    break
+                bas += len(parca)
+                if bas > boyut:
+                    raise BaglantiHatasi("Sunucu yanıtı izin verilen boyutu aşıyor.")
+                dosya.write(parca)
+            return yanit.status
+        except BaglantiHatasi:
+            raise
+        except (http.client.HTTPException, ssl.SSLError, OSError) as hata:
+            raise BaglantiHatasi(f"{type(hata).__name__}: {hata}") from hata
+        finally:
+            if baglanti is not None:
+                try:
+                    baglanti.close()
+                except OSError:
+                    pass
+
+    def istek(self, yontem: str, yol: str, govde=None, zaman_asimi: float = 15, ham: bool = False):
+        """(durum kodu, veri, başlıklar) döndürür. ham=True ise veri bayttır."""
+        basliklar = {"Accept": "application/json", **self._kimlik_basliklari()}
         veri = None
         if govde is not None:
             veri = json.dumps(govde, ensure_ascii=False).encode("utf-8")
@@ -95,6 +142,8 @@ class Istemci:
             sinir = PAKET_SINIRI if ham and yol == "/ajan/paket" else JSON_SINIRI
             if ham and yol == "/ajan/logo":
                 sinir = LOGO_SINIRI
+            if ham and yol.startswith("/ajan/gorsel/"):
+                sinir = GORSEL_SINIRI
             icerik = _yanit_oku(yanit, sinir)
             yanit_basliklari = {k.lower(): v for k, v in yanit.getheaders()}
             if ham:

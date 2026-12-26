@@ -12,8 +12,9 @@ from datetime import datetime, timedelta
 
 from tahta_ajan import bicim as bicim_mod
 
-from . import acil, vt, zamanlama
+from . import acil, gorsel, vt, zamanlama
 from . import hedef as hedef_mod
+from . import video as video_mod
 from .komut import komut_ekle
 
 KACIRMA_GERIYE_GUN = 7
@@ -51,6 +52,9 @@ def duyuru_yayimla(
     kip: str = "tam",
     kalis_sn: int = 0,
     bicim: bool = False,
+    gorseller=(),
+    gorsel_sn: int = gorsel.DONUS_VARSAYILAN,
+    video: str = "",
 ) -> tuple[int | None, list[int]]:
     """Yayın satırını yazar, hedefi çözer, her tahtaya 'duyuru' komutu ekler.
 
@@ -65,6 +69,13 @@ def duyuru_yayimla(
     tahtalar `duyuru_tahta`'ya yazılır); tam ekran komutu yalnız `an + sure_sn`'ye kadar geçerlidir (kilitli tahta onu
     göstermez). bicim=True metnin işaret taşıdığını söyler; `duyuru_bicim` bildirmeyen ajana işaretsiz metin gider.
     Sınav duyurusu (komut_metni) biçimli DEĞİLDİR: maskeli adlardaki yıldızlar işaret sayılmasın.
+
+    0.29.0 (kural 45): gorseller görsel özetleridir (sırayla). Silinmiş görsel atlanır, duyuru yazısıyla çıkar. Komuta
+    yalnız özet listesi ve dönüş süresi, yalnız `duyuru_gorsel` bildiren ajana girer; görselli yayında hedef tahtalar
+    tam ekranda da `duyuru_tahta`'ya yazılır (`gorsel.tahta_gorebilir`).
+
+    Kural 46: video tek özettir ve yalnız tam ekran yayındadır. `sure_sn` videonun BAŞLAYABİLECEĞİ süredir; başlayan
+    video sonuna dek oynadığı için yayının bitişi video süresi kadar uzar (panelden durdurulabilsin).
     """
     simdi = vt.simdi() if simdi is None else int(simdi)
     duran = kip == "duran"
@@ -73,12 +84,17 @@ def duyuru_yayimla(
     bitis = int(an) + int(kalis_sn) if duran else tam_bitis
     if bitis <= simdi:
         raise ValueError("Yayının süresi geçmiş.")
+    vid = video_mod.bilgisi(b, video) if video and not duran else None
+    if vid:
+        bitis += vid["sure_sn"] + video_mod.YAYIN_PAYI_SN
     tahtalar = hedef_mod.coz(b, hedef)
     ozet = hedef_mod.ozet(b, hedef)
+    gorseller = gorsel.var_olanlar(b, gorseller)[: gorsel.EN_COK]
     imlec = b.execute(
         f"INSERT {'OR IGNORE ' if plan_id else ''}INTO duyuru "
         "(baslik, metin, sure_sn, kapatilabilir, hedef, olusturan, olusturma, plan_id, an, bitis, durum, "
-        "hedef_json, tahta_sayisi, sinav_id, kip, kalis_sn, bicim) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "hedef_json, tahta_sayisi, sinav_id, kip, kalis_sn, bicim, gorsel_sn, video) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             baslik,
             metin,
@@ -97,11 +113,15 @@ def duyuru_yayimla(
             "duran" if duran else "tam",
             int(kalis_sn) if duran else 0,
             int(bicim),
+            int(gorsel_sn),
+            vid["sha256"] if vid else "",
         ),
     )
     if imlec.rowcount == 0:
         return None, []
     duyuru_id = imlec.lastrowid
+    if gorseller:
+        gorsel.bagla(b, "duyuru", duyuru_id, gorseller)
     veri = {
         "duyuru_id": duyuru_id,
         "baslik": baslik,
@@ -112,7 +132,7 @@ def duyuru_yayimla(
     }
     duz_metin = bicim_mod.duz(metin) if bicim else None
     for t in tahtalar:
-        if duran:
+        if duran or gorseller or vid:
             b.execute("INSERT OR IGNORE INTO duyuru_tahta (duyuru_id, tahta_id) VALUES (?, ?)", (duyuru_id, t["id"]))
         if tam_bitis <= simdi:
             continue  # duran yayının tam ekran süresi geçti (geç işlenen plan): yalnız kilit ekranında durur
@@ -124,9 +144,17 @@ def duyuru_yayimla(
             tahta_veri["metin"] = duz_metin
         if duran and DURAN_YETENEGI in yetenek:
             tahta_veri["duran"] = True
+        if gorseller and gorsel.YETENEK in yetenek:
+            tahta_veri.update(gorseller=gorseller, gorsel_sn=int(gorsel_sn))
+        if vid and video_mod.YETENEK in yetenek:
+            tahta_veri["video"] = vid
         komut_ekle(b, t["id"], "duyuru", tahta_veri, olusturan, omur=tam_bitis - simdi, duyuru_id=duyuru_id, simdi=simdi)
     islem = "Zamanlanmış duyuru" if plan_id else "Duyuru"
     ayrinti = f"{len(tahtalar)} tahta: {ozet}" if tahtalar else f"Hedefsiz (şu an hiçbir tahtaya ulaşmıyor): {ozet}"
+    if gorseller:
+        ayrinti = f"{len(gorseller)} görsel · {ayrinti}"
+    if vid:
+        ayrinti = f"video ({video_mod.sure_yaz(vid['sure_sn'])}) · {ayrinti}"
     if duran:
         ayrinti = f"kilit ekranında {zamanlama.an_yaz(bitis)}'e dek · {ayrinti}"
     if kayit_ayrintisi:
@@ -138,8 +166,8 @@ def duyuru_yayimla(
 def kacirildi_yaz(b, plan, an: int, simdi: int) -> None:
     imlec = b.execute(
         "INSERT OR IGNORE INTO duyuru (baslik, metin, sure_sn, kapatilabilir, hedef, olusturan, olusturma, "
-        "plan_id, an, bitis, durum, hedef_json, tahta_sayisi) VALUES (?, ?, ?, ?, ?, 'sistem', ?, ?, ?, ?, "
-        "'kacirildi', ?, 0)",
+        "plan_id, an, bitis, durum, hedef_json, tahta_sayisi, kip, kalis_sn, bicim, gorsel_sn, video) "
+        "VALUES (?, ?, ?, ?, ?, 'sistem', ?, ?, ?, ?, 'kacirildi', ?, 0, ?, ?, ?, ?, ?)",
         (
             plan["baslik"],
             plan["metin"],
@@ -151,9 +179,16 @@ def kacirildi_yaz(b, plan, an: int, simdi: int) -> None:
             an,
             an + _kalis(plan),
             plan["hedef_json"],
+            # "Yeniden gönder" planın aynısını yayımlasın.
+            plan["kip"],
+            plan["kalis_sn"],
+            plan["bicim"],
+            plan["gorsel_sn"],
+            plan["video"],
         ),
     )
     if imlec.rowcount:
+        gorsel.bagla(b, "duyuru", imlec.lastrowid, gorsel.listesi(b, "plan", plan["id"]))
         vt.kayit_dus(
             b,
             "sistem",
@@ -210,6 +245,9 @@ def planlari_isle(b, simdi_yerel: datetime) -> tuple[int, set[int]]:
                     kip=plan["kip"],
                     kalis_sn=plan["kalis_sn"],
                     bicim=bool(plan["bicim"]),
+                    gorseller=gorsel.listesi(b, "plan", plan["id"]),
+                    gorsel_sn=plan["gorsel_sn"],
+                    video=plan["video"],
                 )
                 if duyuru_id:
                     yayin += 1
@@ -266,20 +304,26 @@ def yayin_durdur(b, duyuru_id: int, kullanici_ad: str, simdi: int | None = None)
     return sorted(uyandir)
 
 
-def duran_gorunumu(b, tahta_id: int, simdi: int) -> list[dict]:
+def duran_gorunumu(b, tahta_id: int, simdi: int, gorselli: bool = False) -> list[dict]:
     """`ayar.duran_duyurular` (0.25.0, kural 42): o tahtanın şu an yayında olan duran duyuruları, en yenisi önde,
-    en çok DURAN_EN_COK. Durum tabanlıdır: durdurulan ya da süresi dolan yayın sonraki yanıtta listeden düşer."""
-    return [
-        {"id": s["id"], "baslik": s["baslik"][: zamanlama.DURAN_BASLIK_EN_UZUN],
-         "metin": s["metin"] if s["bicim"] else bicim_mod.kacir(s["metin"]),
-         "kalan_sn": s["bitis"] - simdi}
-        for s in b.execute(
-            "SELECT d.id, d.baslik, d.metin, d.bicim, d.bitis FROM duyuru d JOIN duyuru_tahta dt ON dt.duyuru_id = d.id "
-            "WHERE dt.tahta_id = ? AND d.kip = 'duran' AND d.durum = 'gonderildi' AND d.an <= ? AND d.bitis > ? "
-            "ORDER BY d.an DESC, d.id DESC LIMIT ?",
-            (tahta_id, simdi, simdi, DURAN_EN_COK),
-        )
-    ]  # fmt: skip
+    en çok DURAN_EN_COK. Durum tabanlıdır: durdurulan ya da süresi dolan yayın sonraki yanıtta listeden düşer.
+    gorselli (0.29.0): ajan `duyuru_gorsel` bildirdiyse görselli öğe özet listesini ve dönüş süresini de taşır."""
+    sonuc = []
+    for s in b.execute(
+        "SELECT d.id, d.baslik, d.metin, d.bicim, d.bitis, d.gorsel_sn FROM duyuru d "
+        "JOIN duyuru_tahta dt ON dt.duyuru_id = d.id "
+        "WHERE dt.tahta_id = ? AND d.kip = 'duran' AND d.durum = 'gonderildi' AND d.an <= ? AND d.bitis > ? "
+        "ORDER BY d.an DESC, d.id DESC LIMIT ?",
+        (tahta_id, simdi, simdi, DURAN_EN_COK),
+    ).fetchall():
+        oge = {"id": s["id"], "baslik": s["baslik"][: zamanlama.DURAN_BASLIK_EN_UZUN],
+               "metin": s["metin"] if s["bicim"] else bicim_mod.kacir(s["metin"]),
+               "kalan_sn": s["bitis"] - simdi}  # fmt: skip
+        gorseller = gorsel.listesi(b, "duyuru", s["id"]) if gorselli else []
+        if gorseller:
+            oge.update(gorseller=gorseller, gorsel_sn=s["gorsel_sn"])
+        sonuc.append(oge)
+    return sonuc
 
 
 def teslimler(b, duyuru_idler) -> dict[int, tuple[int, int]]:

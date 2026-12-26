@@ -32,12 +32,14 @@ from . import (
     envanter,
     etap_guncelleme,
     faaliyet,
+    gorsel,
     gun_programi,
     otomatik_giris,
     sayac,
     sistem,
     tani,
     usb_anahtar,
+    video,
 )
 from .baglanti import BaglantiHatasi, Istemci
 from .yoklama import sayfa_sayisi, sonraki_durum
@@ -53,6 +55,7 @@ YETENEKLER = [
     "acil", "duyuru_id", "program_kilidi", "sinav", "yoklama", "adres_listesi", "envanter", "ariza", "temizlik",
     "dugme", "acilis_kilidi", "usb_anahtar", "gun_programi", "yoklama_gec", "otomatik_giris", "etap_guncelleme",
     "gun_programi_ogretmen", "duyuru_bicim", "duran_duyuru", "sayac", "faaliyet", "faaliyet_ders",
+    "duyuru_gorsel", "duyuru_video",
 ]  # fmt: skip
 # Otomatik giriş (0.22.0, kural 39): sunucu `ayar.otomatik_giris = {"hesap": "ogretmen" | None}` gönderir; alan yoksa
 # tahtadaki ayara dokunulmaz. İstek değişince hemen, değişmese de en geç bu kadar saniyede bir yeniden uygulanır
@@ -88,6 +91,8 @@ DUGME_OLAYLARI = {
     "yeniden_baslat": "Tahtadan yeniden başlatıldı",
 }
 DUGME_GUC_GECIKME_SN = 3  # olay sunucuya gitsin diye kapatma/yeniden başlatma bu kadar sonra uygulanır
+VIDEO_YENIDEN_SN = 15  # kesilen video indirmesi bu kadar sonra kaldığı yerden sürer (0.29.0)
+GORSEL_YENIDEN_SN = 60  # inmeyen duyuru görseli bu kadar sonra yeniden denenir (0.29.0)
 ILETI_DUGME_AYAR = "Bu işlem tahtadan yapılamıyor (okul ayarı)."
 ILETI_DUGME_KOD_YOK = "Kilit kodu belirlenmemiş; tahta yalnız panelden kilitlenir."
 ILETI_DUGME_SINAV = "Sınav sürüyor; işlem yapılamaz."
@@ -209,6 +214,18 @@ class Servis:
         # (ayar.duran_duyurular). Yalnız bellekte; durum.json'a, günlüğe, tanılamaya yazılmaz. Öğe:
         # {"id","baslik","metin","bitis"} (bitis: time.monotonic(); sunucuya ulaşılamasa da süresinde kalkar).
         self.duran = []
+        # Duyuru görselleri (0.29.0, kural 45): diskteki depoda duran özetler. İndirme ayrı iş parçacığındadır
+        # (`_gorsel_denetle`, bekçiden); uzun beklemeyi, kilidi ve komutları bekletmez.
+        self.gorsel_hazir: set[str] = gorsel.mevcut()
+        self._gorsel_is = None  # süren indirme iş parçacığı
+        self._gorsel_hatali: dict[str, float] = {}  # özet -> yeniden denenebileceği an (monotonic)
+        self._gorsel_ayar_geldi = False  # ilk sunucu yanıtından önce depo boşaltılmaz (açılışta yeniden inmesin)
+        # Duyuru videosu (0.29.0, kural 46): `ayar.videolar` (özet -> boyut) diskte durması gerekenlerdir.
+        self.videolar: dict[str, int] = {}
+        self.video_hazir: set[str] = video.mevcut()
+        self._video_is = None
+        self._video_hatali: dict[str, float] = {}
+        self._video_ayar_geldi = False
         # Faaliyet bildirimi (0.27.0, kural 44): sunucunun ders başında verdiği DURUM (ayar.faaliyet). Yalnız bellekte;
         # durum.json'a, günlüğe, tanılamaya yazılmaz. Öğe: faaliyet.coz() çıktısı + "bitis" (time.monotonic()).
         self.faaliyet = []
@@ -1723,7 +1740,10 @@ class Servis:
         with self.kilit:
             duyuru = self.duyuru
             if duyuru and duyuru["bitis"] <= time.time():
-                self.duyuru = duyuru = None
+                self._duyuru_dolmasi()
+                duyuru = self.duyuru
+            if duyuru and duyuru.get("video") and (duyuru["video_durum"] != "oynuyor" or self.kilitli):
+                duyuru = None  # inmeyi ya da uygun anı bekliyor: ekranda bir şey görünmez; kilitli tahtada oynatılmaz
             acil = self.acil
             if acil and acil["bitis"] <= time.time():
                 self.acil = acil = None
@@ -1745,6 +1765,9 @@ class Servis:
                         "kapatilabilir": duyuru["kapatilabilir"],
                         # 0.25.0: metin biçim işaretleri taşır (tahta_ajan.bicim); yoksa düz metin.
                         "bicim": bool(duyuru.get("bicim")),
+                        "id": duyuru.get("id"),
+                        **self._gorsel_gorunumu(duyuru),
+                        **self._video_gorunumu(duyuru),
                     }
                     if duyuru
                     else None
@@ -1835,7 +1858,8 @@ class Servis:
     def _duran_gorunumu(self) -> list[dict]:
         """Ekrana giden duran duyurular (kopya): süresi dolan atlanır; kalan süre saniye."""
         simdi = time.monotonic()
-        return [{"id": d["id"], "baslik": d["baslik"], "metin": d["metin"], "kalan": int(d["bitis"] - simdi)}
+        return [{"id": d["id"], "baslik": d["baslik"], "metin": d["metin"], "kalan": int(d["bitis"] - simdi),
+                 **self._gorsel_gorunumu(d)}
                 for d in self.duran if d["bitis"] > simdi]  # fmt: skip
 
     def _duran_isle(self, ham) -> bool:
@@ -1844,11 +1868,239 @@ class Servis:
         Kalan süre her yanıtta yenilenir; görünen içerik (kimlik, başlık, metin, sıra) değişmedikçe yayın yapılmaz."""
         liste = duran_duyuru.coz(ham)
         simdi = time.monotonic()
+
+        def icerik(ogeler):
+            return [(d["id"], d["baslik"], d["metin"], d["gorseller"], d["gorsel_sn"]) for d in ogeler]
+
         with self.kilit:
-            onceki = [(d["id"], d["baslik"], d["metin"]) for d in self.duran if d["bitis"] > simdi]
-            self.duran = [{"id": d["id"], "baslik": d["baslik"], "metin": d["metin"], "bitis": simdi + d["kalan_sn"]}
-                          for d in liste]  # fmt: skip
-            return onceki != [(d["id"], d["baslik"], d["metin"]) for d in self.duran]
+            onceki = icerik(d for d in self.duran if d["bitis"] > simdi)
+            self.duran = [{"id": d["id"], "baslik": d["baslik"], "metin": d["metin"], "bitis": simdi + d["kalan_sn"],
+                           "gorseller": d["gorseller"], "gorsel_sn": d["gorsel_sn"]} for d in liste]  # fmt: skip
+            self._gorsel_ayar_geldi = True
+            return onceki != icerik(self.duran)
+
+    # ---- duyuru görselleri (0.29.0, kural 45) -----------------------------------------------
+    def _gorsel_gorunumu(self, duyuru: dict) -> dict:
+        """Ekrana giden görsel alanları: yalnız İNMİŞ görsellerin özetleri (baytlar istenince gider). Görselsiz
+        duyuruda alan yoktur."""
+        if not duyuru.get("gorseller"):
+            return {}
+        return {
+            "gorselli": True,
+            "gorseller": [g for g in duyuru["gorseller"] if g in self.gorsel_hazir],
+            "gorsel_sn": duyuru["gorsel_sn"],
+        }
+
+    def _gorsel_istenenler(self) -> list[str]:
+        """Süren duyuruların görselleri; önce tam ekrandaki, sonra kilit ekranındakiler (en yenisi önde)."""
+        with self.kilit:
+            ogeler = [self.duyuru] if self.duyuru and self.duyuru["bitis"] > time.time() else []
+            ogeler += [d for d in self.duran if d["bitis"] > time.monotonic()]
+            return list(dict.fromkeys(g for d in ogeler for g in d.get("gorseller") or []))
+
+    def _gorsel_denetle(self):
+        """Bekçiden saniyede bir: gerekmeyen dosyayı siler, eksik varsa indirme iş parçacığını başlatır."""
+        istenen = self._gorsel_istenenler()
+        with self.kilit:
+            fazla = self.gorsel_hazir - set(istenen) if self._gorsel_ayar_geldi else set()
+            self.gorsel_hazir -= fazla
+            suruyor = self._gorsel_is is not None and self._gorsel_is.is_alive()
+        gorsel.sil(fazla)
+        simdi = time.monotonic()
+        with self.kilit:  # indirme iş parçacığı da yazar
+            self._gorsel_hatali = {g: an for g, an in self._gorsel_hatali.items() if g in istenen}
+            eksik = [g for g in istenen if g not in self.gorsel_hazir and self._gorsel_hatali.get(g, 0) <= simdi]
+        if eksik and not suruyor and self.istemci is not None and self.kayitli() and not self.cevrimdisi():
+            self._gorsel_is = threading.Thread(target=self._gorselleri_indir, args=(eksik,), daemon=True)
+            self._gorsel_is.start()
+
+    def _gorselleri_indir(self, eksik: list[str]):
+        """Görselleri sırayla indirir; her biri inince ekran yenilenir. Hatalı görsel GORSEL_YENIDEN_SN sonra denenir."""
+        for sha in eksik:
+            if self.dur.is_set():
+                return
+            if sha not in self._gorsel_istenenler():
+                continue  # indirme sürerken duyuru durduruldu
+            try:
+                tamam = self._gorsel_indir(sha)
+            except Exception:
+                gunluk.exception("Duyuru görseli indirilemedi")
+                tamam = False
+            if not tamam:
+                with self.kilit:
+                    self._gorsel_hatali[sha] = time.monotonic() + GORSEL_YENIDEN_SN
+                continue
+            with self.kilit:
+                self.gorsel_hazir.add(sha)
+            self.yayinla()
+
+    def _gorsel_indir(self, sha: str) -> bool:
+        istemci = self.istemci
+        if istemci is None:
+            return False
+        try:
+            kod, veri, _ = istemci.istek("GET", f"/ajan/gorsel/{sha}", zaman_asimi=30, ham=True)
+        except BaglantiHatasi as hata:
+            gunluk.warning("Duyuru görseli indirilemedi: %s", hata)
+            return False
+        if kod != 200 or not gorsel.gecerli(veri, sha):
+            gunluk.warning("Duyuru görseli kabul edilmedi (HTTP %s, %s bayt).", kod, len(veri or b""))
+            return False
+        if gorsel.toplam() + len(veri) > gorsel.TOPLAM_EN_COK:
+            gunluk.warning("Duyuru görseli saklanmadı: tahtadaki görsel payı dolu.")
+            return False
+        try:
+            gorsel.yaz(sha, bytes(veri))
+        except OSError as hata:
+            gunluk.warning("Duyuru görseli yazılamadı: %s", type(hata).__name__)
+            return False
+        return True
+
+    def _gorsel_gonder(self, no: int, sha):
+        """Ekran yardımcısının istediği görseli yollar; yalnız süren bir duyurunun görseli. Bulunamazsa `veri` None."""
+        if not gorsel.ozet_mi(sha):
+            return
+        veri = gorsel.oku(sha) if sha in self._gorsel_istenenler() else None
+        with self.kilit:
+            if veri is None:
+                self.gorsel_hazir.discard(sha)  # bozulmuş dosya yeniden inecek
+            hedef = self.ekranlar.get(no)
+        if hedef:
+            hedef["gonder"]({"tur": "gorsel", "sha256": sha,
+                             "veri": base64.b64encode(veri).decode("ascii") if veri else None})  # fmt: skip
+
+    # ---- duyuru videosu (0.29.0, kural 46) --------------------------------------------------
+    @staticmethod
+    def _video_gorunumu(duyuru: dict) -> dict:
+        """Ekrana giden video: dosyanın yolu, süresi ve oynatacak oturumun kullanıcı kimliği. Videosuz duyuruda alan yok."""
+        v = duyuru.get("video")
+        if not v:
+            return {}
+        return {"video": {"yol": str(video.yol(v["sha256"])), "sure_sn": v["sure_sn"], "uid": duyuru.get("uid")}}
+
+    def _video_sonucla(self, kod: str):
+        """Süren videolu duyuruyu bitirir ve ertelenmiş komut sonucunu yazar (çağıran kilidi tutar). Video
+        oynatılamadıysa ve duyurunun yazısı varsa, kalan sürede yazı gösterilir."""
+        d = self.duyuru
+        if not d or not d.get("video"):
+            return
+        self.sonuclar.append({"komut_id": d["komut_id"], "basarili": kod not in video.BASARISIZ, "cikti": video.SONUC[kod]})
+        if kod in video.BASARISIZ and d["metin"].strip() and d["pencere"] > time.time() + 5 and not self.kilitli:
+            d.update(video=None, bitis=d["pencere"])
+        else:
+            self.duyuru = None
+
+    def _duyuru_dolmasi(self):
+        """Süresi dolan duyuruyu kaldırır (çağıran kilidi tutar)."""
+        d = self.duyuru
+        if d.get("video"):
+            if d["video_durum"] == "oynuyor":
+                self._video_sonucla("oynatildi")  # ekran yardımcısı bitişi bildirmedi; süre doldu
+            else:
+                self._video_sonucla("uygun_degil" if d["video"]["sha256"] in self.video_hazir else "inmedi")
+        self.duyuru = None
+
+    def _video_uygun(self) -> bool:
+        """Video şimdi başlayabilir mi (çağıran kilidi tutar)? Üst öncelikli bir sayfa açıkken beklenir."""
+        return (
+            any(e["bilgi"].get("arayuz") not in GORUNMEZ_ARAYUZ for e in self.ekranlar.values())
+            and self.acil is None and self._sinav_aktif() is None and self.yoklama is None and self.kapatma is None
+            and self.temizlik is None and self.guc_bekleyen is None and self._deneme_gorunumu() is None
+        )  # fmt: skip
+
+    def _video_denetle(self) -> bool:
+        """Bekçiden saniyede bir: videolu duyuruyu ilerletir, dosyaları sunucunun listesine uydurur, eksikse indirme iş
+        parçacığını başlatır. Ekranda görünen değiştiyse True."""
+        degisti = False
+        etkin_uid = None
+        with self.kilit:
+            d = self.duyuru
+            basla = bool(d and d.get("video") and d["video_durum"] == "bekliyor" and not self.kilitli
+                         and d["bitis"] > time.time() and d["video"]["sha256"] in self.video_hazir and self._video_uygun())
+        if basla:
+            etkin_uid = sistem.etkin_oturum_uid()  # dış komut: kilit dışında
+        with self.kilit:
+            if d is not None and d is self.duyuru and d.get("video"):
+                if d["bitis"] <= time.time():
+                    self._duyuru_dolmasi()
+                    degisti = True
+                elif self.kilitli:
+                    self._video_sonucla("kilitli" if d["video_durum"] == "bekliyor" else "kesildi")
+                    degisti = True
+                elif basla:
+                    d.update(video_durum="oynuyor", uid=etkin_uid,
+                             bitis=time.time() + d["video"]["sure_sn"] + video.BITIS_PAYI_SN)  # fmt: skip
+                    degisti = True
+        self._video_dosyalari()
+        return degisti
+
+    def _video_istenenler(self) -> dict[str, int]:
+        with self.kilit:
+            istenen = dict(self.videolar)
+            d = self.duyuru
+            if d and d.get("video"):
+                istenen = {d["video"]["sha256"]: d["video"]["boyut"], **istenen}  # önce ekranda beklenen
+            return istenen
+
+    def _video_dosyalari(self):
+        istenen = self._video_istenenler()
+        with self.kilit:
+            suruyor = self._video_is is not None and self._video_is.is_alive()
+            fazla = self.video_hazir - set(istenen) if self._video_ayar_geldi else set()
+            self.video_hazir -= fazla
+            ayikla = self._video_ayar_geldi and not suruyor
+            simdi = time.monotonic()
+            self._video_hatali = {s: an for s, an in self._video_hatali.items() if s in istenen}
+            eksik = [s for s in istenen if s not in self.video_hazir and self._video_hatali.get(s, 0) <= simdi]
+        if ayikla:
+            video.ayikla(istenen)
+        if eksik and not suruyor and self.istemci is not None and self.kayitli() and not self.cevrimdisi():
+            self._video_is = threading.Thread(target=self._videolari_indir, args=(eksik,), daemon=True)
+            self._video_is.start()
+
+    def _videolari_indir(self, eksik: list[str]):
+        for sha in eksik:
+            boyut = self._video_istenenler().get(sha)
+            if boyut is None or self.dur.is_set():
+                continue
+            try:
+                tamam = self._video_indir(sha, boyut)
+            except Exception as hata:
+                gunluk.warning("Duyuru videosu indirilemedi: %s", type(hata).__name__)
+                tamam = False
+            with self.kilit:
+                if tamam:
+                    self.video_hazir.add(sha)
+                else:
+                    self._video_hatali[sha] = time.monotonic() + VIDEO_YENIDEN_SN
+
+    def _video_indir(self, sha: str, boyut: int) -> bool:
+        """Tek videoyu indirir; kesilirse yarım dosya kalır ve sonraki denemede oradan sürer."""
+        istemci = self.istemci
+        if istemci is None:
+            return False
+        if not video.yer_var_mi(sha, boyut):
+            gunluk.warning("Duyuru videosu indirilmedi: tahtanın diskinde yer yok.")
+            return False
+        with video.yarim_ac(sha) as dosya:
+            if dosya.tell() > boyut:
+                dosya.seek(0)
+                dosya.truncate()
+            if dosya.tell() < boyut:
+                try:
+                    kod = istemci.indir(f"/ajan/video/{sha}", dosya, boyut,
+                                        lambda: not self.dur.is_set() and sha in self._video_istenenler())  # fmt: skip
+                except BaglantiHatasi as hata:
+                    gunluk.warning("Duyuru videosu yarım kaldı: %s", hata)
+                    return False
+                if kod not in (200, 206):
+                    gunluk.warning("Duyuru videosu kabul edilmedi (HTTP %s).", kod)
+                    return False
+            dosya.flush()
+            os.fsync(dosya.fileno())
+            if dosya.tell() < boyut:
+                return False
+        return video.tamamla(sha, boyut)
 
     # ---- faaliyet bildirimi (0.27.0, kural 44) ----------------------------------------------
     def _faaliyet_gorunumu(self) -> list[dict]:
@@ -2204,6 +2456,8 @@ class Servis:
             "kapatma_bekliyor": self.kapatma is not None,
             "temizlik_bekliyor": self.temizlik is not None or self._temizlik_suruyor,
             "yetenekler": list(YETENEKLER),
+            # Kural 46: duyuru videosunu oynatacak program ("vlc" | "mpv" | ""); panel oynatamayacak tahtayı sayar.
+            "video_oynatici": next((ad for ad, _ in video.oynaticilar()), ""),
             "acil_id": acil_id,
             "sinav": self._sinav_durumu(),  # {kimlik, evre, yerel_kapali} | None — ad ve liste yok
             "yoklama_acik": self.yoklama_acik(),  # yalnız bayrak: şube, öğretmen, öğrenci yok (M4)
@@ -2260,6 +2514,16 @@ class Servis:
             self.bildir()
         elif tur == "kod":
             self._kod_dene(str(mesaj.get("kod", "")))
+        elif tur == "video_sonuc":
+            # Kural 46: ekran yardımcısı oynatıcının sonucunu bildirir; yalnız oynayan duyuru için geçerlidir.
+            if mesaj.get("kod") in video.EKRAN_KODLARI and self._etkin_oturumdan(no):
+                with self.kilit:
+                    d = self.duyuru
+                    if d and d.get("video") and d["video_durum"] == "oynuyor" and d["id"] == mesaj.get("id"):
+                        self._video_sonucla(mesaj["kod"])
+                self.yayinla()
+        elif tur == "gorsel_iste":
+            self._gorsel_gonder(no, mesaj.get("sha256"))
         elif tur == "sayac_baslat":
             # 0.26.0: yüzer düğmeden süre sayacı; yalnız ekrandaki oturumun yardımcısından.
             if self._etkin_oturumdan(no):
@@ -2351,6 +2615,7 @@ class Servis:
         elif tur == "duyuru_kapat":
             with self.kilit:
                 if self.duyuru and self.duyuru["kapatilabilir"]:
+                    self._video_sonucla("kapatildi")
                     self.duyuru = None
                     self.olaylar.append("Duyuru tahtadan kapatıldı.")
             self.yayinla()
@@ -2587,6 +2852,10 @@ class Servis:
                 # duyuru kilit ekranında durur (ayar.duran_duyurular), ekranın üstüne tam ekran açılmaz.
                 if veri.get("duran") is True and self.kilitli:
                     return True, "Tahta kilitli; duyuru kilit ekranında duruyor."
+                vid = video.coz(veri.get("video"))
+                if vid and self.kilitli:
+                    return True, video.SONUC["kilitli"]
+                self._video_sonucla("kesildi")  # yerine yeni duyuru geldi
                 # Tek duyuru tutulur: sonra gelen öncekinin yerine geçer.
                 self.duyuru = {
                     "id": kimlik if isinstance(kimlik, int) and not isinstance(kimlik, bool) else None,
@@ -2595,9 +2864,17 @@ class Servis:
                     "bitis": time.time() + max(5, int(veri.get("sure_sn", 60))),
                     "kapatilabilir": bool(veri.get("kapatilabilir", True)),
                     "bicim": veri.get("bicim") is True,
+                    "gorseller": gorsel.coz(veri.get("gorseller")),
+                    "gorsel_sn": gorsel.donus_coz(veri.get("gorsel_sn")),
                 }
+                if vid:
+                    # Video inince ve ekran uygun olunca başlar (`_video_denetle`); sonuç o zaman bildirilir.
+                    self.duyuru.update(video=vid, video_durum="bekliyor", komut_id=komut.get("id"),
+                                       pencere=self.duyuru["bitis"])  # fmt: skip
                 acil_suruyor = self.acil is not None
             self.yayinla()
+            if vid:
+                return None
             if acil_suruyor:
                 return True, "Duyuru alındı; acil yayın bitince kalan süresiyle görünecek."
             return True, self._ekran_notu("Duyuru gösterildi.")
@@ -2607,6 +2884,7 @@ class Servis:
                 if kimlik is not None and (self.duyuru is None or self.duyuru.get("id") != kimlik):
                     # Panelde durdurulan yayın artık ekranda değil (yerine başka duyuru geçti).
                     return True, "Ekrandaki duyuru başka; dokunulmadı."
+                self._video_sonucla("durduruldu")
                 self.duyuru = None
             self.yayinla()
             return True, "Duyuru kaldırıldı."
@@ -2948,6 +3226,10 @@ class Servis:
         # Duran duyurular (0.25.0): anahtar hiç yoksa (eski sunucu) dokunulmaz; null ya da boş liste temizler.
         # Ayrı bayrak: acil_degisti sunucuya erken bildirim de yapar; duran duyuru yalnız ekranı yeniler.
         duran_degisti = "duran_duyurular" in ayarlar and self._duran_isle(ayarlar["duran_duyurular"])
+        if "videolar" in ayarlar:
+            with self.kilit:
+                self.videolar = video.liste_coz(ayarlar["videolar"])
+                self._video_ayar_geldi = True
         # Faaliyet bildirimi (0.27.0): anahtar yoksa (eski sunucu ya da yetenek bildirilmedi) dokunulmaz.
         if "faaliyet" in ayarlar:
             duran_degisti = self._faaliyet_isle(ayarlar["faaliyet"]) or duran_degisti
@@ -3360,6 +3642,8 @@ class Servis:
         self._sinav_denetle()
         self._yoklama_denetle()
         self._usb_denetle()
+        self._gorsel_denetle()
+        video_degisti = self._video_denetle()
         program_bitti = self._gun_programi_suresi_denetle()
         duran_bitti = self._duran_suresi_denetle()
         duran_bitti = self._sayac_suresi_denetle() or duran_bitti
@@ -3372,7 +3656,7 @@ class Servis:
             if self._kayit_bekliyor is not None and time.monotonic() - self._kayit_bekliyor >= KAYIT_YENILE_SN:
                 self._kaydet()
         durum =(self.cevrimdisi(), self.duyuru is not None and self.duyuru["bitis"] <= time.time())
-        if durum != self._son_cevrimdisi or durum[1] or acil_bitti or program_bitti or duran_bitti or kod_acildi:
+        if durum != self._son_cevrimdisi or durum[1] or acil_bitti or program_bitti or duran_bitti or kod_acildi or video_degisti:
             self._son_cevrimdisi = durum
             self.yayinla()
 

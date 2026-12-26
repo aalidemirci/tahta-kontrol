@@ -12,7 +12,7 @@ import re
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from . import guvenlik
+from . import gorsel, guvenlik
 
 ISTANBUL = ZoneInfo("Europe/Istanbul")
 GUN_KISA = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
@@ -117,17 +117,20 @@ def ozet(plan) -> str:
     return f"Her hafta {gunler} {plan['saat']} · {aralik}"
 
 
-def form_coz(form, simdi: int) -> dict:
+def form_coz(form, simdi: int, gorselli: bool = False) -> dict:
     """Duyuru formunu doğrular; plan/yayın sözlüğü döndürür, hatada iletiyle ValueError.
 
     Form alanları: baslik, metin, sure_dk, kapatilabilir=1, kip=tam|duran (0.25.0; yoksa tam), duran için kalis +
     kalis_birim=saat|gun; zaman=hemen|bir_kez|tekrarli;
     bir kez: bir_tarih, bir_saat; tekrarlı: siklik=gunluk|haftalik, hafta_sonu=1, gun (çoklu 0-6),
     tekrar_saat, baslangic, bitis. Hedef ayrıca hedef.formdan ile okunur.
+    gorselli (0.29.0): duyuruya görsel ya da video eklendi; metin boş olabilir ama başlık zorunludur. gorsel_sn = 5|10|20|30.
     """
     metin_ = str(form.get("metin", "")).strip()
     baslik = str(form.get("baslik", "")).strip()[:BASLIK_EN_UZUN]
-    if not metin_:
+    if gorselli and not baslik:
+        raise ValueError("Duyuru başlığı, görsel ya da video eklenince boş bırakılamaz.")
+    if not metin_ and not gorselli:
         raise ValueError("Duyuru metni boş olamaz.")
     if len(metin_) > METIN_EN_UZUN:
         raise ValueError(f"Duyuru metni en çok {METIN_EN_UZUN} karakter olabilir.")
@@ -156,6 +159,9 @@ def form_coz(form, simdi: int) -> dict:
             raise ValueError("Süre kilit ekranında 1 saat ile 30 gün arasında olmalı.")
         if kalis_sn < sure_dk * 60:
             raise ValueError("Süre kilit ekranında, tam ekran süresinden kısa olamaz.")
+    gorsel_sn = str(form.get("gorsel_sn") or gorsel.DONUS_VARSAYILAN)
+    if gorsel_sn not in {str(s) for s in gorsel.DONUS_SN}:
+        raise ValueError("Görsel dönüş süresini listeden seçin.")
     zaman = str(form.get("zaman", "hemen"))
     sonuc = {
         "baslik": baslik,
@@ -165,6 +171,7 @@ def form_coz(form, simdi: int) -> dict:
         "zaman": zaman,
         "kip": kip,
         "kalis_sn": kalis_sn,
+        "gorsel_sn": int(gorsel_sn),
     }
     bugun = datetime.fromtimestamp(simdi, ISTANBUL).date()
     if zaman == "hemen":
