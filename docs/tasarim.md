@@ -491,7 +491,25 @@ sayılır; YouTube'dan indirme ve bağlantı yoktur. Öbür ayrıntılar VARSAYI
 - **Sonuç ertelenir:** komut "gösterildi" demez; oynatma bitince, kesilince ya da pencere dolunca gerçek sonuç gider.
   Metinler `tahta_ajan.video.SONUC`'tadır, panel aynı sabitlerden sayar.
 - **Doğrulanmadı:** ETAP 23'te VLC ya da mpv'nin kurulu olduğu, ekran kartı hızlandırmasıyla akıcı ve sesli oynadığı,
-  Muffin'in pencereye karışmadığı. Tanılamada "Video oynatıcı" satırı vardır; saha denemesi §4.9 V1.
+  Muffin'in pencereye karışmadığı. Tanılamada "Video oynatıcı" satırı vardır; saha denemesi §4.9 V1. (26.12.2026: bir
+  ETAP tahtasında video ve görsel sorunsuz oynadı; oynatıcının adı ve öbür adımlar bildirilmedi.)
+
+### 6.6 Videoyu öğretmenin başlatması ve yönetmesi (0.30.0, 26.12.2026)
+
+**Kullanıcı isteği (26.12.2026):** duraklatma, başa alma, ses düğmeleri; videonun yüzer düğmeden görülüp istenince
+başlatılması. Kural 47. Ayrıntılar VARSAYILDI (§17 soru 219–224).
+
+- **Üçüncü kip `liste`:** `duyuru.kip` = `tam` | `duran` | `liste`. Süresi `kalis_sn`'dir, hedefi `duyuru_tahta`'dadır (duran
+  duyuruyla aynı altyapı). `ayar.video_listesi` durumdur; dosya yine `ayar.videolar` ile iner. Komut yalnız "eklendi"
+  sonucunu almak içindir.
+- **Başlatma tahtada olur:** ekran yardımcısı `video_ac` yollar; servis 0.29.0'ın videolu duyurusunu komutsuz kurar. Böylece
+  kilit, acil, sınav ve kapatma öncelikleri tek yerde kalır.
+- **Denetim (`video.Denetim`):** VLC'nin `oldrc` modülü standart girdi/çıktıdan, mpv yerel IPC soketinden (0700 dizin)
+  yönetilir. Ağ kapısı açılmaz. Konum saniyede bir sorulur; yanıt gelmezse duvar saatiyle ilerler.
+- **Süre:** duraklatma ve sarma `video_kalan` ile servise bildirilir; yoksa servis videoyu ilk hesapladığı anda kaldırırdı.
+- **VLC'de susturma ses kanalını kapatır** (`atrack -1`), düzeyi 0 yapmaz: PulseAudio/PipeWire düzeyi saklıyor, sonraki
+  bütün VLC videoları sessiz açılıyordu (kapta ölçüldü).
+- **Denendi:** Debian 12 kabında VLC 3.0.24 ve mpv 0.35.1 ile bütün düğmeler, menü, bildirim, kilit ve panelden durdurma.
 
 ## 7. Acil durum ve tatbikat yayını
 
@@ -3012,6 +3030,15 @@ Duyuruya görsel (tasarım 25.12.2026, §6.4; yanıt gelene kadar yazılan karar
 216. **Planlı video ne zaman dağıtılsın?** (Karar: gösterimden bir gün önce.)
 217. **Program tahtanın sesini açsın mı?** (Karar: hayır; tahtanın o anki sesi kullanılır.)
 218. **Oynatıcı kurulu değilse program kursun mu?** (Karar: hayır, kural 1 ve 40; tanılama ve panel haber verir.)
+
+0.30.0 (video denetimi ve "Öğretmen başlatsın"; önerilenler varsayıldı):
+
+219. **Video eklenince hangi seçenek işaretli gelsin?** (Karar: "Öğretmen başlatsın"; kendiliğinden başlaması için "Tam ekran".)
+220. **Menüde en çok kaç video dursun?** (Karar: 6, en yenisi önde.)
+221. **Yeni video gelince haber verilsin mi?** (Karar: köşede, oturumda bir kez, [Şimdi oynat] [Sonra].)
+222. **Duraklatılıp unutulan video ne zaman kalksın?** (Karar: 15 dakika sonra.)
+223. **Kaç kez izletildiği panelde görünsün mü?** (Karar: hayır; tahta bildirmez, öğretmenin kullanımı izlenmez.)
+224. **Yüzer düğme kapalıysa?** (Karar: form reddeder ve nedenini söyler.)
 
 USB anahtar (0.11.0; yanıt gelene kadar karar geçerli):
 

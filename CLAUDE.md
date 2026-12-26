@@ -1,12 +1,19 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.30.0 (kullanıcı isteği 26.12.2026, "başa alma, durdurma, sesi açma kapama ... ekleyebilir miyiz" +
+"yüzer düğmeden gönderilen videoyu görüp istediğinde başlatma"; kural 47, tasarım §6.6): video ekranında Duraklat, Başa al,
+Ses −/+, Sesi kapat ve süre çubuğu; duyuru formunda "Öğretmen başlatsın (video)" (kip `liste`): video yüzer düğmenin menüsünde
+"Videolar (N)" altında 1 saat – 30 gün durur. Ajan DEĞİŞTİ (yetenek `video_liste`), göç yok. Ayrıntılar VARSAYILDI (§17 soru
+219–224). `docs/surum-0.30.0.md`, saha §4.10 (N1–N8). Testlerle, Xvfb ölçümüyle, tarayıcıyla ve kapta gerçek VLC/mpv ile (ses
+akışı ölçülerek) denendi; gerçek ETAP'ta denenmedi. YAYIMLANMADI.
+
 Yerel geliştirme 0.29.0 (kullanıcı istekleri 25.12.2026 "Görselle başla" ve 26.12.2026 "video aşamasını da yapıp öyle
 yayınlayalım"; kural 45–46, tasarım §6.4–6.5): duyuruya en çok 10 PNG/JPEG görsel (kilitli tahtada sağdaki kartta, açık
 tahtada tam ekranda; 5/10/20/30 sn döner) ya da bir MP4 video (yalnız kilidi açık tahtada; tahta önceden indirir, VLC/mpv
 bizim penceremizin içinde oynatır) eklenir. Ajan DEĞİŞTİ (yetenekler `duyuru_gorsel`, `duyuru_video`), göç VAR. Aynı
 sürümde düzeltme: kaçırılan planın "Yeniden gönder"i kip ve biçimi koruyor. Ayrıntılar VARSAYILDI (§17 soru 203–218).
 `docs/surum-0.29.0.md`, saha §4.9 (I1–I8, V1–V9). Testlerle, Xvfb ölçümüyle, deneme sunucusunda tarayıcıyla ve kapta gerçek
-ajan + VLC/mpv ile denendi; ses, akıcılık ve gerçek ETAP denenmedi. Aynı gün Kelebek Sınav v2026.12.0-beta.4'ün R5 çıktısı
+ajan + VLC/mpv ile denendi. 26.12.2026'da kullanıcı bir ETAP tahtasında denedi: video ve görsel sorunsuz. Aynı gün Kelebek Sınav v2026.12.0-beta.4'ün R5 çıktısı
 uydurma veriyle uçtan uca denendi: uyumlu. GitHub'da v0.29.0 olarak yayımlandı (26.12.2026; dosyalar indir.okulapp.org'da,
 okulapp.org kartı, kılavuz ve gizlilik sayfası güncel).
 
@@ -249,7 +256,8 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.29.0, GitHub'da yayımlandı (26.12.2026; duyuru görselleri ve video, kural 45–46; ajan değişti, göç var; gerçek ETAP'ta denenmedi). 0.28.1, GitHub'da yayımlandı (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
+- Durum: **0.30.0 yerelde (26.12.2026; video denetimi ve öğretmenin başlattığı video, kural 47; ajan değişti, göç yok; yayımlanmadı).
+  0.29.0, GitHub'da yayımlandı (26.12.2026; duyuru görselleri ve video, kural 45–46; ajan değişti, göç var; aynı gün bir ETAP tahtasında denendi, sorunsuz). 0.28.1, GitHub'da yayımlandı (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.28.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; ajan
   değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.27.0, GitHub'da yayımlandı (15.12.2026; aynı gün okulda bir tahtada denendi, sorunsuz; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok;
@@ -698,6 +706,9 @@ tahta_ajan/     YALNIZ standart kitaplık (ekran.py ayrıca PyGObject/GTK3)
   video.py      duyuru videosu (0.29.0): coz/liste_coz, depo (`<durum>/video`), SONUC (sunucu da sayar), oynaticilar/komut
                 (VLC, mpv), bitis_kodu; servis.py `_video_*` (bekçiden; duyuru `bekliyor` → `oynuyor` → `_video_sonucla`),
                 `baglanti.Istemci.indir`; ekran.py "video" sayfası, `_video_turu/_durdur/_bildir`; `sistem.oynatici_baslat`
+                0.30.0: `Denetim` (VLC oldrc borusu / mpv IPC soketi: oynat, git, ses_degis, sesi_kapat, konum), secilenler_coz;
+                servis.py `video_liste`, `video_ac`, `_video_kalan`; yuzer.py "Videolar (N)" (`_video_sec`); ekran.py denetim
+                çubuğu ve `VideoBildirimi`; sunucuda `video.liste_gorunumu` (`ayar.video_listesi`), kip `liste`
   faaliyet.py   görevli/izinli öğrenciler (0.27.0, saf): coz (sınırlar, 11 haneli etiket atılır), liste_coz,
                 bildirim_metni, imza, ogrenci_sayisi, kendiliginden_acilir (0.28.0; `bildir` yoksa True); servis.py
                 `self.faaliyet` (bellek, kalan süre), `_faaliyet_isle/_gorunumu/_suresi_denetle`; ekran.py
@@ -1182,8 +1193,20 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
      sayımı da aynı sabitten değişir.
    - **İz:** `durum.json`, günlük, tanılama ve işlem kaydında özet yoktur; aramaya ve yedeğe girmez.
 
+47. **Öğretmenin başlattığı video durumdur; denetim yalnız tahtadadır** (0.30.0, kullanıcı isteği 26.12.2026; tasarım §6.6).
+   - **Kip `liste`** yalnız videoludur ve yüzer düğme açıkken kabul edilir; `ayar.video_listesi` her `/ajan/bekle`'de yeniden
+     hesaplanır, yalnız `video_liste` bildiren ajana gider; en çok 6 video (iki tarafta, test eşler). Kendiliğinden BAŞLAMAZ.
+   - **Başlatma** `servis.video_ac` ile olur ve kural 46'nın bütün önceliklerine uyar. Kim, kaç kez izletti sunucuya gitmez.
+   - **Denetim** ağ kapısı açmaz (VLC borusu, mpv için 0700 dizinde soket). VLC'de ses düzeyi 0 YAPILMAZ.
+   - Liste yalnız servis belleğindedir; başlık ve özet günlüğe, `durum.json`'a yazılmaz.
+
 ## Bilinen tuzaklar
 
+- **VLC'de `volume 0` kalıcıdır (0.30.0):** PulseAudio/PipeWire düzeyi saklar, sonraki bütün VLC videoları sessiz açılır.
+  Susturma `atrack -1`'dir; geri açarken kanal numarası `atrack` çıktısından okunur (olmayan numara oynatmayı bitirir).
+- **mpv'nin `sdl` çıkışı pencereye gömülmez (0.30.0):** `--vo=gpu,xv,x11` kaldırılırsa hızlandırmasız tahtada ses gelir, görüntü
+  gelmez.
+- **Yüzer düğmenin iletisi video sayfası kalkmadan görünmez (0.30.0):** `dugme_sonuc` durum yayınından SONRA yollanır.
 - **Videolu duyuru `self.duyuru`'da durur ama ekrana ancak `oynuyor`ken gider (0.29.0):** `self.duyuru`'yu boşaltan yeni bir
   yol önce `_video_sonucla(kod)` çağırır; yoksa komutun sonucu hiç bildirilmez ve panelde "sonuç bildirilmedi" kalır.
 - **Oynatıcının çıkış koduna güvenme (0.29.0):** ses aygıtı olmayan yerde mpv görüntüyü oynatıp 2 döner; karar geçen

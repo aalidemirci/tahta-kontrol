@@ -29,7 +29,8 @@ PLAN_DURUMU = {"etkin": "Etkin", "duraklatildi": "Duraklatıldı", "bitti": "Bit
 BICIM_YETENEGI = "duyuru_bicim"
 DURAN_YETENEGI = "duran_duyuru"
 DURAN_EN_COK = 3  # bir tahtaya aynı anda giden en çok duran duyuru (en yenisi önde)
-KIP_ADI = {"tam": "Tam ekran", "duran": "Kilit ekranında kalır"}
+KIP_ADI = {"tam": "Tam ekran", "duran": "Kilit ekranında kalır", "liste": "Yüzer düğmede"}
+KALICI_KIPLER = ("duran", "liste")  # süresi `kalis_sn` olan, durum tabanlı kipler
 UZUN_KESINTI = "Sunucu 7 günden uzun kapalı kaldı; daha eski zamanlanmış duyurular raporlanmadı."
 
 
@@ -76,16 +77,23 @@ def duyuru_yayimla(
 
     Kural 46: video tek özettir ve yalnız tam ekran yayındadır. `sure_sn` videonun BAŞLAYABİLECEĞİ süredir; başlayan
     video sonuna dek oynadığı için yayının bitişi video süresi kadar uzar (panelden durdurulabilsin).
+
+    Kural 47 (0.30.0): kip="liste" yalnız videoludur. Video `an + kalis_sn`'ye kadar tahtanın yüzer düğme menüsünde durur
+    (`video.liste_gorunumu`, durum); öğretmen başlatır. Komut yalnız ulaştığını bildirmek içindir ve yalnız
+    `video_liste` bildiren ajana gider.
     """
     simdi = vt.simdi() if simdi is None else int(simdi)
+    if kip == "liste" and not (video and video_mod.bilgisi(b, video)):
+        raise ValueError(video_mod.ILETI_LISTE)
+    listede = kip == "liste"
     duran = kip == "duran"
     bicim = bool(bicim) and komut_metni is None
     tam_bitis = int(an) + int(sure_sn)
-    bitis = int(an) + int(kalis_sn) if duran else tam_bitis
+    bitis = int(an) + int(kalis_sn) if duran or listede else tam_bitis
     if bitis <= simdi:
         raise ValueError("Yayının süresi geçmiş.")
     vid = video_mod.bilgisi(b, video) if video and not duran else None
-    if vid:
+    if vid and not listede:
         bitis += vid["sure_sn"] + video_mod.YAYIN_PAYI_SN
     tahtalar = hedef_mod.coz(b, hedef)
     ozet = hedef_mod.ozet(b, hedef)
@@ -110,8 +118,8 @@ def duyuru_yayimla(
             json.dumps(hedef, ensure_ascii=False),
             len(tahtalar),
             sinav_id,
-            "duran" if duran else "tam",
-            int(kalis_sn) if duran else 0,
+            kip if kip in KALICI_KIPLER else "tam",
+            int(kalis_sn) if duran or listede else 0,
             int(bicim),
             int(gorsel_sn),
             vid["sha256"] if vid else "",
@@ -134,6 +142,11 @@ def duyuru_yayimla(
     for t in tahtalar:
         if duran or gorseller or vid:
             b.execute("INSERT OR IGNORE INTO duyuru_tahta (duyuru_id, tahta_id) VALUES (?, ?)", (duyuru_id, t["id"]))
+        if listede:
+            if video_mod.LISTE_YETENEGI in acil.yetenekler(t):
+                komut_ekle(b, t["id"], "duyuru", {"duyuru_id": duyuru_id, "liste": True}, olusturan,
+                           omur=bitis - simdi, duyuru_id=duyuru_id, simdi=simdi)  # fmt: skip
+            continue
         if tam_bitis <= simdi:
             continue  # duran yayının tam ekran süresi geçti (geç işlenen plan): yalnız kilit ekranında durur
         yetenek = acil.yetenekler(t)
@@ -155,6 +168,8 @@ def duyuru_yayimla(
         ayrinti = f"{len(gorseller)} görsel · {ayrinti}"
     if vid:
         ayrinti = f"video ({video_mod.sure_yaz(vid['sure_sn'])}) · {ayrinti}"
+    if listede:
+        ayrinti = f"yüzer düğmede {zamanlama.an_yaz(bitis)}'e dek · {ayrinti}"
     if duran:
         ayrinti = f"kilit ekranında {zamanlama.an_yaz(bitis)}'e dek · {ayrinti}"
     if kayit_ayrintisi:
@@ -198,8 +213,8 @@ def kacirildi_yaz(b, plan, an: int, simdi: int) -> None:
 
 
 def _kalis(plan) -> int:
-    """Planın bir gösteriminin süresi: duran duyuruda kilit ekranında kalış, değilse tam ekran süresi."""
-    return plan["kalis_sn"] if plan["kip"] == "duran" else plan["sure_sn"]
+    """Planın bir gösteriminin süresi: duran duyuruda ve listedeki videoda kalış, değilse tam ekran süresi."""
+    return plan["kalis_sn"] if plan["kip"] in KALICI_KIPLER else plan["sure_sn"]
 
 
 def _hedef(plan) -> dict:
@@ -295,8 +310,8 @@ def yayin_durdur(b, duyuru_id: int, kullanici_ad: str, simdi: int | None = None)
     for tahta_id in ulasan:
         komut_ekle(b, tahta_id, "duyuru_kaldir", {"duyuru_id": duyuru_id}, kullanici_ad)
     uyandir = set(ulasan)
-    if yayin["kip"] == "duran":
-        # Kilit ekranındaki liste durumdur: hedef tahtalar uyandırılınca listeden düşer (komut gerekmez).
+    if yayin["kip"] in KALICI_KIPLER:
+        # Kilit ekranındaki ve yüzer düğmedeki liste durumdur: hedef tahtalar uyandırılınca listeden düşer (komut gerekmez).
         uyandir.update(s["tahta_id"] for s in b.execute("SELECT tahta_id FROM duyuru_tahta WHERE duyuru_id = ?", (duyuru_id,)))
     vt.kayit_dus(
         b, kullanici_ad, "Duyuru durduruldu", f"#{duyuru_id} {yayin['baslik'] or yayin['metin'][:60]} · {len(uyandir)} tahtadan kaldırılıyor"

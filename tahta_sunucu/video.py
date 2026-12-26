@@ -23,6 +23,8 @@ from . import hedef as hedef_mod
 from .gorsel import ozet_mi
 
 YETENEK = "duyuru_video"
+LISTE_YETENEGI = "video_liste"  # 0.30.0 (kural 47): yüzer düğmeden başlatılan video
+LISTE_EN_COK = 6  # bir tahtanın menüsünde en çok video (en yenisi önde); ajanla eşlenir
 BOYUT_EN_COK = 200 * 1024 * 1024
 SURE_EN_COK = 20 * 60
 KENAR_EN_COK = (1920, 1088)  # uzun, kısa (1088: H.264 1080'i 16'nın katına tamamlar)
@@ -44,6 +46,9 @@ ILETI_YER = "Sunucuda video için yer kalmadı."
 ILETI_YOK = "Video sunucuda bulunamadı; yeniden yükleyin."
 ILETI_IKISI = "Duyuruya ya görsel ya da video eklenir; ikisi birden olmaz."
 ILETI_KIP = "Video kilit ekranında oynatılmaz; \"Tam ekran\"ı seçin."
+
+ILETI_LISTE = "Yüzer düğmede yalnız video durur; video ekleyin ya da başka bir seçenek işaretleyin."
+ILETI_DUGME = "Yüzer düğme kapalı; öğretmen videoyu başlatamaz. Ayarlar'dan yüzer düğmeyi açın ya da \"Tam ekran\"ı seçin."
 
 _UST_VERI = {b"udta", b"meta", b"uuid"}
 
@@ -263,11 +268,28 @@ def tahta_listesi(b, tahta_id: int, simdi: int) -> list[dict]:
     return [{"sha256": v["sha256"], "boyut": v["boyut"]} for v in bilgiler if v]
 
 
+def liste_gorunumu(b, tahta_id: int, simdi: int) -> list[dict]:
+    """`ayar.video_listesi` (0.30.0, kural 47): tahtanın yüzer düğme menüsünde duran videolar, en yenisi önde. DURUMDUR:
+    durdurulan ya da süresi dolan yayın sonraki yanıtta düşer."""
+    sonuc = []
+    for s in b.execute(
+        "SELECT d.id, d.baslik, d.bitis, v.sha256, v.boyut, v.sure_sn FROM duyuru d "
+        "JOIN duyuru_tahta t ON t.duyuru_id = d.id AND t.tahta_id = ? JOIN video v ON v.sha256 = d.video "
+        "WHERE d.kip = 'liste' AND d.durum = 'gonderildi' AND d.an <= ? AND d.bitis > ? "
+        "ORDER BY d.an DESC, d.id DESC LIMIT ?",
+        (tahta_id, simdi, simdi, LISTE_EN_COK),
+    ):
+        sonuc.append({"id": s["id"], "baslik": s["baslik"], "kalan_sn": s["bitis"] - simdi,
+                      "video": {"sha256": s["sha256"], "boyut": s["boyut"], "sure_sn": s["sure_sn"]}})  # fmt: skip
+    return sonuc
+
+
 # ---- sonuç sayımı ------------------------------------------------------------------------------------------------------
 _KUMELER = (
     ("oynatıldı", {"oynatildi"}),
     ("yarıda kaldı", {"kapatildi", "kesildi", "durduruldu"}),
     ("tahta kilitliydi", {"kilitli"}),
+    ("tahtanın yüzer düğmesinde", {"listede"}),
     ("oynatılamadı", {"oynatici_yok", "hata", "inmedi", "uygun_degil"}),
 )
 _METINDEN = {metin: kume for kume, kodlar in _KUMELER for metin in (ajan_video.SONUC[k] for k in kodlar)}

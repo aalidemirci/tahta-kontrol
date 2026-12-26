@@ -2265,6 +2265,9 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         # Kural 46: tahtanın diskinde durması gereken videolar (süren yayın + yaklaşan plan). Boş liste de gönderilir: silinsin.
         if video.YETENEK in acil.yetenekler(guncel):
             sonuc["videolar"] = video.tahta_listesi(b, tahta["id"], vt.simdi())
+        # 0.30.0 (kural 47): öğretmenin yüzer düğmeden başlatacağı videolar (durum; boş liste de gönderilir).
+        if video.LISTE_YETENEGI in acil.yetenekler(guncel):
+            sonuc["video_listesi"] = video.liste_gorunumu(b, tahta["id"], vt.simdi())
         # 0.26.0 (kural 43): sayaçlar durumdur; yalnız `sayac` bildiren ajana. `deneme` yoksa None (biten/bitirilen kalkar).
         if sayac.YETENEK in acil.yetenekler(guncel):
             sonuc["sayaclar"] = sayac.gun_gorunumu(b, tahta["id"], vt.simdi())

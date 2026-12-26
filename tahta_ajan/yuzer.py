@@ -34,6 +34,7 @@ import time
 
 from .ekran import ekran_olcegi, olcekle, olcekli_stil
 from .faaliyet import ogrenci_sayisi as faaliyet_sayisi
+from .video import sure_yaz
 
 # 1920x1080 ölçüleri
 DUGME_CAP = 60  # düğmenin eni ve boyu
@@ -59,6 +60,8 @@ ETIKETLER = {
 }
 SURE_SECENEKLERI = (10, 20, 30, 40, 60, 90)  # tahta_ajan.sayac.TAHTA_HAZIR_DK ile aynı (test eşler)
 KILITLE_KODSUZ = "Kilitle (kilit kodu belirlenmemiş)"
+VIDEO_ETIKETI = "Videolar"  # 0.30.0 (kural 47): öğretmenin başlatacağı videolar
+VIDEO_ADI_EN_UZUN = 34  # menüdeki video adı (karakter); fazlası "…"
 FAALIYET_ETIKETI = "Görevli/izinli"  # 0.28.0: o anki dersin görevli/izinli öğrencileri (köşe bildirimini açar)
 ONAYLI = ("kapat", "yeniden_baslat")
 GERI_SAYIM_BASLIK = {"kapat": "Tahta kapatılacak", "yeniden_baslat": "Tahta yeniden başlatılacak"}
@@ -101,6 +104,17 @@ RENK = b"""
 ILETI_SERVIS_YOK = "Tahta servisine ulaşılamıyor; işlem yapılmadı."
 
 
+def video_ogeleri(ham) -> list[dict]:
+    """Servisin `video_liste` alanı → menü satırları [{"id","etiket","etkin"}]; inmemiş video soluk durur."""
+    ogeler = []
+    for v in ham if isinstance(ham, list) else []:
+        ad = " ".join(str(v.get("baslik") or "Video").split())
+        ad = ad if len(ad) <= VIDEO_ADI_EN_UZUN else ad[: VIDEO_ADI_EN_UZUN - 1].rstrip() + "…"
+        ek = sure_yaz(v.get("sure_sn") or 0) if v.get("hazir") else "iniyor"
+        ogeler.append({"id": v.get("id"), "etiket": f"{ad} ({ek})", "etkin": bool(v.get("hazir"))})
+    return ogeler
+
+
 def dugme_ayari(durum: dict | None) -> dict:
     """Servisin durum iletisindeki `dugme` alanı; yoksa ya da bozuksa kapalı.
 
@@ -109,12 +123,12 @@ def dugme_ayari(durum: dict | None) -> dict:
     yoklaması › Görevli ve izinli öğrenciler açıkken gelir."""
     d = (durum or {}).get("dugme")
     if not isinstance(d, dict) or d.get("acik") is not True:
-        return {"acik": False, "islemler": [], "kilitle_kullanilabilir": False, "faaliyet": 0}
+        return {"acik": False, "islemler": [], "kilitle_kullanilabilir": False, "faaliyet": 0, "videolar": []}
     islemler = [i for i in d.get("islemler") or [] if i in ETIKETLER]
     liste = (durum or {}).get("faaliyet")
     sayi = faaliyet_sayisi(liste if isinstance(liste, list) else [])
     return {"acik": bool(islemler), "islemler": islemler, "kilitle_kullanilabilir": bool(d.get("kilitle_kullanilabilir")),
-            "faaliyet": sayi}  # fmt: skip
+            "faaliyet": sayi, "videolar": video_ogeleri((durum or {}).get("video_liste"))}  # fmt: skip
 
 
 def gorunur_mu(durum: dict | None, ana_gorunur: bool) -> bool:
@@ -134,6 +148,8 @@ def menu_ogeleri(ayar_: dict) -> list[dict]:
     ogeler = []
     if ayar_.get("faaliyet"):
         ogeler.append({"islem": "faaliyet", "etiket": f"{FAALIYET_ETIKETI} ({ayar_['faaliyet']})", "etkin": True})
+    if ayar_.get("videolar"):
+        ogeler.append({"islem": "video", "etiket": f"{VIDEO_ETIKETI} ({len(ayar_['videolar'])})", "etkin": True})
     for islem in ayar_.get("islemler") or []:
         if islem not in ETIKETLER:
             continue
@@ -584,11 +600,39 @@ def kur(ekran):
                 self.ekran.baglanti.gonder({"tur": "yoklama_ac"})
             elif islem == "sayac":
                 self._sure_sec()
+            elif islem == "video":
+                self._video_sec()
             elif islem == "faaliyet":
                 self.menu_kapat()
                 bildirim = getattr(self.ekran, "faaliyet_bildirim", None)
                 if bildirim is not None:
                     bildirim.ac()
+
+        def _video_sec(self):
+            """0.30.0 (kural 47): videoların listesi; dokununca servis videoyu tam ekranda başlatır."""
+            self.geri_sayim = None
+            self._temizle()
+            self.ileti = Gtk.Label(label="")
+            self.ileti.set_name("yd-ileti")
+            baslik = Gtk.Label(label=VIDEO_ETIKETI)
+            baslik.set_name("yd-baslik")
+            self.menu_kutu.pack_start(baslik, False, False, 0)
+            self.menu_kutu.pack_start(self.ileti, False, False, 0)
+            for v in self.ayar["videolar"]:
+                dugme = self._menu_dugmesi(v["etiket"], lambda i=v["id"]: self.video_baslat(i), etkin=v["etkin"])
+                self.menu_kutu.pack_start(dugme, False, False, 0)
+            vazgec = self._menu_dugmesi("Vazgeç", self._vazgec, ad="yd-vazgec")
+            vazgec.get_child().set_xalign(0.5)
+            self.menu_kutu.pack_start(vazgec, False, False, 0)
+            self.menu_kutu.show_all()
+            self.ileti.set_visible(False)
+            self._menu_yerlestir()
+
+        def video_baslat(self, kimlik):
+            gitti = self.ekran.baglanti.gonder({"tur": "video_ac", "id": kimlik})
+            self.menu_kapat()
+            if not gitti:
+                self.sonuc({"basarili": False, "mesaj": ILETI_SERVIS_YOK})
 
         def _sure_sec(self):
             """Süre sayacı (0.26.0): hazır sürelerden biri seçilince servis tam ekran sayacı başlatır."""

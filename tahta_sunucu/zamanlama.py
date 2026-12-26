@@ -117,6 +117,14 @@ def ozet(plan) -> str:
     return f"Her hafta {gunler} {plan['saat']} · {aralik}"
 
 
+def kalis_coz(form) -> int:
+    """Kalış süresi (sn): `kalis` + `kalis_birim` (saat | gun); okunamazsa 0."""
+    try:
+        return int(str(form.get("kalis", "")).strip()) * KALIS_BIRIMI.get(str(form.get("kalis_birim")), 0)
+    except ValueError:
+        return 0
+
+
 def form_coz(form, simdi: int, gorselli: bool = False) -> dict:
     """Duyuru formunu doğrular; plan/yayın sözlüğü döndürür, hatada iletiyle ValueError.
 
@@ -143,18 +151,20 @@ def form_coz(form, simdi: int, gorselli: bool = False) -> dict:
     if guvenlik.tc_kimlik_var(metin_) or guvenlik.tc_kimlik_var(baslik):
         raise ValueError(guvenlik.TC_KIMLIK_ILETISI)
     kip = str(form.get("kip") or "tam")
-    if kip not in ("tam", "duran"):
+    if kip not in ("tam", "duran", "liste"):
         raise ValueError("Duyurunun nerede görüneceğini seçin.")
     kalis_sn = 0
+    if kip == "liste":
+        # 0.30.0 (kural 47): video yüzer düğmenin menüsünde bu kadar durur; tam ekran süresi kullanılmaz.
+        kalis_sn = kalis_coz(form)
+        if not DURAN_KALIS_SN[0] <= kalis_sn <= DURAN_KALIS_SN[1]:
+            raise ValueError("Süre yüzer düğmede 1 saat ile 30 gün arasında olmalı.")
     if kip == "duran":
         if len(baslik) > DURAN_BASLIK_EN_UZUN:
             raise ValueError(f"Kilit ekranında kalan duyurunun başlığı en çok {DURAN_BASLIK_EN_UZUN} karakter olabilir.")
         if len(metin_) > DURAN_METIN_EN_UZUN:
             raise ValueError(f"Duyuru metni kilit ekranında kalacaksa en çok {DURAN_METIN_EN_UZUN} karakter olabilir.")
-        try:
-            kalis_sn = int(str(form.get("kalis", "")).strip()) * KALIS_BIRIMI.get(str(form.get("kalis_birim")), 0)
-        except ValueError:
-            kalis_sn = 0
+        kalis_sn = kalis_coz(form)
         if not DURAN_KALIS_SN[0] <= kalis_sn <= DURAN_KALIS_SN[1]:
             raise ValueError("Süre kilit ekranında 1 saat ile 30 gün arasında olmalı.")
         if kalis_sn < sure_dk * 60:

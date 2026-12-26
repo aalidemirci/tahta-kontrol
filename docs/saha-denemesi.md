@@ -297,6 +297,7 @@ Tahtada ajan 0.28.1; `docs/surum-0.28.1.md`.
 ### 4.9 Duyuru görselleri ve video (0.29.0)
 
 Tahtada ajan 0.29.0; `docs/surum-0.29.0.md`. Kişi içermeyen görsellerle denenir.
+26.12.2026: bir ETAP tahtasında video ve görsel denendi, sorunsuz çalıştı (adımlar tek tek işaretlenmedi).
 
 | # | Deneme | Beklenen | Sonuç |
 |---|---|---|---|
@@ -317,6 +318,21 @@ Tahtada ajan 0.29.0; `docs/surum-0.29.0.md`. Kişi içermeyen görsellerle denen
 | V7 | Yarına planlanan videoyu bugün kaydet | Tahta videoyu önceden indirir; saati gelince birkaç saniyede başlar | |
 | V8 | 100 MB'lık videoyu bütün tahtalara gönder | Komutlar ve kilit gecikmez; son tahtanın başlama süresini not edin | |
 | V9 | Büyük video inerken ağ kablosunu çek, tak | İndirme kaldığı yerden sürer, video başlar | |
+
+### 4.10 Videoyu öğretmenin başlatması ve yönetmesi (0.30.0)
+
+Tahtada ajan 0.30.0; `docs/surum-0.30.0.md`. Önce tek tahtada denenir.
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| N1 | Videoyu "Öğretmen başlatsın" ile açık bir tahtaya gönder | Video başlamaz; inince köşede "Yeni video" çıkar | |
+| N2 | "Sonra"ya bas; yüzer düğme › Videolar › videoya dokun | Video tam ekran başlar; bitince menüde kalır, yeniden başlar | |
+| N3 | Duraklat, Oynat, Başa al; süre çubuğunu parmakla sürükle | Görüntü ve ses birlikte durur, sürer, sarar | |
+| N4 | Ses −, Ses +, Sesi kapat, Sesi aç | Tahtanın hoparlöründen duyulur | |
+| N5 | Sesi kapatıp videoyu kapat, yeniden başlat | Video sesli başlar | |
+| N6 | Duraklatılmışken panelden kilitle, sonra aç | Kilit hemen gelir; video menüden yeniden başlatılabilir | |
+| N7 | Video oynarken duyuruyu panelden durdur | Video kapanır, menüden düşer | |
+| N8 | Videoyu "Tam ekran" ile gönder | Kendiliğinden başlar; düğmeler çalışır | |
 
 ### 3.4 Ders yoklaması (0.6.0)
 

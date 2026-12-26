@@ -45,9 +45,10 @@ def calistir_tam(komut: list[str], zaman_asimi: float = 8) -> tuple[int | None, 
     return calistir(komut, zaman_asimi, TAM_CIKTI_EN_COK)
 
 
-def oynatici_baslat(komut: list[str]) -> subprocess.Popen:
+def oynatici_baslat(komut: list[str], denetimli: bool = False) -> subprocess.Popen:
     """Duyuru videosunun oynatıcısı (0.29.0, kural 46); ekran yardımcısı çağırır, oturum sahibinin kimliğiyle çalışır.
-    Ekran yardımcısı ölürse çekirdek oynatıcıyı da kapatır: sahipsiz ses kalmasın."""
+    Ekran yardımcısı ölürse çekirdek oynatıcıyı da kapatır: sahipsiz ses kalmasın.
+    denetimli (0.30.0): VLC standart girdisinden yönetilir, çıktısı okunur. Çıktı dili C'dir (çözülür)."""
     hazirla = None
     if LINUX:
         import ctypes
@@ -58,7 +59,9 @@ def oynatici_baslat(komut: list[str]) -> subprocess.Popen:
             libc.prctl(1, 15)  # PR_SET_PDEATHSIG, SIGTERM
 
     return subprocess.Popen(
-        komut, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=hazirla,
+        komut, stdin=subprocess.PIPE if denetimli else subprocess.DEVNULL,
+        stdout=subprocess.PIPE if denetimli else subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=hazirla,
+        env={**os.environ, "LC_ALL": "C.UTF-8", "LANGUAGE": ""},
     )
 
 

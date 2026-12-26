@@ -181,6 +181,12 @@ STIL_OLCU = b"""
 #gorsel-baslik { font-size: 44px; font-weight: 700; }
 #gorsel-buyuk-baslik { font-size: 30px; font-weight: 600; }
 #video-baslik { font-size: 34px; font-weight: 600; }
+#video-zaman { font-size: 30px; font-weight: 600; }
+#video-cubuk { min-height: 48px; padding: 0px 18px; }
+#video-cubuk trough { min-height: 12px; border-radius: 6px; border-width: 0px; background-image: none; }
+#video-cubuk highlight { min-height: 12px; border-radius: 6px; border-width: 0px; background-image: none; }
+#video-cubuk slider { min-width: 36px; min-height: 36px; margin: -12px; border-radius: 18px; border-width: 0px;
+                      background-image: none; box-shadow: none; }
 #kapatma-baslik { font-size: 64px; font-weight: 700; }
 #kapatma-sayac { font-size: 170px; font-weight: 700; }
 #kapatma-neden { font-size: 30px; }
@@ -688,6 +694,20 @@ def faaliyet_bildirim_gosterilir(durum, ana_gorunur: bool) -> bool:
     return bool(durum.get("faaliyet"))
 
 
+def video_bildirim_gosterilir(durum, ana_gorunur: bool) -> bool:
+    """0.30.0 (kural 47): yeni video bildirimi; kilitli tahtada ve tam ekran sayfa açıkken bekler."""
+    durum = durum or {}
+    return not (ana_gorunur or durum.get("kilitli") or durum.get("acil") or durum.get("sinav"))
+
+
+def yeni_video(liste, gorulen: set) -> dict | None:
+    """Tahtaya inmiş ve bu oturumda henüz bildirilmemiş en yeni video."""
+    for v in liste if isinstance(liste, list) else []:
+        if v.get("hazir") and v.get("id") not in gorulen:
+            return v
+    return None
+
+
 def faaliyet_bildirim_konumu(alan: tuple[int, int, int, int], en: int, boy: int, bosluk: int,
                              yuzer: tuple[int, int, int] | None = None) -> tuple[int, int]:  # fmt: skip
     """Sağ üst köşe (USB bildirimi sağ alttadır); yüzer düğme sağ kenarda ve aynı yükseklikteyse onun altına iner."""
@@ -813,7 +833,11 @@ def renk_stili(palet: dict) -> str:
         "#gorsel-perde { background-color: #000000; }\n"
         "#gorsel-buyuk-baslik { color: #ffffff; }\n"
         "#video-sayfa, #video-alan { background-color: #000000; }\n"
-        "#video-baslik { color: #ffffff; }\n"
+        "#video-baslik, #video-zaman { color: #ffffff; }\n"
+        "#video-cubuk trough { background-color: #4b5563; }\n"
+        "#video-cubuk highlight { background-color: #ffffff; }\n"
+        "#video-cubuk slider { background-color: #ffffff; }\n"
+        "#video-sayfa button:disabled { opacity: 0.45; }\n"
         "#tus-perde { background-color: rgba(0, 0, 0, 0.55); }\n"
         f"#gun-sayi, #sayac-kalan.son {{ color: {p['vurgu']}; }}\n"
         f"#gun-ad, #gun-alt, #kilit-bos, #sayac-bitis {{ color: {p['soluk']}; }}\n"
@@ -1539,6 +1563,12 @@ def calistir() -> int:
                 self.faaliyet_bildirim = FaaliyetBildirimi(self)
             except Exception as hata:
                 print(f"Faaliyet bildirimi kurulamadı: {type(hata).__name__}: {hata}", file=sys.stderr)
+            # Yeni video bildirimi (0.30.0): kurulamazsa video yine yüzer düğmenin menüsündedir.
+            self.video_bildirim = None
+            try:
+                self.video_bildirim = VideoBildirimi(self)
+            except Exception as hata:
+                print(f"Video bildirimi kurulamadı: {type(hata).__name__}: {hata}", file=sys.stderr)
             # USB anahtar bildirimi (0.11.0): kurulamazsa ekran bildirimsiz çalışır (kilit ekranındaki düğme yeter).
             self.usb_bildirim = None
             try:
@@ -2321,21 +2351,117 @@ def calistir() -> int:
             self.video_surec = None
             self.video_kalan_oynatici = []
             self.video_bas = 0.0
+            self.video_denetim = None  # video.Denetim (0.30.0): duraklat, sar, ses
+            self.video_sure = 0
+            self.video_sarma = None  # çubuk sürüklenirken bekleyen zamanlayıcı
             self.video_alan = Gtk.DrawingArea()
             self.video_alan.set_name("video-alan")
             self.video_baslik = self._tek_satir("video-baslik")
+            self.video_baslik.set_xalign(0)
             self.video_kapat = self._dugme("Kapat", lambda: self.baglanti.gonder({"tur": "duyuru_kapat"}))
             alt = self._kutu(Gtk.Orientation.HORIZONTAL, 24)
             self._kenar(alt, 48, 48, 12, 12)
             alt.pack_start(self.video_baslik, True, True, 0)
             alt.pack_end(self.video_kapat, False, False, 0)
+            # 0.30.0 (kural 47): oynatma denetimi. Oynatıcı yanıt verene kadar pasiftir. Enler sabittir: düğme yazısı
+            # değişince satır oynamasın.
+            self.video_sessiz = self._dugme("Sesi kapat", self._video_sessiz_degis, en=230)
+            self.video_dugmeler = [
+                self._dugme("Duraklat", self._video_duraklat_degis, en=210),
+                self._dugme("Başa al", lambda: self._video_git(0), en=180),
+                self._dugme("Ses −", lambda: self._video_ses(-1), en=130),
+                self._dugme("Ses +", lambda: self._video_ses(1), en=130),
+                self.video_sessiz,
+            ]
+            self.video_duraklat = self.video_dugmeler[0]
+            for dugme in reversed(self.video_dugmeler):
+                alt.pack_end(dugme, False, False, 0)
+            self.video_cubuk = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+            self.video_cubuk.set_name("video-cubuk")
+            self.video_cubuk.set_draw_value(False)
+            self.video_cubuk.set_can_focus(False)
+            self.video_cubuk.connect("change-value", self._video_cubuk_degisti)
+            self.video_zaman = Gtk.Label(label="0:00 / 0:00")
+            self.video_zaman.set_name("video-zaman")
+            self.video_zaman.set_xalign(1)
+            self._olcu(self.video_zaman.set_size_request, 230, -1)
+            cizgi = self._kutu(Gtk.Orientation.HORIZONTAL, 24)
+            self._kenar(cizgi, 48, 48, 12, 0)
+            cizgi.pack_start(self.video_cubuk, True, True, 0)
+            cizgi.pack_end(self.video_zaman, False, False, 0)
             sayfa = Gtk.EventBox()
             sayfa.set_name("video-sayfa")
             kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
             kutu.pack_start(self.video_alan, True, True, 0)
             kutu.pack_end(alt, False, False, 0)
+            kutu.pack_end(cizgi, False, False, 0)
             sayfa.add(kutu)
             return sayfa
+
+        # ---- video denetimi (0.30.0, kural 47)
+        def _video_denetim_yaz(self):
+            """Düğmelerin, çubuğun ve sürenin o anki durumu."""
+            d = self.video_denetim
+            hazir = d is not None and d.hazir
+            for dugme in self.video_dugmeler:
+                dugme.set_sensitive(hazir)
+            self.video_cubuk.set_sensitive(hazir)
+            if d is None:
+                self.video_cubuk.set_value(0)
+                self.video_zaman.set_text(f"0:00 / {video.sure_yaz(self.video_sure)}")
+                return
+            self.video_sessiz.set_sensitive(hazir and d.ses_izi is not None)
+            for dugme, yazi in ((self.video_duraklat, "Oynat" if d.durdu else "Duraklat"),
+                                (self.video_sessiz, "Sesi aç" if d.sessiz else "Sesi kapat")):  # fmt: skip
+                if dugme.get_label() != yazi:
+                    dugme.set_label(yazi)
+            if self.video_sarma is None:
+                konum = max(0.0, min(d.konum(), self.video_sure))
+                self.video_cubuk.set_value(konum)
+                self.video_zaman.set_text(f"{video.sure_yaz(konum)} / {video.sure_yaz(self.video_sure)}")
+
+        def _video_kalan_bildir(self):
+            """Duraklatma ve sarma ekranda kalma süresini değiştirir; servis bilmezse videoyu yarıda kaldırırdı."""
+            d = self.video_denetim
+            kalan = max(0, min(self.video_sure, math.ceil(self.video_sure - d.konum())))
+            self.baglanti.gonder({"tur": "video_kalan", "id": self.video_kimlik, "kalan": kalan, "durdu": d.durdu})
+            self._video_denetim_yaz()
+
+        def _video_duraklat_degis(self):
+            if self.video_denetim is not None:
+                self.video_denetim.oynat(durdur=not self.video_denetim.durdu)
+                self._video_kalan_bildir()
+
+        def _video_git(self, sn):
+            if self.video_denetim is not None:
+                self.video_denetim.git(sn)
+                self._video_kalan_bildir()
+
+        def _video_ses(self, yon):
+            if self.video_denetim is not None:
+                self.video_denetim.ses_degis(yon)
+                self._video_denetim_yaz()
+
+        def _video_sessiz_degis(self):
+            if self.video_denetim is not None:
+                self.video_denetim.sesi_kapat(not self.video_denetim.sessiz)
+                self._video_denetim_yaz()
+
+        def _video_cubuk_degisti(self, _w, _tur, deger):
+            """Parmak kayarken her adımda sarılmaz; 0,3 sn durunca bir kez sarılır."""
+            deger = max(0.0, min(float(deger), self.video_sure))
+            self.video_cubuk.set_value(deger)
+            self.video_zaman.set_text(f"{video.sure_yaz(deger)} / {video.sure_yaz(self.video_sure)}")
+            if self.video_sarma is not None:
+                GLib.source_remove(self.video_sarma)
+
+            def _sar():
+                self.video_sarma = None
+                self._video_git(deger)
+                return False
+
+            self.video_sarma = GLib.timeout_add(300, _sar)
+            return True
 
         def _video_ciz(self, duyuru):
             self.video_baslik.set_text(duyuru.get("baslik") or "DUYURU")
@@ -2347,6 +2473,9 @@ def calistir() -> int:
                 self.video_kimlik = duyuru.get("id")
                 self.video_kalan_oynatici = video.oynaticilar()
                 self.video_bas = time.monotonic()
+                self.video_sure = duyuru["video"]["sure_sn"]
+                self.video_cubuk.set_range(0, max(1, self.video_sure))
+                self._video_denetim_yaz()
                 if not self.video_kalan_oynatici:
                     self._video_bildir("oynatici_yok")
                     return
@@ -2370,7 +2499,11 @@ def calistir() -> int:
 
                     alan.ensure_native()
                     ad, program = self.video_kalan_oynatici.pop(0)
-                    self.video_surec = sistem.oynatici_baslat(video.komut(ad, program, alan.get_xid(), v["yol"]))
+                    yuva = video.yuva_ac() if ad == "mpv" else ""
+                    self.video_surec = sistem.oynatici_baslat(
+                        video.komut(ad, program, alan.get_xid(), v["yol"], yuva), denetimli=ad == "vlc"
+                    )
+                    self.video_denetim = video.Denetim(ad, self.video_surec, yuva, v["sure_sn"])
                     self.video_bas = time.monotonic()
                     self.gunluk.yaz("video_basladi", oynatici=ad)
                 except Exception as hata:  # X11 değil ya da program başlamadı
@@ -2378,13 +2511,18 @@ def calistir() -> int:
                     self._video_bildir("hata")
                     return False
                 return True
+            denetim = self.video_denetim
+            denetim.tur()
+            self._video_denetim_yaz()
+            konum = denetim.konum()
             if self.video_surec.poll() is None:
-                if gecen <= v["sure_sn"] + 10:
+                if konum <= v["sure_sn"] + 10:
                     return True
                 self._video_bildir("oynatildi")  # oynatıcı sonda takıldı
                 return False
-            self.video_surec = None
-            kod = video.bitis_kodu(gecen, v["sure_sn"])
+            self.video_surec = self.video_denetim = None
+            denetim.kapat()
+            kod = video.bitis_kodu(konum, v["sure_sn"])
             if kod == "hata" and gecen < 3 and self.video_kalan_oynatici:
                 self.video_bas = time.monotonic()
                 return True  # öbür oynatıcı denenir
@@ -2394,7 +2532,11 @@ def calistir() -> int:
         def _video_durdur(self):
             """Oynatıcıyı kapatır; 2 sn içinde kapanmazsa öldürür. Ana döngü beklemez."""
             surec, self.video_surec = self.video_surec, None
+            denetim, self.video_denetim = self.video_denetim, None
             self.video_kimlik = None
+            if self.video_sarma is not None:
+                GLib.source_remove(self.video_sarma)
+                self.video_sarma = None
             if surec is None:
                 return
 
@@ -2405,6 +2547,8 @@ def calistir() -> int:
                 except Exception:
                     surec.kill()
                     surec.wait()
+                if denetim is not None:
+                    denetim.kapat()
 
             threading.Thread(target=_bekle, daemon=True).start()
 
@@ -3849,6 +3993,8 @@ def calistir() -> int:
                 self.usb_bildirim.guncelle(self.durum, self.gorunur)
             if getattr(self, "faaliyet_bildirim", None) is not None:
                 self.faaliyet_bildirim.guncelle(self.durum, self.gorunur)
+            if getattr(self, "video_bildirim", None) is not None:
+                self.video_bildirim.guncelle(self.durum, self.gorunur)
 
         def _sayfayi_ciz(self):
             durum = self.durum or {}
@@ -4386,6 +4532,71 @@ def calistir() -> int:
             if self.acik:
                 self.pencere.hide()
             self.acik = False
+
+    class VideoBildirimi(FaaliyetBildirimi):
+        """0.30.0 (kural 47): tahtaya inen yeni video için köşe bildirimi (sol üst) — [Şimdi oynat] [Sonra]. Her video için
+        oturumda bir kez çıkar; "Sonra" denince video yüzer düğmenin menüsünde durur. Odak çalmaz, dersi kesmez."""
+
+        def __init__(self, ekran):
+            super().__init__(ekran)
+            self.gorulen = set()
+            self.sunulan = None
+            self.kapat.set_label("Sonra")
+            self.kutu.remove(self.kapat)
+            self.oynat = Gtk.Button(label="Şimdi oynat")
+            self.oynat.set_can_focus(False)
+            self.oynat.set_focus_on_click(False)
+            self.oynat.connect("clicked", lambda *_: self._oynat())
+            satir = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=olcekle(12, self.olcek))
+            satir.set_halign(Gtk.Align.END)
+            satir.pack_start(self.oynat, False, False, 0)
+            satir.pack_start(self.kapat, False, False, 0)
+            self.kutu.pack_start(satir, False, False, 0)
+
+        def _yerlestir(self):
+            ax, ay, _en, _boy = self._olcek_uygula()
+            bosluk = olcekle(USB_BILDIRIM_BOSLUK, self.olcek)
+            y = ay + bosluk
+            yuzer = getattr(self.ekran, "yuzer", None)
+            if yuzer is not None and getattr(yuzer, "istenen", False):
+                dx, dy = yuzer.pencere.get_position()
+                _, dogal = self.pencere.get_preferred_size()
+                if dx < ax + bosluk + dogal.width and dy < y + dogal.height:  # düğme sol üstteyse altına in
+                    y = dy + int(yuzer.cap) + bosluk
+            self.pencere.move(ax + bosluk, y)
+
+        def _oynat(self):
+            kimlik = (self.sunulan or {}).get("id")
+            self.gizle(tuket=True)
+            if kimlik is not None and self.ekran.yuzer is not None:
+                self.ekran.yuzer.video_baslat(kimlik)
+
+        def guncelle(self, durum, ana_gorunur):
+            liste = (durum or {}).get("video_liste") or []
+            if self.sunulan is not None and self.sunulan["id"] not in {v.get("id") for v in liste}:
+                self.sunulan = None  # durduruldu ya da süresi doldu
+            if self.sunulan is None:
+                self.sunulan = yeni_video(liste, self.gorulen)
+            # Düğme kapalıysa "Sonra" denen videoya ulaşılamaz: bildirim de çıkmaz.
+            dugme = (durum or {}).get("dugme") or {}
+            if self.sunulan is None or dugme.get("acik") is not True or not video_bildirim_gosterilir(durum, ana_gorunur):
+                self.gizle()
+                return
+            self.baslik.set_text("Yeni video")
+            self.metin.set_text(f"{self.sunulan['baslik'][:80]} ({video.sure_yaz(self.sunulan['sure_sn'])})\n"
+                                "Sonra izletmek için yüzer düğmeden Videolar'ı açın.")  # fmt: skip
+            if not self.acik:
+                self.kutu.show_all()
+                self.pencere.show()
+                self.acik = True
+            self.pencere.resize(1, 1)
+            self._yerlestir()
+
+        def gizle(self, tuket=False):
+            if tuket and self.sunulan is not None:
+                self.gorulen.add(self.sunulan["id"])
+                self.sunulan = None
+            super().gizle()
 
     Ekran()
     Gtk.main()

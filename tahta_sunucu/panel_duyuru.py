@@ -20,7 +20,7 @@ from starlette.requests import ClientDisconnect
 
 from tahta_ajan import bicim
 
-from . import acil, duyuru, gorsel, guvenlik, hedef, metin, program, sinav, video, vt, zamanlama
+from . import acil, dugme, duyuru, gorsel, guvenlik, hedef, metin, program, sinav, video, vt, zamanlama
 from .zamanlama import ISTANBUL
 
 GECMIS_EN_COK = 100
@@ -79,11 +79,11 @@ def _hedef_formu(ham: dict) -> dict:
 
 def _kalis_formu(kip: str, kalis_sn: int) -> dict:
     """Kalış süresini formun iki alanına çevirir: tam gün ise gün, değilse saat."""
-    if kip != "duran" or kalis_sn <= 0:
+    if kip not in duyuru.KALICI_KIPLER or kalis_sn <= 0:
         return {"kip": "tam"}
     if kalis_sn % 86400 == 0:
-        return {"kip": "duran", "kalis": kalis_sn // 86400, "kalis_birim": "gun"}
-    return {"kip": "duran", "kalis": max(1, kalis_sn // 3600), "kalis_birim": "saat"}
+        return {"kip": kip, "kalis": kalis_sn // 86400, "kalis_birim": "gun"}
+    return {"kip": kip, "kalis": max(1, kalis_sn // 3600), "kalis_birim": "saat"}
 
 
 def plandan_form(plan) -> dict:
@@ -190,7 +190,7 @@ def secenekler(b) -> dict:
 
 
 # Duyuru metni/süre iletileri (zamanlama.form_coz bunları zaman alanlarından ÖNCE denetler).
-_ICERIK_HATALARI = ("Duyuru metni ", "Duyuru başlığı", "Görsel", "Video", "Duyuruya ya görsel", "Süre ", "Kilit ekranında ", "Duyurunun nerede ")
+_ICERIK_HATALARI = ("Duyuru metni ", "Duyuru başlığı", "Görsel", "Video", "Duyuruya ya görsel", "Yüzer düğme", "Süre ", "Kilit ekranında ", "Duyurunun nerede ")
 
 
 def hata_yeri(hata: Exception) -> str:
@@ -248,13 +248,17 @@ async def gorselleri_al(form, simdi: int) -> tuple[list[str], str]:
 def videoyu_al(form, gorseller) -> tuple[str, str]:
     """(video özeti, hata iletisi). Video formda yalnız gizli `video` alanıdır (yükleme /api/duyuru-video ile yapılır)."""
     sha = "" if form.get("video_cikar") == "1" else str(form.get("video") or "")
+    listede = form.get("kip") == "liste"
     if not sha:
-        return "", ""
+        return "", video.ILETI_LISTE if listede else ""
     with vt.islem() as b:
         if not video.bilgisi(b, sha):
             return "", video.ILETI_YOK
+        dugme_acik = dugme.ayar_al(b)["acik"]
     if gorseller:
         return sha, video.ILETI_IKISI
+    if listede and not dugme_acik:
+        return sha, video.ILETI_DUGME
     return sha, video.ILETI_KIP if form.get("kip") == "duran" else ""
 
 
@@ -348,6 +352,7 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                 "metin": bicim.duz(d["metin"])[:120] if d["bicim"] else d["metin"][:120],
                 "sure_dk": d["sure_sn"] // 60,
                 "duran": d["kip"] == "duran",
+                "listede": d["kip"] == "liste",
                 "gorsel": gorsel_sayisi.get(d["id"], 0),
                 "video": bool(d["video"]),
                 "video_sonuc": video_sonuc.get(d["id"], ""),
@@ -443,7 +448,7 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                    for t in b.execute(f"SELECT * FROM tahta WHERE id IN ({isaret})", list(idler)))  # fmt: skip
         return f" {eski} tahtanın ajanı eski: orada yalnız yazı görünür." if eski else ""
 
-    def video_notu(b, idler, vid: str, hemen: bool) -> str:
+    def video_notu(b, idler, vid: str, hemen: bool, kip: str = "tam") -> str:
         """Videoyu oynatamayacak hedef tahtalar, sayıyla: eski ajan, oynatıcısı yok, (hemen gönderimde) kilitli."""
         if not vid or not idler:
             return ""
@@ -451,12 +456,15 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
         eski = oynaticisiz = kilitli = 0
         for t in b.execute(f"SELECT * FROM tahta WHERE id IN ({isaret})", list(idler)):
             durum = acil.durum_oku(t)
-            if video.YETENEK not in acil.yetenekler(t):
+            if (video.LISTE_YETENEGI if kip == "liste" else video.YETENEK) not in acil.yetenekler(t):
                 eski += 1
             elif durum.get("video_oynatici") == "":
                 oynaticisiz += 1
             elif durum.get("kilitli"):
                 kilitli += 1
+        if kip == "liste":
+            ek = f" {eski} tahtanın ajanı eski: orada video görünmez." if eski else ""
+            return ek + (f" {oynaticisiz} tahtada video oynatıcı (VLC ya da mpv) yok." if oynaticisiz else "")
         ek = f" {eski} tahtanın ajanı eski: orada yalnız yazı görünür." if eski else ""
         if oynaticisiz:
             ek += f" {oynaticisiz} tahtada video oynatıcı (VLC ya da mpv) yok: orada varsa yazı görünür."
@@ -522,7 +530,7 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
                         gorsel_sn=bilgi["gorsel_sn"],
                         video=vid,
                     )
-                    ek = gorsel_notu(b, sonuc[1], gorseller) + video_notu(b, sonuc[1], vid, True)
+                    ek = gorsel_notu(b, sonuc[1], gorseller) + video_notu(b, sonuc[1], vid, True, bilgi["kip"])
             if not sonuc:
                 return form_sayfasi(istek, k, gonderilen_form(form, gorseller, vid), hata=hata, durum_kodu=400, hata_yeri="kime")
             y.uyandir_hepsi(sonuc[1])
@@ -555,7 +563,7 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
             gorsel.bagla(b, "plan", plan_id, gorseller)
             plan = b.execute("SELECT * FROM duyuru_plani WHERE id = ?", (plan_id,)).fetchone()
             hedefler = [t["id"] for t in hedef.coz(b, temiz)]
-            ek = gorsel_notu(b, hedefler, gorseller) + video_notu(b, hedefler, vid, False)
+            ek = gorsel_notu(b, hedefler, gorseller) + video_notu(b, hedefler, vid, False, bilgi["kip"])
             ozet = hedef.ozet(b, temiz) + (f" · {len(gorseller)} görsel" if gorseller else "") + (" · video" if vid else "")
             vt.kayit_dus(b, k["ad"], "Duyuru planı oluşturuldu", f"#{plan_id} {zamanlama.ozet(plan)} · {ozet}", ip)
         return y.yonlendir("/duyurular", plan_iletisi(plan, simdi, len(hedefler)) + ek)
@@ -657,7 +665,7 @@ def kaydet(uygulama, y) -> None:  # noqa: C901 (uç tanımları)
             gorsel.bagla(b, "plan", plan_id, gorseller)
             guncel = b.execute("SELECT * FROM duyuru_plani WHERE id = ?", (plan_id,)).fetchone()
             hedefler = [t["id"] for t in hedef.coz(b, temiz)]
-            ek = gorsel_notu(b, hedefler, gorseller) + video_notu(b, hedefler, vid, False)
+            ek = gorsel_notu(b, hedefler, gorseller) + video_notu(b, hedefler, vid, False, bilgi["kip"])
             vt.kayit_dus(
                 b, k["ad"], "Duyuru planı düzenlendi", f"#{plan_id} {zamanlama.ozet(guncel)} · {hedef.ozet(b, temiz)}", ip
             )

@@ -7,20 +7,23 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import struct
 import time
 from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
 from yardimci import TZ, gir, ileti, kur_ve_gir, plan_formu, sorgu, tahta_ekle
 
 from tahta_ajan import ayar as ajan_ayar
-from tahta_ajan import baglanti, servis, sistem, tani
+from tahta_ajan import baglanti, ekran, servis, sistem, tani, yuzer
 from tahta_ajan import video as ajan_video
-from tahta_sunucu import video, vt
+from tahta_sunucu import dugme, video, vt
 
 ORTAK = ["acil", "duyuru_id", "duyuru_bicim", "duran_duyuru", "duyuru_gorsel"]
 YENI = {"kilitli": False, "yetenekler": [*ORTAK, "duyuru_video"], "video_oynatici": "vlc"}
+LISTELI = {**YENI, "yetenekler": [*YENI["yetenekler"], "video_liste"]}
 GIZLI = b"+41.0082+028.9784/ Uydurma Telefon"
 
 
@@ -102,7 +105,8 @@ def test_her_yerden_kesilen_ya_da_bozulan_dosya_yalniz_valueerror_verir(tmp_path
 
 def test_sinirlar_sunucu_ve_ajanda_ayni():
     assert (video.BOYUT_EN_COK, video.SURE_EN_COK) == (ajan_video.BOYUT_EN_COK, ajan_video.SURE_EN_COK)
-    assert video.YETENEK in servis.YETENEKLER
+    assert {video.YETENEK, video.LISTE_YETENEGI} <= set(servis.YETENEKLER)
+    assert video.LISTE_EN_COK == ajan_video.SECILEN_EN_COK
     assert set(video._METINDEN) == set(ajan_video.SONUC.values())  # panel her sonucu tanır
     assert ajan_video.BASARISIZ | ajan_video.EKRAN_KODLARI <= set(ajan_video.SONUC)
 
@@ -484,3 +488,220 @@ def test_istemci_araligi_surdurur_ya_da_bastan_yazar(monkeypatch):
     assert _indir(monkeypatch, _Yanit(404, b"yok", {}), b"01")[:2] == (404, b"01")
     kod, veri, _ = _indir(monkeypatch, _Yanit(200, b"0" * 11, {}))
     assert kod is None and len(veri) <= 10
+
+
+# ---- 0.30.0 (kural 47): öğretmenin başlattığı video ----------------------------------------------------------------
+LISTE = {"kip": "liste", "kalis": "7", "kalis_birim": "gun"}
+
+
+def test_liste_kipi_durumdur_komutu_yalniz_yetenekliye_gider(okul, panel, tahta, saat):
+    listeli = tahta_ekle(panel, tahta, "Listeli", durum=LISTELI)  # 3 numaralı tahta
+    sha = _yukle(panel)
+    metin = ileti(panel.post("/duyurular", data=_form(sha, **LISTE)))
+    assert "2 tahtanın ajanı eski: orada video görünmez." in metin
+    assert {t: v for t, v in _komutlar().items()} == {3: {"duyuru_id": 1, "liste": True}}
+    yayin = sorgu("SELECT * FROM duyuru")[0]
+    assert (yayin["kip"], yayin["bitis"]) == ("liste", saat.t + 7 * 86400)
+    y = _bekle(tahta, listeli, LISTELI)
+    assert y["ayar"]["video_listesi"] == [{
+        "id": 1, "baslik": "Tanıtım", "kalan_sn": 7 * 86400, "video": {"sha256": sha, "boyut": len(mp4()), "sure_sn": 12}}]  # fmt: skip
+    assert [v["sha256"] for v in y["ayar"]["videolar"]] == [sha]
+    assert y["ayar"]["duran_duyurular"] == []  # kilit ekranına girmez
+    assert "video_listesi" not in _bekle(tahta, okul["yeni"])["ayar"]
+    assert tahta.get(f"/ajan/video/{sha}", headers=listeli).status_code == 200
+    k = y["komutlar"][0]
+    _bekle(tahta, listeli, LISTELI, [{"komut_id": k["id"], "basarili": True, "cikti": ajan_video.SONUC["listede"]}])
+    sayfa = panel.get("/duyurular").text
+    assert "Video: 1 tahtanın yüzer düğmesinde" in sayfa and "yüzer düğmede" in sayfa
+    # Süre dolunca ya da durdurulunca düşer.
+    saat.ilerlet(6 * 86400)
+    assert _bekle(tahta, listeli, LISTELI)["ayar"]["video_listesi"][0]["kalan_sn"] == 86400
+    gir(panel, "yonetici")
+    panel.post("/duyurular/yayin/1/durdur")
+    y = _bekle(tahta, listeli, LISTELI)
+    assert y["ayar"]["video_listesi"] == [] and [k["tur"] for k in y["komutlar"]] == ["duyuru_kaldir"]
+
+
+def test_liste_kipi_form_kurallari(okul, panel):
+    sha = _yukle(panel)
+    for alanlar, beklenen in (
+        ({"video": "", "metin": "Yazı"}, "Yüzer düğmede yalnız video durur"),
+        ({"kalis": "31"}, "1 saat ile 30 gün"),
+        ({"kalis": "x"}, "1 saat ile 30 gün"),
+    ):
+        y = panel.post("/duyurular", data=_form(sha, **{**LISTE, **alanlar}))
+        assert y.status_code == 400 and beklenen in y.text, alanlar
+        assert 'value="liste" checked' in y.text
+    with vt.islem() as b:
+        vt.ayar_yaz(b, dugme.AYAR_ANAHTARI, {"acik": False})
+    y = panel.post("/duyurular", data=_form(sha, **LISTE))
+    assert y.status_code == 400 and "Yüzer düğme kapalı" in y.text
+    assert sorgu("SELECT * FROM duyuru") == []
+
+
+def test_liste_kipli_plan_ve_kopya_kipi_korur(okul, panel, tahta, uygulama, saat):
+    listeli = tahta_ekle(panel, tahta, "Listeli", durum=LISTELI)
+    sha = _yukle(panel)
+    panel.post("/duyurular", data=_form(sha, **LISTE, zaman="bir_kez", bir_tarih="2026-11-16", bir_saat="09:30"))
+    for yol in ("/duyurular/plan/1", "/duyurular/yeni?kopya=1"):
+        assert 'value="liste" checked' in panel.get(yol).text
+    saat.ilerlet(1800)
+    uygulama.state.duyuru_zamanlayici(datetime.fromtimestamp(saat.t, TZ))
+    assert _bekle(tahta, listeli, LISTELI)["ayar"]["video_listesi"][0]["video"]["sha256"] == sha
+    assert 'value="liste" checked' in panel.get("/duyurular/yeni?yayin=1").text
+
+
+def _listele(s, kalan=600, sha=SHA):
+    s._yanit_isle({"ayar": {"videolar": [{"sha256": sha, "boyut": len(V)}], "video_listesi": [
+        {"id": 5, "baslik": "Tanıtım", "kalan_sn": kalan, "video": {"sha256": sha, "boyut": len(V), "sure_sn": 12}},
+        {"id": "x", "baslik": "Bozuk", "kalan_sn": 5, "video": None}]}})  # fmt: skip
+
+
+def test_ajan_listeyi_gosterir_ogretmen_baslatir_yeniden_izletir(ajan, tmp_path):
+    giden = []
+    ajan.ekranlar[1]["gonder"] = giden.append
+    _listele(ajan)
+    oge = {"id": 5, "baslik": "Tanıtım", "sure_sn": 12}
+    assert ajan.gorunum()["video_liste"] == [{**oge, "hazir": False}]
+    ajan.ekran_mesaji(1, {"tur": "video_ac", "id": 5})
+    assert ajan.duyuru is None and "iniyor" in giden[-1]["mesaj"]
+    _tur(ajan)
+    assert ajan.gorunum()["video_liste"] == [{**oge, "hazir": True}] and ajan.gorunum()["duyuru"] is None
+    assert ajan.komut_uygula({"id": 80, "tur": "duyuru", "veri": {"duyuru_id": 5, "liste": True}}) == (True, ajan_video.SONUC["listede"])
+    for _ in range(2):  # yeniden izletilir
+        ajan.ekran_mesaji(1, {"tur": "video_ac", "id": 5})
+        d = ajan.gorunum()["duyuru"]
+        assert d["video"]["sure_sn"] == 12 and d["kapatilabilir"] is True
+        ajan._kaydet()
+        assert SHA not in (tmp_path / "var" / "durum.json").read_text("utf-8")
+        ajan.ekran_mesaji(1, {"tur": "video_sonuc", "id": 5, "kod": "oynatildi"})
+        assert ajan.duyuru is None and _sonuc(ajan) == []  # komutu yoktur: sonuç yazılmaz
+    # Oynatılamazsa öğretmen nedenini görür.
+    ajan.ekran_mesaji(1, {"tur": "video_ac", "id": 5})
+    ajan.ekran_mesaji(1, {"tur": "video_sonuc", "id": 5, "kod": "oynatici_yok"})
+    assert giden[-1]["tur"] == "dugme_sonuc" and giden[-1]["mesaj"] == ajan_video.SONUC["oynatici_yok"]
+    # Panelden durdurulursa oynarken de kalkar.
+    ajan.ekran_mesaji(1, {"tur": "video_ac", "id": 5})
+    ajan.komut_uygula({"id": 81, "tur": "duyuru_kaldir", "veri": {"duyuru_id": 5}})
+    ajan._yanit_isle({"ayar": {"videolar": [], "video_listesi": []}})
+    assert ajan.duyuru is None and ajan.gorunum()["video_liste"] == []
+
+
+def test_ajan_listeden_kilitliyken_acilmaz_suresi_dolunca_duser(ajan):
+    _listele(ajan)
+    _tur(ajan)
+    ajan.kilitli = True
+    assert ajan.video_ac(5)[0] is False
+    ajan.kilitli = False
+    assert ajan.video_ac(99)[0] is False
+    ajan.ekranlar.clear()
+    assert ajan.video_ac(5)[0] is False
+    ajan.video_liste[0]["bitis"] = time.monotonic() - 1
+    assert ajan.gorunum()["video_liste"] == [] and ajan._video_liste_suresi_denetle() is True
+
+
+def test_duraklatma_suresi_uzatir_unutulan_video_kalkar(ajan):
+    _oynat(ajan)
+
+    def bildir(**ek):
+        ajan.ekran_mesaji(1, {"tur": "video_kalan", "id": 5, **ek})
+        return ajan.duyuru["bitis"] - time.time()
+
+    assert bildir(kalan=8, durdu=True) == pytest.approx(8 + 20 + ajan_video.DURAKLAMA_EN_COK_SN, abs=2)
+    assert bildir(kalan=12, durdu=False) == pytest.approx(32, abs=2)  # başa alındı
+    for bozuk in ({"kalan": 13}, {"kalan": -1}, {"kalan": "5"}, {"kalan": True}, {}):
+        assert bildir(durdu=True, **bozuk) == pytest.approx(32, abs=2)
+    bildir(kalan=8, durdu=True)
+    ajan.duyuru["bitis"] = time.time() - 1
+    ajan._video_denetle()
+    assert ajan.duyuru is None and _sonuc(ajan) == [(77, True, ajan_video.SONUC["kesildi"])]
+
+
+def test_yuzer_menude_videolar_ve_bildirim():
+    liste = [{"id": 7, "baslik": "Çok uzun bir okul tanıtım filmi başlığı burada", "sure_sn": 754, "hazir": True},
+             {"id": 8, "baslik": "İkinci", "sure_sn": 5, "hazir": False}]  # fmt: skip
+    ayar = yuzer.dugme_ayari({"dugme": {"acik": True, "islemler": ["kilitle"]}, "video_liste": liste})
+    assert [v["etkin"] for v in ayar["videolar"]] == [True, False]
+    assert ayar["videolar"][0]["etiket"].endswith("… (12:34)") and ayar["videolar"][1]["etiket"] == "İkinci (iniyor)"
+    assert yuzer.menu_ogeleri(ayar)[0] == {"islem": "video", "etiket": "Videolar (2)", "etkin": True}
+    assert all(o["islem"] != "video" for o in yuzer.menu_ogeleri(yuzer.dugme_ayari({"dugme": {"acik": True, "islemler": []}})))
+    assert ekran.yeni_video(liste, set())["id"] == 7 and ekran.yeni_video(liste, {7}) is None  # inmemişi bildirmez
+    assert ekran.video_bildirim_gosterilir({}, False) is True
+    for durum, ana in (({"kilitli": True}, False), ({"acil": {}, "sinav": {"x": 1}}, False), ({}, True)):
+        assert ekran.video_bildirim_gosterilir(durum, ana) is False
+
+
+# ---- oynatıcı denetimi (sahte VLC borusu ve mpv soketi) ----------------------------------------------------------------
+class SahteDenetim(ajan_video.Denetim):
+    def __init__(self, ad):
+        self.an, self.giden, self.gelen = 100.0, [], b""
+        boru = SimpleNamespace(fileno=lambda: 0, close=lambda: None)
+        super().__init__(ad, SimpleNamespace(stdin=boru, stdout=boru), sure_sn=60, saat=lambda: self.an)
+
+    def _yolla(self, satir):
+        self.giden.append(satir)
+
+    def _oku(self):
+        veri, self.gelen = self.gelen, b""
+        return veri
+
+    def gecir(self, sn, gelen=b""):
+        self.an += sn
+        self.gelen = gelen
+        self.giden.clear()
+        self.tur()
+        return self.giden
+
+
+@pytest.fixture()
+def boru_yok(monkeypatch):
+    monkeypatch.setattr(os, "set_blocking", lambda *a: None, raising=False)
+
+
+def test_vlc_denetimi(boru_yok):
+    d = SahteDenetim("vlc")
+    assert d.hazir is False
+    d.gecir(1, b"VLC media player\r\n> 1\r\n( audio vol")
+    assert d.hazir and d.konum() == pytest.approx(1, abs=0.6)
+    assert d.gecir(1, b"ume: 256 )\r\n") == ["get_time", "atrack"] and d.ses == 100
+    d.sesi_kapat(True)  # ses kanalı bilinmeden komut gitmez
+    assert d.giden == ["get_time", "atrack"]
+    d.gecir(1, b"+----[ Audio Track ]\r\n| -1 - Disable\r\n| 3 - Track 1 - [T\xc3\xbcrk\xc3\xa7e] *\r\n+----[ end ]\r\n")
+    assert d.ses_izi == 3
+    d.giden.clear()
+    d.sesi_kapat(True)
+    d.oynat(True)
+    d.sesi_kapat(False)  # duraklamışken bekler, oynatınca uygulanır
+    assert d.giden == ["atrack -1", "pause"]
+    konum = d.konum()
+    d.gecir(30)
+    assert d.konum() == konum
+    d.giden.clear()
+    d.oynat(False)
+    d.git(0)
+    d.git(999)
+    assert d.giden == ["pause", "atrack 3", "seek 0", "seek 59"]
+    d.giden.clear()
+    for _ in range(20):
+        d.ses_degis(-1)
+    assert d.ses == d.EN_AZ_SES and "volume 0" not in d.giden  # 0 düzeyi tahtada kalıcı olurdu
+    d.sesi_kapat(True)
+    d.ses_degis(1)
+    assert d.sessiz is False and d.giden[-2:] == ["volume 77", "atrack 3"]
+
+
+def test_mpv_denetimi():
+    d = SahteDenetim("mpv")
+    d.gecir(1, b'{"data":12.5,"request_id":1,"error":"success"}\n{"event":"idle"}\nbozuk\n[1]\n')
+    assert d.hazir and d.konum() == 12.5
+    d.giden.clear()
+    d.oynat(True)
+    d.sesi_kapat(True)
+    d.git(5)
+    d.ses_degis(1)
+    assert [json.loads(x)["command"] for x in d.giden] == [
+        ["set_property", "pause", True], ["set_property", "mute", True], ["seek", 5.0, "absolute"],
+        ["set_property", "volume", 100], ["set_property", "mute", False]]  # fmt: skip
+    k = ajan_video.komut("mpv", "mpv", 1, "a", "/x/s")
+    assert "--input-ipc-server=/x/s" in k and "--vo=gpu,xv,x11" in k  # sdl çıkışı pencereye gömülmez
+    assert "oldrc" in ajan_video.komut("vlc", "vlc", 1, "a")

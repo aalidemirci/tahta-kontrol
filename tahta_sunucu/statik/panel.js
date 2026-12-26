@@ -1806,7 +1806,7 @@
     var kosullular = Array.prototype.slice.call(form.querySelectorAll(".kosullu[data-kosul]"));
     function uygula() {
       kosullular.forEach(function (k) {
-        k.hidden = secili(form, k.getAttribute("data-kosul")) !== k.getAttribute("data-deger");
+        k.hidden = k.getAttribute("data-deger").split(" ").indexOf(secili(form, k.getAttribute("data-kosul"))) < 0;
       });
     }
     form.addEventListener("change", uygula);
@@ -1826,7 +1826,7 @@
       kosullular.forEach(function (k) {
         // İç içe koşul (Tekrarlı › Günlük/Haftalık): üstteki gizliyse içteki zaten görünmez.
         // Gizli alanlar yine gönderilir; sunucu yalnız seçili zamanlamanın alanlarını okur.
-        k.hidden = secili(form, k.getAttribute("data-kosul")) !== k.getAttribute("data-deger");
+        k.hidden = k.getAttribute("data-deger").split(" ").indexOf(secili(form, k.getAttribute("data-kosul"))) < 0;
       });
       if (gonder) {
         var hemen = secili(form, "zaman") === "hemen" && !plan;
@@ -1877,8 +1877,8 @@
       alanYaz("ozet-zaman", zamanMetni());
       var sure = form.querySelector('input[name="sure_dk"]');
       var kapat = form.querySelector('input[name="kapatilabilir"]');
-      if (sure) alanYaz("ozet-sure", sure.value || "—");
-      if (kapat) alanYaz("ozet-kapat", kapat.checked ? "öğretmen kapatabilir" : "öğretmen kapatamaz");
+      if (sure) alanYaz("ozet-sure", secili(form, "kip") === "liste" ? "öğretmen başlatır" : (sure.value || "—") + " dk ekranda");
+      if (kapat) alanYaz("ozet-kapat", kapat.checked || secili(form, "kip") === "liste" ? "öğretmen kapatabilir" : "öğretmen kapatamaz");
     }
 
     // Tahta önizlemesi: başlık boşsa tahtadaki varsayılan başlık. 0.25.0: metnin biçimi SUNUCUDA çözülür
@@ -2107,6 +2107,9 @@
       var videoCikar = function () {
         videoKutu.textContent = "";
         videoDurum.textContent = "";
+        // Videosuz duyuruda "Öğretmen başlatsın" geçersizdir.
+        var tamKipi = form.querySelector('input[name="kip"][value="tam"]');
+        if (tamKipi && secili(form, "kip") === "liste") { tamKipi.checked = true; tamKipi.dispatchEvent(new Event("change", { bubbles: true })); }
         videoYaz();
         videoSec.focus();
       };
@@ -2167,6 +2170,9 @@
           try { v = JSON.parse(x.responseText); } catch (h) { v = {}; }
           if (x.status !== 200 || !v.sha256) { videoBitti(v.hata || "Video yüklenemedi."); return; }
           videoKoy(v);
+          // Yeni eklenen videonun ön seçimi: kendiliğinden başlamasın, öğretmen başlatsın (0.30.0).
+          var listeKipi = form.querySelector('input[name="kip"][value="liste"]');
+          if (listeKipi) { listeKipi.checked = true; listeKipi.dispatchEvent(new Event("change", { bubbles: true })); }
           videoBitti("Video eklendi.");
         });
         x.addEventListener("error", function () { videoBitti("Video yüklenemedi; sunucuya ulaşılamıyor."); });
