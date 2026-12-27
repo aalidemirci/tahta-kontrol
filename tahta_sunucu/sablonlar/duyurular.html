@@ -25,7 +25,7 @@
   <tr>
     <td data-etiket="Başlık"><strong>{{ d.baslik or 'DUYURU' }}</strong>{% if d.gorsel %}<div class="not" data-gorsel-sayisi>{{ d.gorsel }} görsel</div>{% endif %}{% if d.video %}<div class="not" data-video-satiri>Video{% if d.video_sonuc %}: {{ d.video_sonuc }}{% endif %}</div>{% endif %}<div class="not kirp">{{ d.metin }}</div></td>
     <td data-etiket="Hedef">{{ d.hedef }}</td>
-    <td data-etiket="Bitiş">{{ d.bitis | saat }}</td>
+    <td data-etiket="Bitiş">{{ d.bitis | tarih }}</td>
     <td data-etiket="Teslim">{{ d.teslim.ulasan }}/{{ d.teslim.toplam }} tahtada gösterildi</td>
     <td data-etiket="İşlem">{% if d.durdurabilir %}<form method="post" action="/duyurular/yayin/{{ d.id }}/durdur" class="satir-ici"><button class="tehlike">Durdur</button></form>{% endif %}</td>
   </tr>

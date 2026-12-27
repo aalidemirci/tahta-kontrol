@@ -322,6 +322,7 @@ Tahtada ajan 0.29.0; `docs/surum-0.29.0.md`. Kişi içermeyen görsellerle denen
 ### 4.10 Videoyu öğretmenin başlatması ve yönetmesi (0.30.0)
 
 Tahtada ajan 0.30.0; `docs/surum-0.30.0.md`. Önce tek tahtada denenir.
+27.12.2026: bir ETAP tahtasında video düğmeleri ve yüzer düğmedeki liste sorunsuz (kullanıcı bildirimi; satırlar tek tek işaretlenmedi).
 
 | # | Deneme | Beklenen | Sonuç |
 |---|---|---|---|

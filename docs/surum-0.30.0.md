@@ -1,6 +1,6 @@
 # 0.30.0 — Videoyu öğretmen başlatır ve yönetir
 
-26 Aralık 2026. GitHub'da yayımlandı. Gerçek bir ETAP tahtasında denenmedi.
+26 Aralık 2026. GitHub'da yayımlandı. 27 Aralık 2026'da bir ETAP tahtasında denendi: video düğmeleri ve yüzer düğmedeki liste sorunsuz.
 
 ## Neden
 

@@ -160,6 +160,16 @@ def test_duran_yayin_komutu_ve_durum_yetenege_gore(okul, panel, tahta, saat):
     assert bekle(tahta, okul["yeni"], YENI)["ayar"]["duran_duyurular"] == []
 
 
+def test_gunlerce_duran_yayinin_bitisi_tarihiyle_yazilir(okul, panel, saat):
+    """Yalnız saat yazılırsa 5 gün duracak yayın bugün bitecekmiş gibi görünür (Duyurular ve Bugün)."""
+    from datetime import datetime
+
+    d = _yayimla(panel, kalis="5")
+    tarih = datetime.fromtimestamp(d["bitis"], zamanlama.ISTANBUL).strftime("%d.%m.%Y %H:%M")
+    assert f'<td data-etiket="Bitiş">{tarih}</td>' in panel.get("/duyurular").text
+    assert f"{tarih}'" in panel.get("/").text.replace("&#39;", "'")
+
+
 def test_en_cok_uc_en_yenisi_onde_ve_durdurma(okul, panel, tahta, saat):
     idler = []
     for i in range(4):

@@ -453,18 +453,24 @@ def duyuru_ozeti(b, an: int) -> dict:
 
     Duyuru METNİ, oluşturan ve hedef adları SELECT edilmez (yalnız başlık, tahta sayısı, saat). İki sorgu.
     `tahta_sayisi` gönderim hedefidir (çevrimdışı tahtalar dahil), o an gösteren tahta sayısı değildir; şablon
-    "N tahtaya gönderildi" der. `bitis`: "13:56'da" (program.saat_eki).
+    "N tahtaya gönderildi" der. `bitis`: "13:56'da" (program.saat_eki); yayın
+    başka bir gün bitiyorsa başında tarih durur ("31.12.2026 18:35'te").
     """
     yayinda = b.execute(
         "SELECT id, baslik, bitis, tahta_sayisi FROM duyuru WHERE durum = 'gonderildi' AND bitis > ? ORDER BY an DESC, id DESC",
         (an,),
     ).fetchall()
-    ekranda = [
-        {"baslik": d["baslik"] or "Başlıksız duyuru", "tahta_sayisi": d["tahta_sayisi"],
-         "bitis": program.saat_eki(datetime.fromtimestamp(d["bitis"], ISTANBUL).strftime("%H:%M"))}
-        for d in yayinda[:OLAY_EN_COK]
-    ]  # fmt: skip
     simdi = datetime.fromtimestamp(an, ISTANBUL)
+
+    def bitis_yaz(epoch: int) -> str:
+        z = datetime.fromtimestamp(epoch, ISTANBUL)
+        gun = "" if z.date() == simdi.date() else z.strftime("%d.%m.%Y ")
+        return gun + program.saat_eki(z.strftime("%H:%M"))
+
+    ekranda = [
+        {"baslik": d["baslik"] or "Başlıksız duyuru", "tahta_sayisi": d["tahta_sayisi"], "bitis": bitis_yaz(d["bitis"])}
+        for d in yayinda[:OLAY_EN_COK]
+    ]
     gun_sonu = int((simdi.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)).timestamp())
     bugunku = []
     for p in b.execute(
