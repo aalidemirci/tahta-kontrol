@@ -54,6 +54,7 @@ AD_EN_UZUN = 60
 TAHTA_HATA_ADET, TAHTA_HATA_PENCERE_SN, TAHTA_KAPALI_SN = 10, 600, 600
 CIFT_ARDISIK, CIFT_BEKLEME_SN = 3, 120
 OGRETMEN_HATA_ADET, OGRETMEN_PENCERE_SN = 10, 86400
+TELEFON_HATA_ADET, TELEFON_PENCERE_SN, TELEFON_BEKLEME_SN = 10, 600, 600  # 0.31.0: öğretmen başına, bütün tahtalar
 
 ILETI_ETKIN_DEGIL = "Ders yoklaması bu okulda etkin değil."
 # `oturum_kaydedeni`nin USB eki: "...(tahta:X) USB K7Q2M9XA" (anahtar kimliği alfabesi, metnin sonunda).
@@ -619,6 +620,10 @@ def pin_uret() -> str:
         return pin
 
 
+def pin_var(b, ogretmen_id: int) -> bool:
+    return bool(b.execute("SELECT 1 FROM ogretmen_pin WHERE ogretmen_id = ? AND pin_ozet IS NOT NULL", (ogretmen_id,)).fetchone())
+
+
 def pin_bicimli(pin: str) -> str:
     return f"{pin[:3]} {pin[3:]}"
 
@@ -645,6 +650,31 @@ class PinKapisi:
         self.tahta_kapali: dict[int, int] = {}
         self.cift_hatalari: dict[tuple[int, str], int] = {}
         self.cift_bekleme: dict[tuple[int, str], int] = {}
+        self.telefon_hatalari: dict[str, list[int]] = {}
+        self.telefon_bekleyen: dict[str, int] = {}
+        self._usb: PinKapisi | None = None
+
+    @property
+    def usb(self) -> PinKapisi:
+        """Telefonu tanımlı öğretmenin USB anahtar PIN'i için ayrı sayaçlar: kilit ekranında başkasının girdiği
+        yanlış telefon kodları yedek yolu bekletmesin."""
+        if self._usb is None:
+            self._usb = PinKapisi()
+        return self._usb
+
+    # Telefon kodunda öğretmen başına sınır BÜTÜN tahtalar içindir ve yalnız süreli bekletir (kural 48): öğretmen
+    # kodunu bilen öğrenci öğretmeni kalıcı kilitleyemesin.
+    def telefon_bekleme(self, kod: str, an: int) -> int:
+        return max(0, self.telefon_bekleyen.get(kod, 0) - an)
+
+    def telefon_hata(self, kod: str, an: int) -> int:
+        liste = [z for z in self.telefon_hatalari.get(kod, []) if an - z < TELEFON_PENCERE_SN] + [an]
+        self.telefon_hatalari[kod] = liste
+        if len(liste) < TELEFON_HATA_ADET:
+            return 0
+        del self.telefon_hatalari[kod]
+        self.telefon_bekleyen[kod] = an + TELEFON_BEKLEME_SN
+        return TELEFON_BEKLEME_SN
 
     def bekleme(self, tahta_id: int, kod: str, an: int) -> tuple[int, str]:
         """(bekleme sn, ileti); 0 ise deneme serbest."""
@@ -678,7 +708,7 @@ class PinKapisi:
 
 
 def pin_dogrula(
-    b, kapi: PinKapisi, kod, pin, tahta_id: int, an: int, *, yalniz_telefon: bool = False
+    b, kapi: PinKapisi, kod, pin, tahta_id: int, an: int, *, yalniz_telefon: bool = False, usb: bool = False
 ) -> tuple[str, object, int]:
     """Kod + PIN doğrulaması. Döndürür: (durum, öğretmen satırı | None, bekleme_sn).
 
@@ -687,8 +717,9 @@ def pin_dogrula(
     aynı süreyi harcar (sahte özetle karşılaştırılır).
 
     0.31.0 (kural 48): telefonu tanımlı öğretmende `pin` telefon kodudur ve kendi PIN'i GEÇMEZ. Ek durum "kullanildi":
-    kod doğru ama daha önce kullanılmış (hata sayılmaz). `yalniz_telefon` (kilit açma): PIN hiçbir öğretmende geçmez;
-    telefonu olmayanın denemesi öğretmenin PIN sayacına yazılmaz, yalnız bellek katmanlarında sayılır.
+    kod doğru ama daha önce kullanılmış (hata sayılmaz). `yalniz_telefon` (kilit açma): PIN hiçbir öğretmende geçmez.
+    Telefon yolundaki hata PIN sayacına yazılmaz ve kalıcı kilitlemez, yalnız süreli bekletir; PIN kilidi de telefon
+    kodunu durdurmaz. `usb`: öğretmenin kendi USB anahtarı tahtada takılıdır; PIN'i varsa telefonu tanımlı olsa da PIN'i sorulur.
     """
     kod = str(kod or "")[:8]
     pin = str(pin or "")[:16]
@@ -702,11 +733,14 @@ def pin_dogrula(
             "JOIN ogretmen_pin p ON p.ogretmen_id = o.id WHERE p.kod = ?",
             (kod,),
         ).fetchone()
-    if satir and satir["kilitli"]:
+    telefonlu = bool(satir and satir["aktif"] and telefon_kod.kullanir(b, satir["id"]) and not (usb and satir["pin_ozet"]))
+    telefon_yolu = telefonlu or yalniz_telefon
+    if telefon_yolu and (bekleme := kapi.telefon_bekleme(kod, an)):
+        return "bekle", None, bekleme
+    if satir and satir["kilitli"] and not telefon_yolu:
         guvenlik.parola_dogrula(pin, _sahte_ozet())
         return "kilitli", satir, 0
     gecerli_bicim = len(pin) == 6 and metin.rakam_mi(pin)
-    telefonlu = bool(satir and satir["aktif"] and telefon_kod.kullanir(b, satir["id"]))
     pinli = bool(satir and satir["aktif"] and satir["pin_ozet"] and not telefonlu and not yalniz_telefon)
     ozet = satir["pin_ozet"] if pinli else _sahte_ozet()
     dogru = guvenlik.parola_dogrula(pin if gecerli_bicim else "x", ozet) and gecerli_bicim and pinli
@@ -717,9 +751,13 @@ def pin_dogrula(
         dogru = sonuc == "tamam"
     if dogru:
         kapi.basarili(tahta_id, kod)
+        if pinli and satir["hatali_sayi"]:  # günlere yayılan yazım hataları birikip öğretmeni kilitlemesin
+            b.execute("UPDATE ogretmen_pin SET hatali_sayi = 0, hatali_ilk = NULL WHERE ogretmen_id = ?", (satir["id"],))
         return "tamam", satir, 0
     bekleme = kapi.hata(tahta_id, kod, an)
-    if pinli or telefonlu:
+    if telefon_yolu and kod_gecerli(kod):
+        bekleme = max(bekleme, kapi.telefon_hata(kod, an))
+    if pinli:
         ilk = satir["hatali_ilk"]
         if not ilk or an - ilk >= OGRETMEN_PENCERE_SN:
             sayi, ilk = 1, an
@@ -792,7 +830,8 @@ def oturum_coz(b, belirtec, tahta_id: int, an: int):
         "LEFT JOIN ogretmen o ON o.id = y.ogretmen_id LEFT JOIN ogretmen_pin p ON p.ogretmen_id = y.ogretmen_id "
         "LEFT JOIN kullanici k ON k.id = y.kullanici_id LEFT JOIN usb_anahtar a ON a.id = y.anahtar_id "
         "WHERE y.belirtec_ozet = ? AND y.tahta_id = ? AND y.bitis > ? "
-        "AND ((y.ogretmen_id IS NOT NULL AND o.aktif = 1 AND p.kilitli = 0) "
+        "AND ((y.ogretmen_id IS NOT NULL AND o.aktif = 1 "
+        "    AND (p.kilitli = 0 OR EXISTS (SELECT 1 FROM ogretmen_telefon t WHERE t.ogretmen_id = o.id))) "
         "  OR (y.kullanici_id IS NOT NULL AND k.aktif = 1 AND k.rol IN ('yonetici', 'idareci')) "
         "  OR (y.ogretmen_id IS NULL AND y.kullanici_id IS NULL AND a.sahip_turu = 'sube' AND a.sube IS NOT NULL)) "
         "AND (y.anahtar_id IS NULL OR a.durum = 'etkin')",

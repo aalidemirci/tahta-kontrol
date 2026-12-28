@@ -43,10 +43,11 @@ UYGULAMA_ADI = "Tahta Kontrol"
 ILETI_KAPALI = "Telefon koduyla açma bu okulda etkin değil."
 ILETI_HATALI = "Öğretmen kodu ya da telefon kodu hatalı."
 ILETI_KULLANILDI = "Bu kod bir kez kullanıldı. Telefonda yeni kod çıkınca onu girin."
-ILETI_KILITLI = "Girişiniz çok sayıda hatalı deneme nedeniyle kilitlendi. Okul idaresine başvurun."
 ILETI_SINAV = "Sınav sürüyor; kilit telefon koduyla açılamaz."
 ILETI_ACIL = "Acil durum yayını sürüyor; kilit telefon koduyla açılamaz."
 ILETI_IPUCU = "Telefonunuz tanımlıysa PIN yerine uygulamadaki kodu girin."
+ILETI_USB_PIN = "USB anahtarla kendi PIN'inizi girin; telefon kodu burada geçmez."
+ILETI_USB_KOD = "PIN'iniz yok; telefonunuzdaki uygulamanın kodunu girin."
 ILETI_TAHTA_KAPALI = "Bu tahtada çok fazla hatalı deneme yapıldı. Kod girişi 10 dakika kapalı."
 
 
@@ -160,7 +161,9 @@ class TanimDeposu:
 
     def temizle(self, an: int | None = None) -> None:
         an = vt.simdi() if an is None else an
-        self._kayitlar = {k: t for k, t in self._kayitlar.items() if t.bitis > an}
+        for k, t in list(self._kayitlar.items()):  # yerinde siler: zamanlayıcı ayrı iş parçacığından çağırır
+            if t.bitis <= an:
+                self._kayitlar.pop(k, None)
 
     def baslat(self, ogretmen_id: int, kod: str, kullanici_id: int, an: int) -> tuple[str, Tanim]:
         self.temizle(an)
@@ -239,6 +242,10 @@ class DevamDeposu:
         belirtec = guvenlik.belirtec()
         self._kayitlar[tahta_id] = (guvenlik.ozet(belirtec), ogretmen_id, an + DEVAM_SN)
         return belirtec
+
+    def ogretmen_sil(self, ogretmen_id: int) -> None:
+        """Telefonu değişen ya da kaldırılan öğretmenin eski telefonla kazandığı haklar düşer."""
+        self._kayitlar = {t: k for t, k in self._kayitlar.items() if k[1] != ogretmen_id}
 
     def al(self, tahta_id: int, belirtec, an: int) -> int | None:
         kayit = self._kayitlar.get(tahta_id)

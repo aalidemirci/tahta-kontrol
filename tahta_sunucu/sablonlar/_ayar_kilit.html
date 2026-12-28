@@ -53,7 +53,9 @@
     </div>
     {% call nedir('Telefon yanında değilse, değişirse ya da sunucuya ulaşılamazsa?') %}
     <ul>
-      <li>Telefonunu unutan öğretmen kilidi ortak kilit koduyla ya da USB anahtarla açabilir; yoklama panelden girilir.</li>
+      <li>Telefonunu unutan öğretmen kilidi ortak kilit koduyla ya da USB anahtarla açabilir (anahtarda PIN soruluyorsa kendi PIN'ini girer); yoklamayı USB anahtarla alır ya da idare panelden girer.</li>
+      <li>Yanlış kod öğretmeni kilitlemez: çok yanlış denemede telefon girişi en çok 10 dakika bekler, USB anahtar çalışmaya devam eder.</li>
+      <li>Ortak kilit kodunu tamamen kaldırmayın: kod yokken açılışta kilit, otomatik giriş ve yüzer düğmedeki “Kilitle” çalışmaz. Kod yayıldıysa yenisini belirleyin.</li>
       <li>Telefon kaybolur ya da değişirse Öğretmenler ve PIN sayfasından “Kaldır” deyin; PIN yeniden geçerli olur.</li>
       <li>Kodlar saate bağlıdır: sunucu bilgisayarının saati bir dakikadan çok kayarsa kodlar kabul edilmez. Telefon tanımlanırken fark varsa söylenir.</li>
       <li>Sunucuya ulaşılamayan tahtada telefon kodu çalışmaz (kilit, sunucu 90 saniye görülmezse tahtadan açılır).</li>

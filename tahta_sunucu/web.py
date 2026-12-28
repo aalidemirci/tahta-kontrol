@@ -2819,6 +2819,8 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         ("yedek", yedek_zamanlayici),
         # 0.11.0: indirilmeden süresi dolan USB anahtarlar düşer (işlem kaydına "indirilmedi").
         ("usb_bekleyen", uygulama.state.usb_bekleyen_temizle),
+        # 0.31.0: doğrulanmadan bırakılan telefon tanımının gizli anahtarı bellekte beklemez.
+        ("telefon_tanimlari", uygulama.state.telefon_tanimlari.temizle),
         # 0.13.1: süresi dolan öğretmen programı önizlemesi (ham adlar) bellekte beklemez.
         ("ogretmen_program_onizleme", uygulama.state.ogretmen_program_onizleme.suresi_dolanlari_sil),
         # GitHub'dan yeni sürüm denetimi: günde en çok bir kez; ağ çağrısını kendi arka plan işinde yapar.

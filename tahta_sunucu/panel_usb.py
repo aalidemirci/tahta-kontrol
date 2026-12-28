@@ -368,6 +368,9 @@ def kaydet(uygulama, y) -> None:
         if not isinstance(pin, str) or not pin:
             return hata(ua.ILETI_PIN_GEREK, "pin_gerek", 403, pin_gerek=True)
         kapi = pin_kapisi()
+        telefonlu = satir["sahip_turu"] == "ogretmen" and telefon_kod.kullanir(b, sahip["id"])
+        if telefonlu:
+            kapi = kapi.usb
         kim = f"tahta:{tahta['ad']}"
         durum, bekleme = ua.pin_dogrula(b, kapi, satir, sahip, pin, tahta["id"], an)
         ayrinti = ua.kimlik_bicimli(satir["kimlik"])
@@ -387,8 +390,9 @@ def kaydet(uygulama, y) -> None:
         if durum == "kullanildi":  # 0.31.0: öğretmenin telefon kodu doğru ama kullanılmış
             return hata(telefon_kod.ILETI_KULLANILDI, "pin", 403, bekleme_sn=0)
         vt.kayit_dus(b, kim, "Hatalı USB anahtar PIN'i", ayrinti, ip(istek))
-        if satir["sahip_turu"] == "ogretmen" and telefon_kod.etkin(b):
-            return hata(f"{ua.ILETI_PIN_HATALI} {telefon_kod.ILETI_IPUCU}", "pin", 403, bekleme_sn=0)
+        if telefonlu:
+            ipucu = telefon_kod.ILETI_USB_PIN if yk.pin_var(b, sahip["id"]) else telefon_kod.ILETI_USB_KOD
+            return hata(f"{ua.ILETI_PIN_HATALI} {ipucu}", "pin", 403, bekleme_sn=0)
         return hata(ua.ILETI_PIN_HATALI, "pin", 403, bekleme_sn=0)
 
     @uygulama.post("/ajan/usb/tani")

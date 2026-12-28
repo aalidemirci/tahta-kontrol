@@ -6,7 +6,7 @@ import json
 import time
 
 import pytest
-from test_ajan_usb import BASLAT, servis  # noqa: F401
+from test_ajan_usb import BASLAT, servis, tak  # noqa: F401
 
 from tahta_ajan import ayar
 from tahta_ajan.ekran import telefon_tusu
@@ -137,3 +137,53 @@ def test_bosta_kalan_sayfa_kapanir(s):
     s._telefon_pin["son_dokunma"] -= 91
     s._telefon_denetle()
     assert s._telefon_pin is None and s.kilitli
+
+
+def test_onceki_kilidin_gec_yaniti_yeni_kilidi_acmaz(s):
+    s.ekran_mesaji(1, {"tur": "telefon_kilit_ac"})
+    sayfa = s._telefon_pin
+    s.komut_uygula({"tur": "kilit_ac"})
+    s.komut_uygula({"tur": "kilitle"})
+    s._telefon_kilit_gonder(sayfa, "112", "482913")
+    assert s.kilitli and s._telefon_devam is None
+
+
+@pytest.mark.parametrize("veri", [{}, {"kaynak": "program", "sure_sn": 600}])
+def test_yeniden_kilitlenince_gecis_hakki_aninda_duser(s, veri):
+    ac(s)
+    assert s._telefon_devam
+    s.komut_uygula({"tur": "kilitle", "veri": veri})
+    assert s.kilitli and s._telefon_devam is None
+
+
+@pytest.mark.parametrize("sayfa", ["telefon", "usb"])
+def test_bekleme_bitmeden_kod_sayfasi_kapanmaz(s, sayfa, monkeypatch):
+    an = {"t": time.monotonic()}
+    monkeypatch.setattr(time, "monotonic", lambda: an["t"])
+    p = {"hata": "çok", "istek": False, "bekleme_bitis": an["t"] + 120, "son_dokunma": an["t"]}
+    monkeypatch.setattr(s, "_usb_kilit_acilabilir", lambda: True)
+    setattr(s, f"_{sayfa}_pin", p)
+    denetle = s._telefon_denetle if sayfa == "telefon" else s._usb_denetle
+    yayin = []
+    monkeypatch.setattr(s, "yayinla", lambda: yayin.append(1))
+    an["t"] += 100
+    s.son_temas = time.time()
+    denetle()
+    assert getattr(s, f"_{sayfa}_pin") is p and p["bekleme_bitis"] and yayin  # açık kalır, kalan süre sayar
+    an["t"] += 21
+    denetle()
+    assert getattr(s, f"_{sayfa}_pin") is p and p["bekleme_bitis"] == 0 and p["hata"] == ""
+    an["t"] += 91
+    denetle()
+    assert getattr(s, f"_{sayfa}_pin") is None
+
+
+def test_usb_takiliyken_yoklama_anahtar_sahibinin_adina_acilir(s):
+    ayarlar = {"telefon_kodu": {"etkin": True, "kilit_acar": True}, "yoklama_etkin": True, "usb_anahtar": {"etkin": True}}
+    s._yanit_isle({"ayar": ayarlar})
+    ac(s)
+    assert s._telefon_devam
+    tak(s)
+    s.ekran_mesaji(1, {"tur": "yoklama_ac"})
+    assert "/ajan/usb/yoklama" in s.istemci.yollar() and YOKLAMA not in s.istemci.yollar()
+    assert s._telefon_devam is None

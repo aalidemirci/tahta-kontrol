@@ -435,6 +435,7 @@ class Servis:
         self.kilit_bitis = None
         self.kilit_neden = ""
         self.kilit_acilis = ""
+        self._telefon_pin = None  # yoldaki telefon kodu yanıtı SONRAKİ kilidi açmasın
 
     def _program_kilidi(self) -> bool:
         return self.kilitli and self.kilit_kaynak == "program"
@@ -869,9 +870,11 @@ class Servis:
                              subeler_once=list(oneri["subeler_once"]),
                              ders_adaylari=list(oneri["ders_adaylari"]) if oneri["sube"] else [])  # fmt: skip
                     y["son_dokunma"] = time.monotonic()
+                    if y["usb"]:
+                        self._telefon_devam = None  # tahtada artık anahtarın sahibi var: yoklama onun adına açılır
                     if self._telefon_devam_gecerli():
                         # Kilidi az önce telefon koduyla açan öğretmen: PIN sayfası açılmadan oturum istenir.
-                        y.update(istek=True, usb=False)
+                        y["istek"] = True
                         telefon_baslat, self._telefon_devam = self._telefon_devam[0], None
                     elif y["usb"] and not self.usb["pin_gerek"]:
                         # USB anahtar, PIN sorulmuyor: PIN sayfası hiç açılmadan oturum istenir.
@@ -1565,10 +1568,13 @@ class Servis:
                 degisti = True
             p = self._usb_pin
             if p is not None:
-                if not self._usb_kilit_acilabilir() or (not p["istek"] and simdi - p["son_dokunma"] >= USB_PIN_BOSTA_SN):
+                bosta = not p["istek"] and not p["bekleme_bitis"] and simdi - p["son_dokunma"] >= USB_PIN_BOSTA_SN
+                if not self._usb_kilit_acilabilir() or bosta:
                     self._usb_pin, degisti = None, True
-                elif p["bekleme_bitis"] and simdi >= p["bekleme_bitis"]:
-                    p["bekleme_bitis"], p["hata"], degisti = 0.0, "", True
+                elif p["bekleme_bitis"]:
+                    degisti = True  # kalan süre ekranda sayar
+                    if simdi >= p["bekleme_bitis"]:
+                        p.update(bekleme_bitis=0.0, hata="", son_dokunma=simdi)
             if (u["durum"] == "cevrimdisi" and self._usb_gizli is not None and not u.get("yeniden")
                     and self.istemci is not None and self.kayitli() and not self.cevrimdisi()):  # fmt: skip
                 u["yeniden"], yeniden = True, True
@@ -1790,10 +1796,14 @@ class Servis:
             if self._telefon_devam is not None and not self._telefon_devam_gecerli():
                 self._telefon_devam = None
             if p is not None:
-                if not self._telefon_acilabilir() or (not p["istek"] and simdi - p["son_dokunma"] >= TELEFON_PIN_BOSTA_SN):
+                bosta = not p["istek"] and not p["bekleme_bitis"] and simdi - p["son_dokunma"] >= TELEFON_PIN_BOSTA_SN
+                if not self._telefon_acilabilir() or bosta:
                     self._telefon_pin, degisti = None, True
-                elif p["bekleme_bitis"] and simdi >= p["bekleme_bitis"]:
-                    p["bekleme_bitis"], p["hata"], degisti = 0.0, "", True
+                elif p["bekleme_bitis"]:
+                    # Bekleme boyunca sayfa açık kalır ve kalan süre ekranda sayar; bitince boşta süresi yeniden başlar.
+                    degisti = True
+                    if simdi >= p["bekleme_bitis"]:
+                        p.update(bekleme_bitis=0.0, hata="", son_dokunma=simdi)
         if degisti:
             self.yayinla()
 
@@ -2613,6 +2623,7 @@ class Servis:
                 self._kilit_birak()
                 self.kilitli = True
                 self.kilit_kaynak = "idare"
+                self._telefon_devam = None
                 self._kaydet()
             self.olaylar.append(olay)
         gunluk.info("Yüzer düğme: %s", olay)
@@ -3081,6 +3092,7 @@ class Servis:
                 self._kilit_birak()
                 self.kilitli = True
                 self.kilit_kaynak = "idare"
+                self._telefon_devam = None
                 self._kaydet()
             self.yayinla()
             return True, self._ekran_notu("Kilitlendi.")
@@ -3217,6 +3229,7 @@ class Servis:
                 return True, "Zaten idare kilidinde; uygulanmadı."
             self.kilitli = True
             self.kilit_kaynak = "program"
+            self._telefon_devam = None
             self.kilit_bitis = time.monotonic() + sure
             self.kilit_neden = neden
             self.kilit_acilis = acilis

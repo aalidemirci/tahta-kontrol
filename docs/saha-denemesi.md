@@ -351,6 +351,8 @@ Tahtada ajan 0.31.0; `docs/surum-0.31.0.md`. Okula dağıtmadan önce tek tahtad
 | T8 | "Kaldır…" de; öğretmen PIN'iyle girsin | PIN geçer, telefon kodu geçmez | |
 | T9 | Ağ kablosunu çek, 90 sn bekle | Telefon düğmesi kalkar; kodsuz açma düğmesi gelir | |
 | T10 | Kilit ekranına bak: ders, duyuru, USB ve telefon düğmesi birlikte | Düğmeler sığar, metin kesilmez | |
+| T11 | USB anahtar ve "Öğretmen anahtarında PIN sorulsun" açık; telefonlu öğretmen anahtarını takıp kilidi açsın | Kendi PIN'i geçer | |
+| T12 | Üç kez yanlış telefon kodu gir, 2 dakika bekle | Sayfa açık kalır, süre sayar, sonra yeni kod geçer | |
 
 ### 3.4 Ders yoklaması (0.6.0)
 

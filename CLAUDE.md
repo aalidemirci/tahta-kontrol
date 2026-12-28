@@ -4,8 +4,9 @@ Yerel geliştirme 0.31.0 (kullanıcı isteği 28.12.2026, "google authenticator 
 kural 48, tasarım §14.5): öğretmen telefonundaki doğrulama uygulamasının koduyla kilidi açar ve yoklama alır; telefonu
 tanımlı öğretmenin PIN'i geçmez. Ayar varsayılan KAPALI. Ajan DEĞİŞTİ (yetenek `telefon_kodu`), göç VAR (`ogretmen_telefon`),
 yeni bağımlılık `segno`. Yayımlanmamış duyuru bitiş tarihi düzeltmesini (`b6adca6`) de içerir. Ayrıntılar VARSAYILDI (§17 soru
-225–232). `docs/surum-0.31.0.md`, saha §4.11 (T1–T10). Testlerle ve deneme sunucusunda tarayıcıyla denendi; kilit ekranı
-28.12.2026'da kapta (Xvfb) dört çözünürlükte ölçüldü, sığdı. Gerçek telefonla ve ETAP'ta denenmedi. Yayımlanmadı.
+225–232). `docs/surum-0.31.0.md`, saha §4.11 (T1–T12). Testlerle ve deneme sunucusunda tarayıcıyla denendi; kilit ekranı
+28.12.2026'da kapta (Xvfb) dört çözünürlükte ölçüldü, sığdı. Bağımsız incelemenin (Antigravity) dokuz bulgusu aynı gün
+giderildi. Gerçek telefonla ve ETAP'ta denenmedi. Yayımlanmadı.
 
 Yerel geliştirme 0.30.0 (kullanıcı isteği 26.12.2026, "başa alma, durdurma, sesi açma kapama ... ekleyebilir miyiz" +
 "yüzer düğmeden gönderilen videoyu görüp istediğinde başlatma"; kural 47, tasarım §6.6): video ekranında Duraklat, Başa al,
@@ -1218,12 +1219,15 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    `telefon_kod.py`, `panel_telefon.py`).
    - **Ayar:** `telefon_kodu` varsayılan KAPALI; ayrı form, nöbetçi `tk_formu`. Yalnız yönetici tanımlar ve kaldırır; doğru kod
      girilmeden `ogretmen_telefon`'a yazılmaz.
-   - **PIN:** telefon tanımlı ve özellik açıkken PIN geçmez; kaldırılınca geri gelir. PIN HİÇBİR öğretmende kilit açmaz. Hata iletisi
+   - **PIN:** telefon tanımlı ve özellik açıkken PIN geçmez; kaldırılınca geri gelir. Tek istisna öğretmenin takılı USB anahtarıdır
+     (kullanıcı onayı 28.12.2026; `pin_dogrula(usb=True)`, sayaçlar `PinKapisi.usb`). PIN HİÇBİR öğretmende kilit açmaz. Hata iletisi
      telefonu olanla olmayanı ayırt ettirmez.
-   - **Tek kullanım:** bir adım bir kez geçer, kilit ve yoklama ortaktır. "Kolaylık" için gevşetilmez. Hatalar PIN sayacındadır.
+   - **Tek kullanım:** bir adım bir kez geçer, kilit ve yoklama ortaktır. "Kolaylık" için gevşetilmez. Hatalar PIN sayacına YAZILMAZ,
+     öğretmeni kalıcı kilitlemez: bütün tahtalarda 10 hata → 10 dk bekleme (öğrenci öğretmeni kilitleyemesin).
    - **Kilit:** sınavda, acilde, çevrimdışıyken çalışmaz; ortak kod, USB anahtar ve kural 3 değişmez.
    - **Tahtada:** gizli değer, özet ya da çevrimdışı doğrulama tahtaya İNMEZ (kural 5). Kod ve 5 dk'lık geçiş belirteci yalnız
      servis belleğindedir; ekrana, `durum.json`'a, günlüğe gitmez; kilitlenince düşer.
+     USB anahtar takılıysa kullanılmaz (yoklama yanlış ada açılmasın).
    - **İz:** işlem kaydına yalnız öğretmen kodu; gizli ve kod yazılmaz. Karekodda okul ve kişi adı yoktur. Aramaya girmez (kural 36).
 
 ## Bilinen tuzaklar

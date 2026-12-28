@@ -7,12 +7,14 @@ import html
 import re
 
 import pytest
+from test_usb_anahtar import USB_DURUMU, anahtar_al, usb, usb_ayar
 from test_yoklama import (  # noqa: F401
     YOKLAMA_DURUMU,
     ajan,
     baslat,
     hazir,
     ogretmen_ekle,
+    tahta_ekle,
     tum_metin,
 )
 from yardimci import bekle, gir, ileti, kimlik, kullanici_ekle, sorgu
@@ -189,17 +191,84 @@ def test_pin_hicbir_ogretmende_kilit_acmaz(telefonlu, panel, tahta):
     assert sorgu("SELECT hatali_sayi FROM ogretmen_pin WHERE ogretmen_id = ?", oid)[0]["hatali_sayi"] == 0
 
 
-def test_hatali_kodlar_bekletir_ve_ogretmeni_kilitler(telefonlu, panel, tahta, saat):
-    kodlar = []
-    for _ in range(yk.OGRETMEN_HATA_ADET + 10):
-        kodlar.append(kilit_ac(tahta, telefonlu, "000000").status_code)
-        saat(601)
-        if kodlar[-1] == 423:
-            break
-    assert kodlar[-1] == 423 and 429 in kodlar
-    assert kilit_ac(tahta, telefonlu, simdiki(telefonlu["gizli"])).status_code == 423
-    panel.post("/ogretmenler", data={"eylem": "pin_kilit_ac", "id": str(telefonlu["ogretmen_id"])})
-    assert kilit_ac(tahta, telefonlu, simdiki(telefonlu["gizli"])).status_code == 200
+def test_dort_tahtadan_hatali_kod_yalniz_bekletir_ve_telefonu_belli_etmez(telefonlu, panel, tahta, saat):
+    """Öğretmen kodunu bilen öğrenci öğretmeni kalıcı kilitleyemez; telefonu olan ve olmayan aynı yanıtları alır."""
+    tahtalar = [telefonlu["basliklar"]] + [tahta_ekle(panel, tahta, f"Tahta {i}") for i in range(3)]
+    _, diger = ogretmen_ekle(panel, "Başka", "Öğretmen")
+    yanitlar = {}
+    for kod in (telefonlu["kod"], diger):
+        yanitlar[kod] = [
+            tahta.post("/ajan/telefon/kilit_ac", headers=tahtalar[i % 4], json={"kod": kod, "pin": "000000"}) for i in range(11)
+        ]
+        saat(tk.DEVAM_SN * 3)
+    a, b = ([(y.status_code, y.json()) for y in yanitlar[k]] for k in (telefonlu["kod"], diger))
+    assert a == b and [d for d, _ in a][-2:] == [429, 429] and a[-1][1]["bekleme_sn"] == yk.TELEFON_BEKLEME_SN
+    assert sorgu("SELECT hatali_sayi, kilitli FROM ogretmen_pin WHERE kod = ?", telefonlu["kod"])[0] == {"hatali_sayi": 0, "kilitli": 0}
+    assert kilit_ac(tahta, telefonlu, simdiki(telefonlu["gizli"])).status_code == 200  # bekleme bitince kendiliğinden
+
+
+def test_bekleme_surerken_dogru_kod_da_gecmez_ama_usb_anahtar_calisir(telefonlu, panel, tahta):
+    usb_ayar(panel, ua_pin_ogretmen="1")
+    anahtar, _ = anahtar_al(panel, "ogretmen", telefonlu["ogretmen_id"])
+    h = telefonlu["basliklar"]
+    bekle(tahta, h, USB_DURUMU)
+    for i in range(10):  # aynı tahta: tahta sınırı da dolsun
+        kilit_ac(tahta, telefonlu, "000000", kod=telefonlu["kod"] if i % 2 else f"{200 + i}")
+    assert kilit_ac(tahta, telefonlu, simdiki(telefonlu["gizli"])).status_code == 429
+    assert usb(tahta, h, "tani", anahtar).status_code == 200
+    yanit = usb(tahta, h, "kilit_ac", anahtar, pin=simdiki(telefonlu["gizli"]))
+    assert yanit.status_code == 403 and tk.ILETI_USB_PIN in yanit.json()["hata"]  # anahtarda PIN sorulur
+    assert usb(tahta, h, "kilit_ac", anahtar, pin=telefonlu["pin"]).status_code == 200
+
+
+def test_usb_anahtarda_pini_olmayan_ogretmen_telefon_kodu_girer(telefonlu, panel, tahta):
+    usb_ayar(panel, ua_pin_ogretmen="1")
+    anahtar, _ = anahtar_al(panel, "ogretmen", telefonlu["ogretmen_id"])
+    bekle(tahta, telefonlu["basliklar"], USB_DURUMU)
+    with vt.islem() as b:
+        b.execute("UPDATE ogretmen_pin SET pin_ozet = NULL")
+    yanit = usb(tahta, telefonlu["basliklar"], "kilit_ac", anahtar, pin="000000")
+    assert yanit.status_code == 403 and tk.ILETI_USB_KOD in yanit.json()["hata"]
+    assert usb(tahta, telefonlu["basliklar"], "kilit_ac", anahtar, pin=simdiki(telefonlu["gizli"])).status_code == 200
+    assert "PIN üretin" in ileti(panel.post("/ogretmenler/telefon/kaldir", data={"id": str(telefonlu["ogretmen_id"])}))
+
+
+def test_pin_kilidi_telefon_kodunu_durdurmaz(telefonlu, panel, tahta):
+    with vt.islem() as b:
+        b.execute("UPDATE ogretmen_pin SET kilitli = 1")
+    yanit = baslat(tahta, telefonlu, pin=simdiki(telefonlu["gizli"]))
+    assert yanit.status_code == 200
+    liste = ajan(tahta, telefonlu["basliklar"], "liste", {"belirtec": yanit.json()["belirtec"], "sube": "10/A", "ders_no": 1})
+    assert liste.status_code != 401  # açılan oturum da yaşar
+    yanit = panel.post("/ogretmenler", data={"eylem": "pin_kilit_ac", "id": str(telefonlu["ogretmen_id"])})
+    assert "telefon kodunu kullanır" in ileti(yanit) and "aynı PIN" not in ileti(yanit)
+
+
+def test_dogru_pin_hata_sayacini_sifirlar(hazir, tahta):  # noqa: F811
+    yanlis = "000000" if hazir["pin"] != "000000" else "111111"
+    assert baslat(tahta, hazir, pin=yanlis).status_code == 403
+    assert baslat(tahta, hazir).status_code == 200
+    assert sorgu("SELECT hatali_sayi, hatali_ilk FROM ogretmen_pin")[0] == {"hatali_sayi": 0, "hatali_ilk": None}
+
+
+@pytest.mark.parametrize("nasil", ["degistir", "kaldir"])
+def test_eski_telefonun_gecis_hakki_duser(telefonlu, panel, tahta, saat, nasil):
+    devam = kilit_ac(tahta, telefonlu, simdiki(telefonlu["gizli"])).json()["devam"]
+    if nasil == "kaldir":
+        panel.post("/ogretmenler/telefon/kaldir", data={"id": str(telefonlu["ogretmen_id"])})
+    telefon_tanimla(panel, telefonlu["ogretmen_id"])
+    assert tahta.post("/ajan/telefon/yoklama", headers=telefonlu["basliklar"], json={"devam": devam}).status_code == 401
+
+
+def test_yarim_kalan_tanimin_gizlisi_zamanlayicida_silinir(hazir, panel, saat, uygulama):  # noqa: F811
+    ayar_ac(panel)
+    karekod_sayfasi(panel, hazir["ogretmen_id"])
+    temizle = dict(uygulama.state.zamanlayicilar)["telefon_tanimlari"]
+    temizle()
+    assert len(uygulama.state.telefon_tanimlari._kayitlar) == 1
+    saat(tk.TANIM_OMRU_SN)
+    temizle()
+    assert not uygulama.state.telefon_tanimlari._kayitlar
 
 
 def test_sinavda_acilde_ve_ayar_kapaliyken_acmaz(telefonlu, panel, tahta, monkeypatch):

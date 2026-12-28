@@ -6,7 +6,7 @@ Panel (yalnız yönetici; hepsi no-store):
   POST /ogretmenler/telefon/kaldir {id}         → tanımı siler, PIN yeniden geçerli olur
 Tahta (X-Tahta-Id/X-Tahta-Anahtar, onaylı tahta):
   POST /ajan/telefon/kilit_ac {kod, pin}  → 200 {"tamam": true, "devam": belirteç | null, "devam_sn": 300}
-      403 hatalı · 409 kapalı/sınav/acil · 423 kilitli · 429 bekleme ({"hata", "bekleme_sn"})
+      403 hatalı · 409 kapalı/sınav/acil · 429 bekleme ({"hata", "bekleme_sn"})
   POST /ajan/telefon/yoklama {devam}      → /ajan/yoklama/baslat ile AYNI yanıt; 401 süresi dolmuş (ajan PIN sayfasını açar)
 Sunucu kilidi AÇMAZ (kilit tahtadadır): onay verir, kayda yazar; kilidi ajan servisi açar.
 """
@@ -33,7 +33,7 @@ def kaydet(uygulama, y, *, kapi, yonetici_gerek, ajan_govdesi, sinavda, oturum_y
     def ogretmen(b, ham):
         ham = str(ham or "").strip()
         return b.execute(
-            "SELECT o.*, p.kod, p.kilitli FROM ogretmen o JOIN ogretmen_pin p ON p.ogretmen_id = o.id WHERE o.id = ?",
+            "SELECT o.*, p.kod FROM ogretmen o JOIN ogretmen_pin p ON p.ogretmen_id = o.id WHERE o.id = ?",
             (int(ham) if metin.rakam_mi(ham) and len(ham) <= 9 else -1,),
         ).fetchone()
 
@@ -88,6 +88,7 @@ def kaydet(uygulama, y, *, kapi, yonetici_gerek, ajan_govdesi, sinavda, oturum_y
             except ValueError as hata:
                 return sayfa(istek, k, belirtec, tanim, yk.ogretmen_tam_ad(o), degisiyor, str(hata), 400)
             yk.oturumlari_dusur(b, o["id"])
+            devamlar.ogretmen_sil(o["id"])
             vt.kayit_dus(b, k["ad"], "Öğretmen telefonu değiştirildi" if degisiyor else "Öğretmen telefonu tanımlandı",
                          f"kod {o['kod']}", ip(istek))  # fmt: skip
         tanimlar.sil(belirtec)
@@ -102,8 +103,11 @@ def kaydet(uygulama, y, *, kapi, yonetici_gerek, ajan_govdesi, sinavda, oturum_y
             o = ogretmen(b, form.get("id"))
             if not o or not telefon_kod.kaldir(b, o["id"]):
                 return y.yonlendir(DONUS, "Bu öğretmende tanımlı telefon yok.", hata=True)
+            devamlar.ogretmen_sil(o["id"])
+            pin_var = yk.pin_var(b, o["id"])
             vt.kayit_dus(b, k["ad"], "Öğretmen telefonu kaldırıldı", f"kod {o['kod']}", ip(istek))
-        return y.yonlendir(DONUS, f"Kod {o['kod']}: telefon kaldırıldı; öğretmen yeniden PIN'iyle girer.")
+        sonra = "öğretmen yeniden PIN'iyle girer." if pin_var else "öğretmenin PIN'i yok, giriş için PIN üretin."
+        return y.yonlendir(DONUS, f"Kod {o['kod']}: telefon kaldırıldı; {sonra}")
 
     # ---- tahta ---------------------------------------------------------------------------------------
     @uygulama.post("/ajan/telefon/kilit_ac")
@@ -132,9 +136,6 @@ def kaydet(uygulama, y, *, kapi, yonetici_gerek, ajan_govdesi, sinavda, oturum_y
                 kapali = kapi.bekleme(tahta["id"], kod, an)[1] == yk.ILETI_TAHTA_KAPALI
                 vt.kayit_dus(b, kim, "Telefon kodu girişi bekletildi", f"{kayit_kodu}, {bekleme} sn", ip(istek))
                 return red(telefon_kod.ILETI_TAHTA_KAPALI if kapali else yk.ILETI_BEKLE, 429, bekleme)
-            if durum == "kilitli":
-                vt.kayit_dus(b, kim, "Kilitli girişle telefon kodu denemesi", kayit_kodu, ip(istek))
-                return red(telefon_kod.ILETI_KILITLI, 423)
             if durum == "kullanildi":
                 return red(telefon_kod.ILETI_KULLANILDI, 403)
             if durum != "tamam":
@@ -156,7 +157,7 @@ def kaydet(uygulama, y, *, kapi, yonetici_gerek, ajan_govdesi, sinavda, oturum_y
                 return JSONResponse({"hata": yk.ILETI_SINAV}, status_code=409)
             oid = devamlar.al(tahta["id"], govde.get("devam"), an)
             o = ogretmen(b, oid) if oid is not None else None
-            # Arada telefon kaldırılmış, öğretmen pasifleşmiş ya da girişi kilitlenmiş olabilir.
-            if not o or not o["aktif"] or o["kilitli"] or not telefon_kod.kullanir(b, o["id"]):
+            # Arada telefon kaldırılmış, öğretmen ya da öğretmen pasifleşmiş olabilir.
+            if not o or not o["aktif"] or not telefon_kod.kullanir(b, o["id"]):
                 return JSONResponse({"hata": yk.ILETI_OTURUM_BITTI}, status_code=401)
             return oturum_yaniti(b, istek, tahta, o, an, "telefon koduyla açılan kilitten")

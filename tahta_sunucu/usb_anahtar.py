@@ -619,12 +619,13 @@ class KopyaIzleyici:
 def pin_dogrula(b, kapi: yk.PinKapisi, satir, sahip, pin, tahta_id: int, an: int) -> tuple[str, int]:
     """USB anahtarla birlikte PIN. (durum, bekleme_sn); durum: 'tamam' | 'hatali' | 'bekle' | 'kilitli'.
 
-    Öğretmen anahtarı → öğretmenin kendi yoklama PIN'i (`yoklama.pin_dogrula`, aynı sayaçlar ve kilit).
+    Öğretmen anahtarı → öğretmenin kendi yoklama PIN'i (`yoklama.pin_dogrula`, aynı sayaçlar ve kilit). Telefonu tanımlı
+    olsa da PIN sorulur (anahtar telefonun yedeğidir; kural 48), hiç PIN'i yoksa telefon kodu.
     Kullanıcı ve şube (başkan) anahtarı → anahtarın PIN'i; `PinKapisi` katmanları ("usb:"+kimlik çifti) + 24 saatte 10 hata →
     anahtar `kilitli` (açık oturumları düşer).
     """
     if satir["sahip_turu"] == "ogretmen":
-        durum, _, bekleme = yk.pin_dogrula(b, kapi, sahip["kod"], pin, tahta_id, an)
+        durum, _, bekleme = yk.pin_dogrula(b, kapi, sahip["kod"], pin, tahta_id, an, usb=True)
         return durum, bekleme
     cift = "usb:" + satir["kimlik"]
     bekleme, _ = kapi.bekleme(tahta_id, cift, an)

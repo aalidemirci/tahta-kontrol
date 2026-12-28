@@ -420,7 +420,8 @@ def kaydet(uygulama, y) -> None:
                 if eylem == "pin_kilit_ac":
                     b.execute("UPDATE ogretmen_pin SET kilitli = 0, hatali_sayi = 0, hatali_ilk = NULL WHERE ogretmen_id = ?", (o["id"],))
                     vt.kayit_dus(b, k["ad"], "Öğretmen PIN kilidi açıldı", f"kod {o['kod']}", ip(istek))
-                    return y.yonlendir(donus, f"Kod {o['kod']}: PIN kilidi açıldı (aynı PIN geçerli).")
+                    not_ = "telefonu tanımlı, girişte telefon kodunu kullanır" if telefon_kod.kullanir(b, o["id"]) else "aynı PIN geçerli"
+                    return y.yonlendir(donus, f"Kod {o['kod']}: PIN kilidi açıldı ({not_}).")
                 if eylem == "duzenle":
                     ad, soyad = yk.ogretmen_adi_coz(form.get("ad"), form.get("soyad"))
                     kod = str(form.get("kod", "")).strip() or o["kod"]

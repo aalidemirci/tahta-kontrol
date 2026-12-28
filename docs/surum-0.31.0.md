@@ -18,13 +18,20 @@ olan telefonla, internet ve okul ağı gerekmeden kilit açabilmesi istendi.
   öğretmen 5 dakika içinde aynı tahtada "Yoklama al" derse yeniden kod girmez (bir kez).
 - **PIN:** telefonu tanımlı öğretmenin PIN'i geçmez; telefon kaldırılınca ya da özellik kapatılınca yeniden geçer. Telefonu
   olmayan öğretmen PIN'iyle devam eder. PIN hiçbir zaman kilit açmaz.
-- Her kod bir kez geçer. Hatalı kodlar PIN'le aynı sayaçta sayılır.
+- Her kod bir kez geçer. Yanlış kod öğretmeni kalıcı kilitlemez: bütün tahtalarda toplam 10 yanlış denemede o öğretmenin
+  telefon girişi 10 dakika bekler, sonra kendiliğinden açılır.
+- **USB anahtar telefonun yedeğidir:** "Öğretmen anahtarında PIN sorulsun" açıksa anahtar takılıyken öğretmenin kendi PIN'i
+  geçer (telefonu tanımlı olsa da). Yanlış telefon kodları USB anahtarı bekletmez.
+- **PIN'de küçük düzeltme:** doğru PIN girilince hata sayacı sıfırlanır; günlere yayılan yazım hataları birikmez.
 - **Düzeltme:** Duyurular'daki "Şu an yayında" tablosu ve Bugün, günlerce duran duyurunun bitişini tarihiyle yazar.
 
 ## Bilinen sınırlar
 
 - Ortak kilit kodu, USB anahtar ve sunucuya ulaşılamayınca kodsuz açma aynen durur. Kodun yayılması sorun oluyorsa ortak
   kod ayrıca değiştirilir.
+- Ortak kilit kodu tamamen KALDIRILIRSA açılışta kilit, otomatik giriş ve yüzer düğmedeki "Kilitle" çalışmaz (telefon kodu
+  onun yerini tutmaz). Kaldırmak yerine yalnız idarenin bildiği yeni bir kod belirleyin.
+- Öğretmen kodunu bilen biri telefon girişini 10 dakika bekletebilir; öğretmen o sürede USB anahtar ya da ortak kodla açar.
 - Kod sunucuda doğrulanır: sunucuya ulaşılamıyorsa, sınav ekranında ve acil yayında telefon kodu çalışmaz.
 - Sunucu bilgisayarının ya da telefonun saati 30 saniyeden çok kayarsa kod geçmez. Tanımlarken fark görülürse sayfa söyler.
 - Telefonun gizli anahtarı, kodu hesaplamak gerektiği için sunucuda özetlenmeden durur; veritabanına erişen kişi kod
@@ -32,6 +39,13 @@ olan telefonla, internet ve okul ağı gerekmeden kilit açabilmesi istendi.
 - Doğrulama uygulaması hesapları kendi bulutuna yedekleyebilir; bu öğretmenin telefon ayarıdır. Karekodda okul ve
   öğretmen adı yoktur (yalnız "Tahta Kontrol" ve öğretmen kodu).
 - Telefonunu unutan öğretmen USB anahtar ya da ortak kilit kodu kullanır; yoklamayı idare panelden girer.
+
+## Bağımsız inceleme (28.12.2026)
+
+Kod başka bir yapay zekâ aracına (Antigravity) inceletildi; dokuz bulgunun hepsi kodda doğrulandı ve giderildi (dokuzuncusu
+belge notu). Yukarıdakilere ek: USB anahtar takılıyken yoklama anahtar sahibinin adına açılır; telefon değişince eski telefonun
+geçiş hakkı düşer; önceki kilide ait geç yanıt yeni kilidi açmaz; bekleme bitmeden kod sayfası kapanmaz (USB PIN sayfasında da);
+doğrulanmayan tanımın gizli anahtarı 10 dakikada bellekten silinir.
 
 ## Deneme durumu
 
