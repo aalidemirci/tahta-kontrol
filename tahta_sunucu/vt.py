@@ -628,6 +628,15 @@ GOCLER = [
     ALTER TABLE duyuru ADD COLUMN video TEXT NOT NULL DEFAULT '';
     ALTER TABLE duyuru_plani ADD COLUMN video TEXT NOT NULL DEFAULT '';
     """,
+    # 0.31.0 — öğretmenin telefon kodu (kural 48). `gizli` doğrulama uygulamasıyla ortak anahtardır (base32); kod ondan
+    # yeniden hesaplandığı için özetlenemez. `son_adim`: kabul edilen son zaman adımı (bir kod bir kez geçer).
+    """
+    CREATE TABLE ogretmen_telefon (
+        ogretmen_id INTEGER PRIMARY KEY REFERENCES ogretmen(id) ON DELETE CASCADE,
+        gizli TEXT NOT NULL,
+        olusturma INTEGER NOT NULL,
+        son_adim INTEGER NOT NULL DEFAULT 0);
+    """,
 ]
 GOC_ONCESI_KALAN = 3
 # Göç (ve göç öncesi kopya), yedek alma ve geri yükleme aynı anda çalışmaz (A6 K-B2).

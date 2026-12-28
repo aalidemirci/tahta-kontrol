@@ -963,6 +963,8 @@
   .usb-pin-kutu .pusula-pin { display: inline-block; font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
     font-size: 2rem; font-weight: 700; letter-spacing: .25ch; line-height: 1.1; padding: .2rem .6rem; margin-inline-start: .25rem;
     border: 1px solid var(--cizgi); border-radius: .5rem; background: var(--yuzey); color: var(--metin); }
+  .karekod { display: block; inline-size: min(100%, 16rem); block-size: auto; margin-block: .75rem; border: 1px solid var(--cizgi); }
+  .karekod-anahtar { overflow-wrap: anywhere; user-select: all; }
   .usb-tablo th.kod { white-space: nowrap; }
   .usb-tablo td .rozet + .not { display: block; }
 }

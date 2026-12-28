@@ -1,0 +1,47 @@
+# 0.31.0 — Öğretmen telefonundaki kodla kilidi açar ve yoklama alır
+
+28 Aralık 2026. Yerelde yazıldı; yayımlanmadı.
+
+## Neden
+
+Ortak kilit kodu öğrenciler arasında kolayca yayılıyor, PIN de omuz üstünden görülebiliyor. Öğretmenin zaten yanında
+olan telefonla, internet ve okul ağı gerekmeden kilit açabilmesi istendi.
+
+## Ne değişti
+
+- **Telefon kodu (varsayılan kapalı):** Ayarlar › Kilit ve güvenlik › Telefon kodu. Google Authenticator, Microsoft
+  Authenticator gibi bir doğrulama uygulaması 30 saniyede bir değişen 6 haneli kod gösterir.
+- **Tanımlama:** Öğretmenler ve PIN sayfasında yönetici "Tanımla" der, öğretmen karekodu okutur ve telefonda çıkan kod
+  yazılır. Doğru kod girilmeden telefon tanımlanmaz. Telefon değişince "Değiştir", kaybolunca "Kaldır…".
+- **Kilit ekranı:** "Telefon koduyla aç" düğmesi; öğretmen kodu (3 hane) ve telefondaki kod (6 hane). Ayrıca PIN sorulmaz.
+- **Yoklama:** ekran aynıdır; telefonu tanımlı öğretmen PIN yerine telefondaki kodu yazar. Kilidi telefonla açan
+  öğretmen 5 dakika içinde aynı tahtada "Yoklama al" derse yeniden kod girmez (bir kez).
+- **PIN:** telefonu tanımlı öğretmenin PIN'i geçmez; telefon kaldırılınca ya da özellik kapatılınca yeniden geçer. Telefonu
+  olmayan öğretmen PIN'iyle devam eder. PIN hiçbir zaman kilit açmaz.
+- Her kod bir kez geçer. Hatalı kodlar PIN'le aynı sayaçta sayılır.
+- **Düzeltme:** Duyurular'daki "Şu an yayında" tablosu ve Bugün, günlerce duran duyurunun bitişini tarihiyle yazar.
+
+## Bilinen sınırlar
+
+- Ortak kilit kodu, USB anahtar ve sunucuya ulaşılamayınca kodsuz açma aynen durur. Kodun yayılması sorun oluyorsa ortak
+  kod ayrıca değiştirilir.
+- Kod sunucuda doğrulanır: sunucuya ulaşılamıyorsa, sınav ekranında ve acil yayında telefon kodu çalışmaz.
+- Sunucu bilgisayarının ya da telefonun saati 30 saniyeden çok kayarsa kod geçmez. Tanımlarken fark görülürse sayfa söyler.
+- Telefonun gizli anahtarı, kodu hesaplamak gerektiği için sunucuda özetlenmeden durur; veritabanına erişen kişi kod
+  üretebilir. Yedekler zaten şifrelidir.
+- Doğrulama uygulaması hesapları kendi bulutuna yedekleyebilir; bu öğretmenin telefon ayarıdır. Karekodda okul ve
+  öğretmen adı yoktur (yalnız "Tahta Kontrol" ve öğretmen kodu).
+- Telefonunu unutan öğretmen USB anahtar ya da ortak kilit kodu kullanır; yoklamayı idare panelden girer.
+
+## Deneme durumu
+
+Testlerle ve deneme sunucusunda tarayıcıyla (uydurma veri) denendi; karekod bağımsız bir çözücüyle okundu. Gerçek
+telefonla ve ETAP tahtasında denenmedi. Kilit ekranı ve kod sayfası Debian 12 kabında (Xvfb) dört çözünürlükte ölçüldü;
+bütün senaryolar sığdı. İlk ölçümde dört düğme birlikteyken sayfa taşmıştı: USB ve telefon düğmesi birlikte görünürken
+adları kısalır ("USB ile aç", "Telefonla aç").
+
+## Yükseltme
+
+Ajan değişti (yetenek `telefon_kodu`): kilidi telefonla açmak için tahtalar panelden güncellenir. Yoklamada telefon kodu eski
+ajanla da çalışır. Veritabanı göçü vardır (`ogretmen_telefon`); göç öncesi kopya kendiliğinden alınır.
+Yeni bağımlılık: `segno` (karekod; sunucuda, saf Python).

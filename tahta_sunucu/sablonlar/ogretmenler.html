@@ -55,7 +55,7 @@
 <div class="tablo-kap" role="region" tabindex="0" aria-labelledby="ogretmen-tablo">
 <table class="ogretmen-tablo">
   <caption id="ogretmen-tablo">{{ ogretmenler | length }} öğretmen</caption>
-  <thead><tr><th scope="col">Ad Soyad</th><th scope="col">Kod</th><th scope="col">PIN</th><th scope="col" class="sayi-hucre">Son 24 sa hatalı</th><th scope="col">USB anahtar</th><th scope="col">İşlemler</th></tr></thead>
+  <thead><tr><th scope="col">Ad Soyad</th><th scope="col">Kod</th><th scope="col">PIN</th><th scope="col" class="sayi-hucre">Son 24 sa hatalı</th>{% if telefon_acik %}<th scope="col">Telefon</th>{% endif %}<th scope="col">USB anahtar</th><th scope="col">İşlemler</th></tr></thead>
   <tbody>
   {% for o in ogretmenler %}
   <tr{% if not o.aktif %} class="pasif"{% endif %}>
@@ -67,6 +67,15 @@
       {%- else %}<span class="rozet" data-durum="uyari"><svg class="simge" aria-hidden="true"><use href="#s-onay"/></svg>PIN yok</span>{% endif -%}
     </td>
     <td data-etiket="Son 24 sa hatalı" class="sayi-hucre">{{ o.hatali }}</td>
+    {%- if telefon_acik %}
+    <td data-etiket="Telefon">
+      {%- if o.id in telefonlar %}<span class="rozet" data-durum="tamam"><svg class="simge" aria-hidden="true"><use href="#s-tamam"/></svg>tanımlı · {{ telefonlar[o.id] }}</span>{% else %}—{% endif %}
+      {%- if yonetici and o.aktif and o.kod %}
+      <form method="post" action="/ogretmenler/telefon" class="satir-ici"><input type="hidden" name="id" value="{{ o.id }}"><button>{{ 'Değiştir' if o.id in telefonlar else 'Tanımla' }}<span class="gizli"> ({{ o.ad_soyad }} telefonu)</span></button></form>{% endif %}
+      {%- if yonetici and o.id in telefonlar %}
+      <form method="post" action="/ogretmenler/telefon/kaldir" class="satir-ici" id="telefon-kaldir-{{ o.id }}"><input type="hidden" name="id" value="{{ o.id }}"><button type="button" class="tehlike" data-onay="telefon_kaldir" data-onay-ad="Kod {{ o.kod }}" aria-haspopup="dialog">Kaldır…</button></form>{% endif %}
+    </td>
+    {%- endif %}
     {%- set usb_n = (usb_sayilari or {}).get(o.id, 0) %}
     <td data-etiket="USB anahtar">{{ (usb_n ~ ' anahtar') if usb_n else '—' }}{% if yonetici and o.aktif and o.kod and usb_n < 2 %} <a href="/usb-anahtarlar?ogretmen_id={{ o.id }}#ogretmen">Üret<span class="gizli"> ({{ o.ad_soyad }})</span></a>{% endif %}</td>
     <td data-etiket="İşlemler">
@@ -101,4 +110,6 @@
 {% endif %}
 <p class="not">PIN sunucuda yalnız geri çevrilemez özet olarak durur; tahtaya ne PIN ne özeti gider. Aynı öğretmen 24 saatte 10 kez hatalı PIN
   girerse PIN kilitlenir ve yalnız buradan açılır ("Kilidi aç" aynı PIN'i geçerli kılar). Unutulan PIN için "Yeni PIN" üretin.</p>
+{% if telefon_acik %}<p class="not" id="telefon-not">Telefonu tanımlı öğretmen PIN yerine telefonundaki 6 haneli kodu girer; PIN'i o sürede geçmez. Telefon kaybolursa ya da
+  değişirse “Kaldır” deyin: PIN yeniden geçerli olur. Hatalı telefon kodları da aynı sayaçta sayılır.</p>{% endif %}
 {% endblock %}

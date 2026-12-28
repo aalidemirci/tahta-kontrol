@@ -19,7 +19,20 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from starlette.datastructures import UploadFile
 
-from . import acil, eokul, faaliyet, maske, metin, ogretmen_aktar, panel_defter, sinav, usb_anahtar, vt
+from . import (
+    acil,
+    eokul,
+    faaliyet,
+    maske,
+    metin,
+    ogretmen_aktar,
+    panel_defter,
+    panel_telefon,
+    sinav,
+    telefon_kod,
+    usb_anahtar,
+    vt,
+)
 from . import yoklama as yk
 from .panel_program import bellekte_form, govde_uzunlugu
 
@@ -343,7 +356,9 @@ def kaydet(uygulama, y) -> None:
         with vt.islem() as b:
             liste = yk.ogretmen_listesi(b, vt.simdi())
             usb_sayilari = usb_anahtar.ogretmen_sayilari(b)  # 0.11.0: "USB anahtar" sütunu
+            telefon_acik, telefonlar = telefon_kod.etkin(b), telefon_kod.tanimlilar(b)  # 0.31.0: "Telefon" sütunu
         return y.sayfa(istek, "ogretmenler.html", k, ogretmenler=liste, yonetici=k["rol"] == "yonetici", usb_sayilari=usb_sayilari,
+                       telefon_acik=telefon_acik, telefonlar={i: yk.an_yazi(t["zaman"])[:10] for i, t in telefonlar.items()},
                        pin_yok_sayisi=sum(1 for o in liste if o["aktif"] and o["pin_durumu"] == "yok"),
                        toplu_xml_mb=ogretmen_aktar.DOSYA_SINIRI // (1024 * 1024),
                        toplu_tablo_mb=ogretmen_aktar.TABLO_SINIRI // (1024 * 1024))  # fmt: skip
@@ -705,17 +720,28 @@ def kaydet(uygulama, y) -> None:
             if durum == "kilitli":
                 vt.kayit_dus(b, kim, "Kilitli PIN ile yoklama denemesi", f"öğretmen kodu {kayit_kodu}", ip(istek))
                 return JSONResponse({"hata": yk.ILETI_KILITLI, "bekleme_sn": 0}, status_code=423)
+            if durum == "kullanildi":  # 0.31.0: telefon kodu doğru ama bir kez kullanılmış
+                return JSONResponse({"hata": telefon_kod.ILETI_KULLANILDI, "bekleme_sn": 0}, status_code=403)
             if durum != "tamam":
                 vt.kayit_dus(b, kim, "Hatalı yoklama PIN'i", f"öğretmen kodu {kayit_kodu}", ip(istek))
-                return JSONResponse({"hata": yk.ILETI_HATALI, "bekleme_sn": 0}, status_code=403)
-            ayar_ = yk.ayar_al(b)
-            belirtec, bitis = yk.oturum_ac(b, ogr["id"], tahta["id"], an, ayar_["oturum_dk"])
-            vt.kayit_dus(b, kim, "Yoklama oturumu açıldı", f"öğretmen kodu {ogr['kod']}", ip(istek))
-            # PIN doğrulandı: öğretmenin programından ön seçim (yalnız şube ve ders no; ad ve ders adı yok).
-            program = yk.ogretmen_onerisi(b, ogr["id"], tahta, an, yetenekli(tahta))
+                return JSONResponse({"hata": yk.hatali_iletisi(b), "bekleme_sn": 0}, status_code=403)
+            return oturum_yaniti(b, istek, tahta, ogr, an)
+
+    def oturum_yaniti(b, istek: Request, tahta, ogr, an: int, ek: str = "") -> dict:
+        """Kimliği doğrulanmış öğretmene yoklama oturumu açar; /ajan/yoklama/baslat yanıtı (telefonla geçişte de aynı)."""
+        ayar_ = yk.ayar_al(b)
+        belirtec, bitis = yk.oturum_ac(b, ogr["id"], tahta["id"], an, ayar_["oturum_dk"])
+        vt.kayit_dus(b, f"tahta:{tahta['ad']}", "Yoklama oturumu açıldı",
+                     f"öğretmen kodu {ogr['kod']}" + (f" · {ek}" if ek else ""), ip(istek))  # fmt: skip
+        # Öğretmenin programından ön seçim (yalnız şube ve ders no; ad ve ders adı yok).
+        program = yk.ogretmen_onerisi(b, ogr["id"], tahta, an, yetenekli(tahta))
         return {"belirtec": belirtec, "kalan_sn": bitis - an, "bosta_sn": ayar_["bosta_dk"] * 60,
                 "ogretmen": {"kod": ogr["kod"], "etiket": yk.ogretmen_etiketi(ogr["ad"], ogr["soyad"])},
                 "oneri": program["oneri"], "subeler_once": program["subeler_once"]}  # fmt: skip
+
+    # Telefon kodu (0.31.0) ayrı dosyadadır; deneme sayaçları ve oturum yanıtı ortaktır.
+    panel_telefon.kaydet(uygulama, y, kapi=kapi, yonetici_gerek=yonetici_gerek, ajan_govdesi=ajan_govdesi, sinavda=sinavda,
+                         oturum_yaniti=oturum_yaniti)  # fmt: skip
 
     def liste_denetimi(b, tahta, govde, an: int):
         """(oturum, şube, ders_no) ya da JSONResponse (hata). Sınıf başkanı oturumunda (0.21.0) ayrıca

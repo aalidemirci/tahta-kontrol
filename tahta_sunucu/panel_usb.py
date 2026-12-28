@@ -24,7 +24,7 @@ import json
 from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
-from . import acil, metin, sinav, vt
+from . import acil, metin, sinav, telefon_kod, vt
 from . import usb_anahtar as ua
 from . import yoklama as yk
 
@@ -384,7 +384,11 @@ def kaydet(uygulama, y) -> None:
                 return hata(ua.ILETI_OGRETMEN_PIN_KILITLI, "kilitli", 423, bekleme_sn=0)
             vt.kayit_dus(b, kim, "USB anahtar kilitlendi", ayrinti, ip(istek))
             return hata(ua.ILETI_KILITLI, "kilitli", 423, bekleme_sn=0)
+        if durum == "kullanildi":  # 0.31.0: öğretmenin telefon kodu doğru ama kullanılmış
+            return hata(telefon_kod.ILETI_KULLANILDI, "pin", 403, bekleme_sn=0)
         vt.kayit_dus(b, kim, "Hatalı USB anahtar PIN'i", ayrinti, ip(istek))
+        if satir["sahip_turu"] == "ogretmen" and telefon_kod.etkin(b):
+            return hata(f"{ua.ILETI_PIN_HATALI} {telefon_kod.ILETI_IPUCU}", "pin", 403, bekleme_sn=0)
         return hata(ua.ILETI_PIN_HATALI, "pin", 403, bekleme_sn=0)
 
     @uygulama.post("/ajan/usb/tani")

@@ -55,7 +55,7 @@ YETENEKLER = [
     "acil", "duyuru_id", "program_kilidi", "sinav", "yoklama", "adres_listesi", "envanter", "ariza", "temizlik",
     "dugme", "acilis_kilidi", "usb_anahtar", "gun_programi", "yoklama_gec", "otomatik_giris", "etap_guncelleme",
     "gun_programi_ogretmen", "duyuru_bicim", "duran_duyuru", "sayac", "faaliyet", "faaliyet_ders",
-    "duyuru_gorsel", "duyuru_video", "video_liste",
+    "duyuru_gorsel", "duyuru_video", "video_liste", "telefon_kodu",
 ]  # fmt: skip
 # Otomatik giriş (0.22.0, kural 39): sunucu `ayar.otomatik_giris = {"hesap": "ogretmen" | None}` gönderir; alan yoksa
 # tahtadaki ayara dokunulmaz. İstek değişince hemen, değişmese de en geç bu kadar saniyede bir yeniden uygulanır
@@ -156,6 +156,8 @@ ILETI_ARIZA_KUYRUK = "Bekleyen bildirim çok; sunucuya ulaşılınca yeniden den
 USB_CIKARILDI_SN = 4
 USB_ILETI_SN = 8
 USB_PIN_BOSTA_SN = 90
+TELEFON_PIN_BOSTA_SN = 90
+TELEFON_DEVAM_EN_UZUN_SN = 300  # kilidi telefonla açan öğretmen bu sürede yoklamayı yeniden kod girmeden başlatır
 # Ekran sayılmayan yerel bağlantılar: kitaplığı olmayan yardımcı ("yok") ve kısa ömürlü komut istemcisi.
 GORUNMEZ_ARAYUZ = (None, "yok", "komut")
 # Yerel soket sınırları (0.24.1): ekran yardımcısının en büyük iletisi birkaç KB'tır (arıza açıklaması 300
@@ -293,6 +295,11 @@ class Servis:
         self._usb_bildirim_kapali = 0
         self._usb_tani = {"takili": 0, "elenen": {}, "son_okuma": "", "son_dogrulama": "yok"}
         self.usb_izleyici_kur = sistem.baglama_izleyici  # testler değiştirir
+        # Telefon kodu (0.31.0, kural 48): sunucunun `ayar.telefon_kodu`'su. Kod saklanmaz; `_telefon_devam`
+        # (belirteç, monotonik bitiş) yalnız buradadır: durum.json'a, günlüğe, ekran yardımcısına gitmez.
+        self.telefon = {"etkin": False, "kilit_acar": False}
+        self._telefon_pin = None  # açık kod sayfası: {"hata","istek","bekleme_bitis","son_dokunma"}
+        self._telefon_devam = None
         # Ağ isteği atan işler ayrı iş parçacığında çalışır (ekran beklemez); testler eşzamanlı yapar.
         self.arka_plan = lambda is_: threading.Thread(target=is_, daemon=True).start()
         self.zamanla = lambda sn, is_: threading.Timer(sn, is_).start()
@@ -847,7 +854,7 @@ class Servis:
     def _yoklama_oneri_al(self, oturum: int, sube: str | None = None):
         """İlk açılışta öneri (sube=None) ya da şube seçilince o şubenin ders saatleri VE ders önerisi."""
         kod, yanit = self._yoklama_istek("/ajan/yoklama/oneri", {"sube": sube} if sube else {})
-        belirtec, usb_baslat, liste = None, None, None
+        belirtec, usb_baslat, liste, telefon_baslat = None, None, None, None
         with self.kilit:
             y = self.yoklama
             if y is None or y["oturum"] != oturum or (sube is not None and y["sube"] != sube):
@@ -862,7 +869,11 @@ class Servis:
                              subeler_once=list(oneri["subeler_once"]),
                              ders_adaylari=list(oneri["ders_adaylari"]) if oneri["sube"] else [])  # fmt: skip
                     y["son_dokunma"] = time.monotonic()
-                    if y["usb"] and not self.usb["pin_gerek"]:
+                    if self._telefon_devam_gecerli():
+                        # Kilidi az önce telefon koduyla açan öğretmen: PIN sayfası açılmadan oturum istenir.
+                        y.update(istek=True, usb=False)
+                        telefon_baslat, self._telefon_devam = self._telefon_devam[0], None
+                    elif y["usb"] and not self.usb["pin_gerek"]:
                         # USB anahtar, PIN sorulmuyor: PIN sayfası hiç açılmadan oturum istenir.
                         y["istek"] = True
                         usb_baslat = oturum
@@ -888,6 +899,8 @@ class Servis:
         self.bildir()
         if usb_baslat is not None:
             self._usb_yoklama_baslat(usb_baslat, None)
+        if telefon_baslat is not None:
+            self._telefon_yoklama_baslat(oturum, telefon_baslat)
         if liste:
             self._yoklama_liste_al(*liste)
 
@@ -1655,6 +1668,149 @@ class Servis:
         self.yayinla()
         self.bildir()
 
+    # ---- telefon kodu (0.31.0, kural 48) -----------------------------------------------------
+    def _telefon_isle(self, veri) -> bool:
+        """`ayar.telefon_kodu` (durum tabanlı; alan yoksa kapalı). Değiştiyse True."""
+        veri = veri if isinstance(veri, dict) else {}
+        etkin = veri.get("etkin") is True
+        yeni = {"etkin": etkin, "kilit_acar": etkin and veri.get("kilit_acar") is True}
+        with self.kilit:
+            if yeni == self.telefon:
+                return False
+            self.telefon = yeni
+            if not etkin:
+                self._telefon_devam = None
+            if not yeni["kilit_acar"]:
+                self._telefon_pin = None
+        return True
+
+    def _telefon_acilabilir(self) -> bool:
+        """Kilit telefon koduyla açılabilir mi (çağıran kilidi tutar)? Kod sunucuda doğrulanır: çevrimdışıyken hayır."""
+        return (
+            self.kilitli and self.telefon["kilit_acar"] and self._sinav_aktif() is None
+            and not (self.acil is not None and self.acil["bitis"] > time.time())
+            and self.istemci is not None and self.kayitli() and not self.cevrimdisi()
+        )  # fmt: skip
+
+    def _telefon_devam_gecerli(self) -> bool:
+        return self._telefon_devam is not None and not self.kilitli and time.monotonic() < self._telefon_devam[1]
+
+    def _telefon_iste(self):
+        """Kilit ekranındaki "Telefon koduyla aç": kod sayfasını açar."""
+        with self.kilit:
+            if self._telefon_acilabilir() and self._telefon_pin is None:
+                self._usb_pin = None
+                self._telefon_pin = {"hata": "", "istek": False, "bekleme_bitis": 0.0, "son_dokunma": time.monotonic()}
+        self.yayinla()
+
+    def _telefon_kod_gir(self, kod, pin):
+        """Kod sayfasından öğretmen kodu + telefon kodu (yalnız sayfa açıkken). Saklanmaz, günlüğe yazılmaz."""
+        kod = "".join(c for c in str(kod) if c in RAKAMLAR)[:4]
+        pin = "".join(c for c in str(pin) if c in RAKAMLAR)[:7]
+        gonder = False
+        with self.kilit:
+            p = self._telefon_pin
+            if p is None or p["istek"] or not self._telefon_acilabilir():
+                return
+            simdi = time.monotonic()
+            p["son_dokunma"] = simdi
+            if simdi < p["bekleme_bitis"]:
+                p["hata"] = f"Çok fazla hatalı deneme. {int(p['bekleme_bitis'] - simdi) + 1} saniye bekleyin."
+            elif len(kod) != 3:
+                p["hata"] = "Öğretmen kodu 3 hanelidir."
+            elif len(pin) != 6:
+                p["hata"] = "Telefon kodu 6 hanelidir."
+            else:
+                p.update(istek=True, hata="")
+                gonder = True
+        self.yayinla()
+        if gonder:
+            self.arka_plan(lambda: self._telefon_kilit_gonder(p, kod, pin))
+
+    def _telefon_kilit_gonder(self, sayfa: dict, kod: str, pin: str):
+        durum_kodu, yanit = self._yoklama_istek("/ajan/telefon/kilit_ac", {"kod": kod, "pin": pin})
+        del pin
+        with self.kilit:
+            sayfa["istek"] = False
+            hata = _kes(yanit.get("hata"), 200)
+            if self._telefon_pin is not sayfa:
+                pass  # bu arada vazgeçildi ya da kilit başka yoldan değişti: kilit açılmaz
+            elif durum_kodu == 200 and yanit.get("tamam") is True:
+                self._telefon_pin = None
+                if self._telefon_acilabilir():
+                    program = self._program_kilidi()
+                    self._kilit_birak()
+                    self.hatali_deneme = 0
+                    self.olaylar.append(
+                        "Program kilidi tahtadan telefon koduyla açıldı." if program else "Kilit tahtadan telefon koduyla açıldı."
+                    )
+                    devam = yanit.get("devam")
+                    if isinstance(devam, str) and devam:
+                        sure = min(TELEFON_DEVAM_EN_UZUN_SN, max(0, _sayi(yanit.get("devam_sn"))))
+                        self._telefon_devam = (devam[:200], time.monotonic() + sure)
+                    self._kaydet()
+            elif durum_kodu is None:
+                sayfa["hata"] = "Sunucuya ulaşılamadı; yeniden deneyin."
+            elif durum_kodu == 429:
+                sayfa["bekleme_bitis"] = time.monotonic() + min(3600, max(1, _sayi(yanit.get("bekleme_sn")) or 120))
+                sayfa["hata"] = hata or "Çok fazla hatalı deneme. Biraz bekleyip yeniden deneyin."
+            elif durum_kodu in (404, 405):
+                sayfa["hata"] = "Sunucu telefon kodunu desteklemiyor; okul idaresine bildirin."
+            else:
+                sayfa["hata"] = hata or f"Kod doğrulanamadı (HTTP {durum_kodu})."
+        self.yayinla()
+        self.bildir()
+
+    def _telefon_yoklama_baslat(self, oturum: int, devam: str):
+        """Kilidi telefonla açan öğretmenin yoklama oturumu; süresi dolmuşsa olağan PIN sayfasına düşer."""
+        durum_kodu, yanit = self._yoklama_istek("/ajan/telefon/yoklama", {"devam": devam})
+        kapatilacak, liste = None, None
+        with self.kilit:
+            y = self.yoklama
+            belirtec = yanit.get("belirtec") if durum_kodu == 200 and isinstance(yanit.get("belirtec"), str) else None
+            if y is None or y["oturum"] != oturum or y["asama"] != "yukleniyor":
+                kapatilacak = belirtec
+            elif belirtec:
+                liste = self._yoklama_oturum_acildi(y, yanit, oturum, belirtec)
+                self.olaylar.append("Ders yoklaması oturumu açıldı.")
+            elif durum_kodu == 409:
+                kapatilacak = self._yoklama_ileti_ver(_kes(yanit.get("hata"), 200) or ILETI_YOKLAMA_KAPALI)
+            else:
+                y.update(asama="pin", istek=False, hata="", son_dokunma=time.monotonic())
+        self._yoklama_bitir_gonder(kapatilacak)
+        self.yayinla()
+        self.bildir()
+        self._yoklama_sonraki(liste)
+
+    def _telefon_denetle(self):
+        """Bekçi (1 sn): kod sayfası boşta kalınca kapanır, bekleme biter; yoklamaya geçiş hakkı kilitlenince düşer."""
+        degisti = False
+        with self.kilit:
+            simdi, p = time.monotonic(), self._telefon_pin
+            if self._telefon_devam is not None and not self._telefon_devam_gecerli():
+                self._telefon_devam = None
+            if p is not None:
+                if not self._telefon_acilabilir() or (not p["istek"] and simdi - p["son_dokunma"] >= TELEFON_PIN_BOSTA_SN):
+                    self._telefon_pin, degisti = None, True
+                elif p["bekleme_bitis"] and simdi >= p["bekleme_bitis"]:
+                    p["bekleme_bitis"], p["hata"], degisti = 0.0, "", True
+        if degisti:
+            self.yayinla()
+
+    def _telefon_gorunumu(self) -> dict | None:
+        """Ekrana giden görünüm (çağıran kilidi tutar): kod ve geçiş belirteci GİRMEZ."""
+        if not self.telefon["etkin"]:
+            return None
+        p = self._telefon_pin
+        return {
+            "kilit_ac": self._telefon_acilabilir(),
+            "pin": (
+                {"hata": p["hata"], "istek": p["istek"],
+                 "bekleme": max(0, int(p["bekleme_bitis"] - time.monotonic() + 0.999)) if p["bekleme_bitis"] else 0}
+                if p is not None else None
+            ),
+        }  # fmt: skip
+
     def _usb_yoklama_baslat(self, oturum: int, pin):
         """USB anahtarla yoklama oturumu: /ajan/usb/yoklama (yanıt /ajan/yoklama/baslat biçiminde)."""
         with self.kilit:
@@ -1828,6 +1984,8 @@ class Servis:
                 "dugme": self._dugme_gorunumu(),
                 # USB anahtar (0.11.0): None (özellik kapalı) ya da durum, kısa ad/kod, izinler. Gizli değer GİRMEZ.
                 "usb": self._usb_gorunumu(),
+                # Telefon kodu (0.31.0): None (kapalı) ya da düğme ve kod sayfasının durumu.
+                "telefon": self._telefon_gorunumu(),
             }
 
     def _gun_programi_gorunumu(self):
@@ -2557,7 +2715,7 @@ class Servis:
         tur = mesaj.get("tur")
         if (
             isinstance(tur, str) and tur not in KOMUT_ILETILERI
-            and not tur.startswith(("yerel_", "usb_kilit_ac", "usb_pin"))  # bunlar kendi reddini yanıtlar
+            and not tur.startswith(("yerel_", "usb_kilit_ac", "usb_pin", "telefon_"))  # bunlar kendi reddini yanıtlar
             and self._komut_istemcisi(no)
         ):  # fmt: skip
             gunluk.warning("Yerel ileti reddedildi (no %s): komut istemcisi bu iletiyi gönderemez.", no)
@@ -2748,6 +2906,18 @@ class Servis:
                 self._usb_kilit_iste()
             else:
                 self._usb_pin_gir(mesaj.get("pin", ""))
+        # ---- telefon kodu (0.31.0): yalnız ekrandaki oturumun görünür yardımcısından ----
+        elif tur in ("telefon_kilit_ac", "telefon_pin", "telefon_vazgec"):
+            if not self._etkin_oturumdan(no):
+                gunluk.warning("Telefon kodu isteği reddedildi (no %s): ekrandaki oturumun yardımcısı değil.", no)
+            elif tur == "telefon_kilit_ac":
+                self._telefon_iste()
+            elif tur == "telefon_pin":
+                self._telefon_kod_gir(mesaj.get("kod", ""), mesaj.get("pin", ""))
+            else:
+                with self.kilit:
+                    self._telefon_pin = None
+                self.yayinla()
         elif tur == "usb_vazgec":
             with self.kilit:
                 self._usb_pin = None
@@ -3333,6 +3503,8 @@ class Servis:
         usb_etkin = (isinstance(usb, dict) and usb.get("etkin") is True) if "usb_anahtar" in ayarlar else None
         if self._usb_izlemeyi_ayarla(usb_etkin):
             acil_degisti = True
+        if self._telefon_isle(ayarlar.get("telefon_kodu")):
+            acil_degisti = True
         logo_degisti = False
         if "logo_sha256" in ayarlar:
             sha = ayarlar["logo_sha256"]
@@ -3725,6 +3897,7 @@ class Servis:
         self._sinav_denetle()
         self._yoklama_denetle()
         self._usb_denetle()
+        self._telefon_denetle()
         self._gorsel_denetle()
         video_degisti = self._video_denetle()
         program_bitti = self._gun_programi_suresi_denetle()

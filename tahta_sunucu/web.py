@@ -55,6 +55,7 @@ from . import (
     sayac,
     sinav,
     tahta_liste,
+    telefon_kod,
     tema,
     usb_anahtar,
     video,
@@ -1479,6 +1480,10 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
                 "og_sayilar": otomatik_giris.sayilar(b),
                 # 0.24.0: kilit ekranında öğretmen adı kartı
                 "ko_kip": kilit_program.ayar_al(b),
+                # 0.31.0: telefon kodu kartı
+                "tk_ayar": telefon_kod.ayar_al(b),
+                "tk_eski": eski_ajan_sayisi(b, telefon_kod.yetenekli),
+                "tk_sayi": len(telefon_kod.tanimlilar(b)),
                 "ko_secenekler": kilit_program.SECENEKLER,
                 "ko_eski": eski_ajan_sayisi(b, kilit_program.yetenekli),
                 "ko_program_var": bool(b.execute("SELECT 1 FROM ogretmen_program LIMIT 1").fetchone()),
@@ -1847,6 +1852,27 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             mesaj += f" {eski} tahtada ajan güncellenmeli; güncellenmeyen tahtada ayar uygulanmaz."
         return yonlendir(adres, mesaj)
 
+    def telefon_kodu_kaydet(k, form, ip: str):
+        """Ayarlar › Kilit ve güvenlik › Telefon kodu (bolum=telefon_kodu, 0.31.0, kural 48). Yalnız `telefon_kodu` yazılır."""
+        adres = "/ayarlar/kilit?yer=telefon#ileti"
+        try:
+            yeni = telefon_kod.ayar_coz(form)
+        except ValueError as hata:
+            return yonlendir(adres, str(hata), hata=True)
+        with vt.islem() as b:
+            onceki = telefon_kod.ayar_al(b)
+            vt.ayar_yaz(b, telefon_kod.AYAR_ANAHTARI, yeni)
+            vt.kayit_dus(b, k["ad"], "Telefon kodu ayarı kaydedildi", telefon_kod.ayar_ozeti(yeni), ip)
+            eski = eski_ajan_sayisi(b, telefon_kod.yetenekli)
+        if onceki != yeni:
+            onayli_tahtalari_uyandir()
+        if not yeni["etkin"]:
+            return yonlendir(adres, "Telefon kodu kapalı; öğretmenler PIN'leriyle girer. Tanımlı telefonlar silinmedi.")
+        mesaj = "Telefon kodu açık. Telefonlar Öğretmenler ve PIN sayfasından tanımlanır."
+        if eski and yeni["kilit_acar"]:
+            mesaj += f" {eski} tahtada ajan güncellenmeli; güncellenmeyen tahtada telefonla kilit açma düğmesi çıkmaz."
+        return yonlendir(adres, mesaj)
+
     def usb_anahtar_kaydet(k, form, ip: str):
         """Ayarlar › USB anahtar (bolum=usb_anahtar, 0.11.0): yalnız `usb_anahtar` anahtarı yazılır.
 
@@ -2045,6 +2071,8 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             return otomatik_giris_kaydet(k, form, istemci_ip(istek))
         if bolum == "kilit_ogretmen_adi":
             return kilit_ogretmen_adi_kaydet(k, form, istemci_ip(istek))
+        if bolum == "telefon_kodu":
+            return telefon_kodu_kaydet(k, form, istemci_ip(istek))
         if bolum == "usb_anahtar":
             return usb_anahtar_kaydet(k, form, istemci_ip(istek))
         if bolum == "guncelleme":
@@ -2277,6 +2305,9 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         # 0.28.0: `faaliyet_ders` bildiren ajana bütün ders boyunca (yüzer düğmeden açılır) + `bildir`.
         if faaliyet.YETENEK in (yetenekler_ := acil.yetenekler(guncel)):
             sonuc["faaliyet"] = faaliyet.ajan_gorunumu(b, guncel, vt.simdi(), faaliyet.DERS_YETENEGI in yetenekler_)
+        # 0.31.0 (kural 48): telefonla kilit açma düğmesi; yalnız yeteneği bildiren ajana, yalnız iki bayrak.
+        if telefon_kod.YETENEK in acil.yetenekler(guncel):
+            sonuc["telefon_kodu"] = telefon_kod.ajan_gorunumu(b)
         # 0.22.0 (kural 39): otomatik giriş durumdur; "dokunma"da alan HİÇ gönderilmez (ajan tahtadaki ayara dokunmaz).
         # Yalnız yeteneği bildiren ajana gider; eski ajan alanı zaten yok sayardı.
         giris = otomatik_giris.ajan_gorunumu(b)

@@ -2119,6 +2119,31 @@ için bir kez açılır; ders ortasında açılan ya da kilidi ders ortasında a
 yüzer düğme ayarı yoktur: öğe, faaliyet ayarı açık ve liste doluyken kendiliğinden çıkar; yüzer düğme bütünüyle
 kapalıysa öğe de yoktur.
 
+### 14.5 Telefon kodu: kilit açma ve yoklama (0.31.0, kural 48)
+
+**İstek (28.12.2026):** başka bir okul telefonla kilit açmayı sordu; kullanıcı doğrulama uygulamasının (Google Authenticator)
+eklenmesini ve yoklamanın da bu kodla alınmasını istedi. Kullanıcı onayı: "Telefon tanımlayan öğretmende PIN kapanacak
+şekilde" → "Evet, başla". Ayrıntılar VARSAYILDI (§17 soru 225–232).
+
+- **Neden TOTP:** telefonun internete ya da okul ağına bağlanması, telefona bizim uygulamamızın kurulması, panelin
+  telefona açılması gerekmez. Kod RFC 6238'dir (SHA-1, 6 hane, 30 sn; doğrulama uygulamalarının ortak varsayılanı);
+  ± 1 adım saat payı vardır.
+- **Tanımlama (`panel_telefon.py`):** yalnız yönetici. Gizli değer önce bellektedir (`TanimDeposu`, 10 dk, kullanıcıya
+  bağlı); telefondaki kod doğrulanınca `ogretmen_telefon`'a yazılır. Karekod sunucuda çizilir (`segno`, satır içi SVG);
+  sayfa `no-store`'dur. Karekodda yalnız "Tahta Kontrol" ve öğretmen kodu vardır. Saat farkı görülürse sayfa söyler.
+- **Doğrulama (`telefon_kod.dogrula`):** her adım bir kez geçer; `son_adim` koşullu UPDATE ile ilerler, kilitte kullanılan
+  kod yoklamada da geçmez. Hatalar PIN'in üç katmanlı kapısında (`yoklama.pin_dogrula`) sayılır. PIN'li ve telefonlu
+  öğretmene dönen hata iletisi aynıdır (kimin telefonu olduğu anlaşılmaz).
+- **Kilit:** `/ajan/telefon/kilit_ac` yalnız telefon kodunu kabul eder; PIN hiçbir öğretmende kilit açmaz. Sınav
+  penceresinde, acil yayında, ayar kapalıyken 409. Tahtada kod sayfası 90 sn boşta kalınca kapanır.
+- **Yoklama:** `/ajan/yoklama/baslat` sözleşmesi değişmedi; ayrımı sunucu yapar, bu yüzden eski ajanla da çalışır.
+- **Geçiş hakkı:** kilit açılınca sunucu 5 dk geçerli, tahtaya bağlı, tek kullanımlık bir belirteç verir; ajan yalnız
+  belleğinde tutar. Tahta yeniden kilitlenince, süre dolunca düşer; geçersizse olağan PIN sayfası açılır.
+- **Gizli değer özetlenemez:** kodu hesaplamak için gerekir. Veritabanı yalnız sunucu hesabına ve yöneticiye açıktır, yedek
+  şifrelidir; bu sınır sürüm notunda yazılıdır.
+- **Yapılmayanlar:** çevrimdışı doğrulama (gizliyi tahtaya indirmek gerekirdi; kural 5), sınav gözetmen kodu yerine
+  geçme, panel girişi, telefona uygulama ya da bildirim.
+
 ## 15. Altyapı: şifreli yedek, sunucu adresleri, envanter, arıza (0.7.0)
 
 Aşama 6'nın çekirdeği (6A). Windows hizmeti 0.8.0'da geldi (K8, §15.6); ajan paketi imzası
@@ -3039,6 +3064,17 @@ Duyuruya görsel (tasarım 25.12.2026, §6.4; yanıt gelene kadar yazılan karar
 222. **Duraklatılıp unutulan video ne zaman kalksın?** (Karar: 15 dakika sonra.)
 223. **Kaç kez izletildiği panelde görünsün mü?** (Karar: hayır; tahta bildirmez, öğretmenin kullanımı izlenmez.)
 224. **Yüzer düğme kapalıysa?** (Karar: form reddeder ve nedenini söyler.)
+
+0.31.0 (telefon kodu; önerilenler varsayıldı):
+
+225. **Telefonu öğretmen kendisi tanımlayabilsin mi?** (Karar: hayır; yönetici, öğretmen yanındayken tanımlar.)
+226. **Kilidi açan öğretmen yoklamada yeniden kod girsin mi?** (Karar: aynı tahtada 5 dakika içinde bir kez girmez.)
+227. **Telefonu olan öğretmenin PIN'i yedek olarak dursun mu?** (Karar: hayır, kullanıcı onayı; unutan USB anahtar kullanır.)
+228. **Hatalı telefon kodu PIN sayacına yazılsın mı?** (Karar: evet, aynı kapı ve aynı kilitlenme.)
+229. **Kilidi açan öğretmen işlem kaydında görünsün mü?** (Karar: yalnız öğretmen kodu; ad yazılmaz.)
+230. **Ortak kilit kodu telefon kodu açılınca kapansın mı?** (Karar: hayır; istenirse ayrıca kaldırılır.)
+231. **Kod ekranda gizlensin mi?** (Karar: görünür; bir kez geçer ve sürekli değişir.)
+232. **Okul dışına gösterilen örnekte hangi uygulama adı geçsin?** (Karar: Google ve Microsoft Authenticator örnek olarak.)
 
 USB anahtar (0.11.0; yanıt gelene kadar karar geçerli):
 

@@ -335,6 +335,23 @@ Tahtada ajan 0.30.0; `docs/surum-0.30.0.md`. Önce tek tahtada denenir.
 | N7 | Video oynarken duyuruyu panelden durdur | Video kapanır, menüden düşer | |
 | N8 | Videoyu "Tam ekran" ile gönder | Kendiliğinden başlar; düğmeler çalışır | |
 
+### 4.11 Telefon kodu (0.31.0)
+
+Tahtada ajan 0.31.0; `docs/surum-0.31.0.md`. Okula dağıtmadan önce tek tahtada, gerçek telefonla denenir.
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| T1 | Ayarlar › Kilit ve güvenlik › Telefon kodu'nu aç; bir öğretmende "Tanımla", karekodu Google Authenticator ile okut | Uygulamada "Tahta Kontrol" satırı çıkar; kod girilince "telefon tanımlandı" | |
+| T2 | Aynısını Microsoft Authenticator ya da iPhone ile dene | Karekod okunur, kod geçer | |
+| T3 | Kilitli tahtada "Telefon koduyla aç", öğretmen kodu, telefondaki kod, Tamam | Kilit açılır | |
+| T4 | Açılınca "Yoklama al" | Kod sorulmadan sınıf seçimi gelir | |
+| T5 | Tahtayı yeniden kilitle; aynı kodu yeniden gir | "Bu kod bir kez kullanıldı"; yeni kod geçer | |
+| T6 | Telefonu tanımlı öğretmen yoklamada PIN'ini girsin | Kabul edilmez, telefon kodu istenir | |
+| T7 | Telefonu olmayan öğretmen PIN'iyle yoklama alsın | Eskisi gibi çalışır; PIN kilidi açmaz | |
+| T8 | "Kaldır…" de; öğretmen PIN'iyle girsin | PIN geçer, telefon kodu geçmez | |
+| T9 | Ağ kablosunu çek, 90 sn bekle | Telefon düğmesi kalkar; kodsuz açma düğmesi gelir | |
+| T10 | Kilit ekranına bak: ders, duyuru, USB ve telefon düğmesi birlikte | Düğmeler sığar, metin kesilmez | |
+
 ### 3.4 Ders yoklaması (0.6.0)
 
 Hazırlık: Ayarlar › Ders yoklaması etkin; Yoklama › Öğrenci listesi'ne e-Okul dosyası

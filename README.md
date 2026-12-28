@@ -271,6 +271,14 @@ olursa olsun okunur kalacak biçimde sunucuda hesaplanır.
   PIN de sorulur (Ayarlar'dan değiştirilir). Kaybolan anahtar panelden hemen iptal edilir. Sunucuya
   ulaşılamayan tahtada ve sınav ekranında çalışmaz.
 
+0.31.0 ile (henüz yayımlanmadı):
+
+- **Telefon kodu (isteğe bağlı, varsayılan kapalı):** öğretmen, telefonundaki doğrulama uygulamasının (Google
+  Authenticator gibi) 30 saniyede bir değişen 6 haneli koduyla kilitli tahtayı açar ve yoklama alır. Telefonun
+  internete ya da okul ağına bağlı olması gerekmez. Telefonu yönetici, karekod okutarak tanımlar; telefonu tanımlı
+  öğretmenin PIN'i geçmez. Her kod bir kez geçer. Sunucuya ulaşılamayan tahtada ve sınav ekranında çalışmaz.
+  [Sürüm notları](docs/surum-0.31.0.md). Gerçek telefonla ve ETAP tahtasında henüz denenmedi.
+
 0.12.0 ile:
 
 - **e-Okul'dan ders programı:** sihirbaz e-Okul'un "Haftalık Ders Programları" raporunu (Excel olarak
@@ -317,6 +325,8 @@ Windows hizmeti olarak kaydeder (pywin32; ayrı bir hizmet aracı kullanılmaz).
   Mazeret kaydında serbest metin tutulmaz; mazeret türü tahtaya, icmale ve işlem kaydına girmez.
   Öğretmen PIN'i sunucuda yalnız geri çevrilemez özet olarak durur ve tahtaya gitmez. Yoklama
   kayıtları öğretim yılı sonunda silinir; öğrenci listesi dışa verilmez.
+- Telefon kodunun gizli değeri, kodu hesaplamak için sunucuda özetlenmeden durur; tahtaya ve işlem kaydına gitmez.
+  Karekodda okul ve öğretmen adı yoktur. Doğrulama uygulaması hesaplarını kendi bulutuna yedekleyebilir.
 - USB anahtar dosyasında ad, kod ya da okul adı yoktur; sunucu anahtarın gizli değerini değil, yalnız
   geri çevrilemez özetini saklar. Dosya kopyalanabilir (bellek tahtada takılıyken tahtadaki oturumdan
   görülebilir); bu yüzden PIN, iptal, kısa tanıma süresi (10 dk) ve "iki tahtada kısa arayla kullanıldı"

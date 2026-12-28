@@ -1,0 +1,37 @@
+{% extends "taban.html" %}
+{% block baslik %}Telefon tanımla · Tahta Kontrol{% endblock %}
+{% block icerik %}
+{# Telefon tanımlama (0.31.0, kural 48): yalnız POST yanıtı (no-store; gizli anahtar adres satırına ve kayda girmez).
+   Bağlam: belirtec, ad_soyad, kod, degisiyor, karekod{kenar, yol}, gizli (dörderli), omur_dk, tanim_hatasi. #}
+<p class="geri"><a href="/ogretmenler">← Öğretmenler ve PIN</a></p>
+<div class="sayfa-bas"><div class="bas-yazi">
+  <h1>Telefon tanımla: {{ ad_soyad }}</h1>
+  <p>Öğretmen kodu <span class="kod">{{ kod }}</span> · öğretmen telefonuyla yanınızda olmalı</p>
+</div></div>
+{% if tanim_hatasi %}<div class="bant hata" role="alert">Hata: {{ tanim_hatasi }}</div>{% endif %}
+{% if degisiyor %}<p class="bant uyari" role="note"><svg class="simge" aria-hidden="true"><use href="#s-bilgi"/></svg>Bu öğretmenin tanımlı bir telefonu var. Yeni telefon doğrulanınca eskisi geçersiz olur.</p>{% endif %}
+<div class="iki-sutun">
+  <section class="kutu" aria-labelledby="okut-bas">
+    <h2 id="okut-bas">1. Karekodu okutun</h2>
+    <p class="not">Öğretmen telefonunda Google Authenticator, Microsoft Authenticator ya da benzeri bir doğrulama uygulamasını açar,
+      “hesap ekle” ya da artı işaretine dokunup bu karekodu okutur. Telefonun internete bağlı olması gerekmez.</p>
+    <svg class="karekod" viewBox="0 0 {{ karekod.kenar }} {{ karekod.kenar }}" role="img" aria-label="Telefon tanımlama karekodu" shape-rendering="crispEdges"><rect width="{{ karekod.kenar }}" height="{{ karekod.kenar }}" fill="#ffffff"/><path d="{{ karekod.yol }}" fill="#000000"/></svg>
+    <details class="nedir"><summary>Karekod okutulamıyorsa</summary>
+      <p>Uygulamada “kurulum anahtarı gir” seçeneğini açın. Hesap adı: Tahta Kontrol {{ kod }}. Tür: zamana dayalı. Anahtar:</p>
+      <p class="kod karekod-anahtar">{{ gizli }}</p>
+    </details>
+  </section>
+  <section class="kutu" aria-labelledby="dogrula-bas">
+    <h2 id="dogrula-bas">2. Telefondaki kodu girin</h2>
+    <form method="post" action="/ogretmenler/telefon/dogrula">
+      <input type="hidden" name="belirtec" value="{{ belirtec }}">
+      <label for="tk-kod">Uygulamada görünen 6 haneli kod</label>
+      <input type="text" id="tk-kod" name="kod" required inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="off" class="alan-dar" aria-describedby="tk-kod-not"{% if tanim_hatasi %} aria-invalid="true" autofocus{% endif %}>
+      <p class="not" id="tk-kod-not">Kod 30 saniyede bir değişir. Doğru kod girilmeden telefon tanımlanmaz ve öğretmenin PIN'i geçerli kalır.</p>
+      <p class="dugme-satiri"><button class="ana">Doğrula ve tanımla</button> <a class="dugme" href="/ogretmenler">Vazgeç</a></p>
+    </form>
+    <p class="not">Tanımlandıktan sonra bu öğretmen tahtada PIN yerine telefondaki kodu girer. Bu sayfa {{ omur_dk }} dakika geçerlidir;
+      karekodun fotoğrafını çekmeyin, ekranı açık bırakmayın.</p>
+  </section>
+</div>
+{% endblock %}

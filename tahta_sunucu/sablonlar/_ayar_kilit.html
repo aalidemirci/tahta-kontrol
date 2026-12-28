@@ -30,6 +30,40 @@
   </form>
 </section>
 
+<section class="kutu ayar-kart" id="telefon" aria-labelledby="telefon-baslik">
+  {# 0.31.0 (kural 48): tek form (bolum=telefon_kodu); `tk_formu` nöbetçidir. Telefonlar Öğretmenler sayfasından tanımlanır. #}
+  <div class="kutu-bas">
+    <h2 id="telefon-baslik">Telefon kodu</h2>
+    <span class="rozet" data-durum="{{ 'tamam' if tk_ayar.etkin else 'cevrimdisi' }}">{{ 'Açık' if tk_ayar.etkin else 'Kapalı' }}</span>
+  </div>
+  {{ ileti('telefon') }}
+  <p class="not" id="tk-ipucu">Öğretmen, telefonundaki doğrulama uygulamasının (Google Authenticator gibi) gösterdiği 6 haneli kodla kilidi açar ve
+    yoklama alır. Kod 30 saniyede bir değişir ve bir kez geçer. Telefonun internete ya da okul ağına bağlı olması gerekmez.</p>
+  {% if tk_ayar.etkin and not tk_sayi %}<p class="bant uyari" role="note"><svg class="simge" aria-hidden="true"><use href="#s-bilgi"/></svg>Henüz telefon tanımlanmadı. <a href="/ogretmenler">Öğretmenler ve PIN</a> sayfasından tanımlayın.</p>{% endif %}
+  {% if tk_ayar.etkin and tk_ayar.kilit_acar and tk_eski %}<p class="bant uyari" role="note"><svg class="simge" aria-hidden="true"><use href="#s-bilgi"/></svg>{{ tk_eski }} tahtada ajan güncellenmeli; güncellenmeyen tahtada telefonla kilit açma düğmesi çıkmaz (yoklamada kod çalışır).</p>{% endif %}
+  <form method="post" action="/ayarlar" data-kirli-izle>
+    <input type="hidden" name="bolum" value="telefon_kodu"><input type="hidden" name="tk_formu" value="1">
+    <div class="ayar-satir">
+      <div class="ayar-etiket"><label for="tk_etkin">Telefon kodu kullanılsın</label><p class="not" id="tk-etkin-not">Telefonu tanımlanan öğretmenin PIN'i geçmez, yerine telefon kodunu girer. Telefonu olmayan öğretmen PIN'iyle devam eder.</p></div>
+      <div class="ayar-denetim"><input type="checkbox" name="tk_etkin" value="1" {% if tk_ayar.etkin %}checked{% endif %} id="tk_etkin" class="anahtar" aria-describedby="tk-etkin-not"></div>
+    </div>
+    <div class="ayar-satir">
+      <div class="ayar-etiket"><label for="tk_kilit_acar">Telefon kodu kilitli tahtayı açabilsin</label><p class="not" id="tk-kilit-not">Kilit ekranında “Telefon koduyla aç” düğmesi çıkar. PIN kilidi açmaz. Sınav ekranında ve acil yayında çalışmaz.</p></div>
+      <div class="ayar-denetim"><input type="checkbox" name="tk_kilit_acar" value="1" {% if tk_ayar.kilit_acar %}checked{% endif %} id="tk_kilit_acar" class="anahtar" aria-describedby="tk-kilit-not"></div>
+    </div>
+    {% call nedir('Telefon yanında değilse, değişirse ya da sunucuya ulaşılamazsa?') %}
+    <ul>
+      <li>Telefonunu unutan öğretmen kilidi ortak kilit koduyla ya da USB anahtarla açabilir; yoklama panelden girilir.</li>
+      <li>Telefon kaybolur ya da değişirse Öğretmenler ve PIN sayfasından “Kaldır” deyin; PIN yeniden geçerli olur.</li>
+      <li>Kodlar saate bağlıdır: sunucu bilgisayarının saati bir dakikadan çok kayarsa kodlar kabul edilmez. Telefon tanımlanırken fark varsa söylenir.</li>
+      <li>Sunucuya ulaşılamayan tahtada telefon kodu çalışmaz (kilit, sunucu 90 saniye görülmezse tahtadan açılır).</li>
+      <li>Doğrulama uygulamaları kayıtlarını kişinin kendi bulut hesabına yedekleyebilir. Orada yalnız “Tahta Kontrol” ve öğretmen kodu görünür; ad ve okul adı yazılmaz.</li>
+    </ul>
+    {% endcall %}
+    {{ kaydet_cubugu('Telefon kodu ayarını kaydet') }}
+  </form>
+</section>
+
 <section class="kutu ayar-kart" id="acilis" aria-labelledby="acilis-baslik">
   <div class="kutu-bas">
     <h2 id="acilis-baslik">Açılışta kilit</h2>

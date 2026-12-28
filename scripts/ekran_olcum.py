@@ -259,6 +259,9 @@ DENEME = {"ad": "TYT deneme sınavı (Türkçe ve Sosyal Bilimler)"[:40], "kalan
           "bitis_saati": "11:15", "kaynak": "panel", "doldu": False, "gizle_kodsuz": False}
 
 
+TELEFON = {"kilit_ac": True, "pin": None}  # 0.31.0: en dolu kilit ekranlarında telefon düğmesi de görünür
+
+
 ESKI_BICIM = [{"id": i + 1, "etiket": ADLAR[i % len(ADLAR)]} for i in range(40)]  # "ad + soyad baş harfi" (çakışma ekli)
 # Çok şubeli okul: 5 düzey x 12. Hazırlık sınıfı sunucunun kanonik adıyla ("Hazırlık/G"; metin.sube_duzelt):
 # "Hz/C" gibi kısa uydurma ad, üst satırdaki ★ düğmelerinin kesilmesini gizliyordu.
@@ -316,7 +319,7 @@ SENARYOLAR = [
      "kilit", False, "program_sayfalari"),  # fmt: skip
     # En dolu durum: iki satırlık program kilidi nedeni + USB + uzun adlar + çok öğretmen + ileti + sayfalı liste.
     ("kilit-ders-tam", taban(kilitli=True, kilit_kaynak="program", kilit_neden="Bu saatte bu derslikte ders yok",
-                             kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True},
+                             kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True}, telefon=TELEFON,
                              gun_programi=gun_programi(10, "Bugün 5. ve 6. derslerde ortak sınav vardır; sınav salonları "
                                                            "ve oturma düzeni için koridordaki listeye bakınız.",
                                                        tek_sube="Hazırlık/G", ogretmenli=True)),
@@ -335,7 +338,7 @@ SENARYOLAR = [
      "kilit", False, "duran"),  # fmt: skip
     # En dolu durum: kilit-ders-tam'ın sol sütunu + USB düğmesi + üç duyuru (en uzunu 600 karakter).
     ("kilit-duran-tam", taban(kilitli=True, kilit_kaynak="program", kilit_neden="Bu saatte bu derslikte ders yok",
-                              kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True},
+                              kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True}, telefon=TELEFON,
                               duran_duyurular=[DURAN_UZUN, DURAN_ORTA, DURAN_KISA],
                               gun_programi=gun_programi(10, "Bugün 5. ve 6. derslerde ortak sınav vardır.",
                                                         tek_sube="Hazırlık/G", ogretmenli=True)),
@@ -351,7 +354,7 @@ SENARYOLAR = [
                            gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
      "kilit", False, "gorsel-kart"),  # fmt: skip
     ("kilit-gorsel-tam", taban(kilitli=True, kilit_kaynak="program", kilit_neden="Bu saatte bu derslikte ders yok",
-                               kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True},
+                               kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True}, telefon=TELEFON,
                                sayaclar=GUN_UZUN, duran_duyurular=[dict(DURAN_UZUN, metin="", **GORSELLI)],
                                gun_programi=gun_programi(10, "Bugün ortak sınav vardır.", tek_sube="Hazırlık/G", ogretmenli=True)),
      "kilit", False, "gorsel-kart"),  # fmt: skip
@@ -364,7 +367,7 @@ SENARYOLAR = [
                           gun_programi=gun_programi(8, tek_sube="9/A", ogretmenli=True, adlar=KISA_DERSLER)),
      "kilit", False, "duran"),  # fmt: skip
     ("kilit-sayac-tam", taban(kilitli=True, kilit_kaynak="program", kilit_neden="Bu saatte bu derslikte ders yok",
-                              kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True},
+                              kilit_acilis="10:40", usb={"metin": "USB anahtar tanındı · A. Örnek (kod 112)", "kilit_ac": True}, telefon=TELEFON,
                               sayaclar=GUN_UZUN, gun_programi=gun_programi(10, "Bugün 5. ve 6. derslerde ortak sınav vardır.",
                                                                            tek_sube="Hazırlık/G", ogretmenli=True)),
      "kilit", False, "program_sayfalari"),  # fmt: skip
@@ -410,6 +413,14 @@ SENARYOLAR = [
                                                              "gelmeyen": [3, 7], "bekleme": 0})),
      "gozetmen-yoklama", False, None),  # fmt: skip
     ("yoklama-pin", taban(kilitli=True, yoklama=yoklama("pin", hata="PIN hatalı. Kalan deneme: 2")), "yoklama-pin", False, None),
+    ("yoklama-pin-telefon", taban(telefon=TELEFON, yoklama=yoklama("pin", hata="Öğretmen kodu ya da PIN hatalı. Telefonunuz "
+                                                                  "tanımlıysa PIN yerine uygulamadaki kodu girin.")),
+     "yoklama-pin", False, None),  # fmt: skip
+    # ---- 0.31.0: telefon kodu (kural 48) ----
+    ("telefon-pin", taban(kilitli=True, telefon={"kilit_ac": True, "pin": {"hata": "Bu kod bir kez kullanıldı. Telefonda yeni kod "
+                                                                                   "çıkınca onu girin.", "istek": False, "bekleme": 0}}),
+     "telefon-pin", False, None),  # fmt: skip
+    ("kilit-telefon", taban(kilitli=True, kod_var=False, telefon=TELEFON), "kilit", False, None),
     # ---- ders yoklaması 0.14.0: "ky" = kaydırmasız görünüm denetimi (bkz. yoklama_denetle) ----
     # Seçim: az şubeli okul (düzey sütunu yok), şube seçili değil, şimdiki ders ön seçili.
     ("yk-secim-az", taban(yoklama=yoklama("liste", sube=None, ders_no=3)), "yoklama-liste", False, "ky"),

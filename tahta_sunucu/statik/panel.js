@@ -134,6 +134,12 @@
       metin: "Bu anahtar hemen geçersiz olur ve geri alınamaz. Bu anahtarla açılmış yoklama ekranları da kapanır.",
       baslik: function (n, ad) { return (ad ? ad + " a" : "A") + "nahtarı iptal edilsin mi?"; }
     },
+    /* Telefon kodu (0.31.0) */
+    telefon_kaldir: {
+      ad: "onay", deger: "1", evet: "Telefonu kaldır",
+      metin: "Telefondaki kodlar hemen geçersiz olur; öğretmen yeniden PIN'iyle girer. Yeniden kullanmak için telefon baştan tanımlanır.",
+      baslik: function (n, ad) { return (ad ? ad + ": telefon" : "Telefon") + " kaldırılsın mı?"; }
+    },
     /* Mazeret/izin (0.14.0): kayıt silinmez; tür ve dayanak boşaltılır, yoklamadaki asıl durum geri görünür */
     mazeret_kaldir: {
       ad: "eylem", deger: "iptal", evet: "Mazereti kaldır",

@@ -1,5 +1,12 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.31.0 (kullanıcı isteği 28.12.2026, "google authenticator seçeneğini biz ekleyebilir miyiz" → "Evet, başla";
+kural 48, tasarım §14.5): öğretmen telefonundaki doğrulama uygulamasının koduyla kilidi açar ve yoklama alır; telefonu
+tanımlı öğretmenin PIN'i geçmez. Ayar varsayılan KAPALI. Ajan DEĞİŞTİ (yetenek `telefon_kodu`), göç VAR (`ogretmen_telefon`),
+yeni bağımlılık `segno`. Yayımlanmamış duyuru bitiş tarihi düzeltmesini (`b6adca6`) de içerir. Ayrıntılar VARSAYILDI (§17 soru
+225–232). `docs/surum-0.31.0.md`, saha §4.11 (T1–T10). Testlerle ve deneme sunucusunda tarayıcıyla denendi; kilit ekranı
+28.12.2026'da kapta (Xvfb) dört çözünürlükte ölçüldü, sığdı. Gerçek telefonla ve ETAP'ta denenmedi. Yayımlanmadı.
+
 Yerel geliştirme 0.30.0 (kullanıcı isteği 26.12.2026, "başa alma, durdurma, sesi açma kapama ... ekleyebilir miyiz" +
 "yüzer düğmeden gönderilen videoyu görüp istediğinde başlatma"; kural 47, tasarım §6.6): video ekranında Duraklat, Başa al,
 Ses −/+, Sesi kapat ve süre çubuğu; duyuru formunda "Öğretmen başlatsın (video)" (kip `liste`): video yüzer düğmenin menüsünde
@@ -258,7 +265,8 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.30.0, GitHub'da yayımlandı (26.12.2026; video denetimi ve öğretmenin başlattığı video, kural 47; ajan değişti, göç yok; 27.12.2026'da bir ETAP tahtasında video düğmeleri denendi, sorunsuz).
+- Durum: **0.31.0, yerelde (28.12.2026; telefon kodu, kural 48; ajan değişti, göç var; yayımlanmadı).
+  0.30.0, GitHub'da yayımlandı (26.12.2026; video denetimi ve öğretmenin başlattığı video, kural 47; ajan değişti, göç yok; 27.12.2026'da bir ETAP tahtasında video düğmeleri denendi, sorunsuz).
   0.29.0, GitHub'da yayımlandı (26.12.2026; duyuru görselleri ve video, kural 45–46; ajan değişti, göç var; aynı gün bir ETAP tahtasında denendi, sorunsuz). 0.28.1, GitHub'da yayımlandı (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.28.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; ajan
   değişti, göç yok; gerçek ETAP'ta denenmedi).
@@ -478,6 +486,10 @@ tahta_sunucu/   FastAPI + SQLite + Jinja2 (HTMX yok, az miktar düz JavaScript)
                     /ajan/usb/kilit_ac şube anahtarına PIN sormadan 403
   panel_ogretmen_program.py  öğretmen programı (0.13.0): /ogretmen-programi[/onizle|vazgec|uygula]; yalnız yönetici;
                     dosya ayrıştırma iş parçacığı havuzunda; önizleme OnizlemeDeposu'nda (15 dk, Vazgeç'te silinir)
+  telefon_kod.py    telefon kodu (0.31.0, FastAPI'siz; kural 48): ayar_al/ayar_coz (nöbetçi `tk_formu`), ajan_gorunumu, TOTP
+                    (kod_hesapla, adim_bul), dogrula (tek kullanım, koşullu UPDATE), TanimDeposu, DevamDeposu, karekod (segno)
+  panel_telefon.py  /ogretmenler/telefon[/dogrula|/kaldir] (yalnız yönetici, no-store), /ajan/telefon/{kilit_ac,yoklama};
+                    PIN yerine telefon ayrımı `yoklama.pin_dogrula`'da; ajanda servis.py `_telefon_*`, ekran.py "telefon-pin"
   usb_anahtar.py    USB anahtar iş mantığı (FastAPI'siz): ayar, dosya biçimi/ayrıştırıcı (ajandakiyle aynı),
                     bekleyen indirmeler, tanıma, PIN (öğretmen PIN'i ya da anahtar PIN'i), kopya uyarısı, iptal, yıl sonu;
                     0.21.0: şube anahtarı (`sahip_turu='sube'`, `sube`), ayar `baskan`/`pin_baskan` + nöbetçi
@@ -1202,7 +1214,24 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    - **Denetim** ağ kapısı açmaz (VLC borusu, mpv için 0700 dizinde soket). VLC'de ses düzeyi 0 YAPILMAZ.
    - Liste yalnız servis belleğindedir; başlık ve özet günlüğe, `durum.json`'a yazılmaz.
 
+48. **Telefon kodu öğretmenin PIN'inin yerine geçer; gizlisi tahtaya gitmez** (0.31.0, kullanıcı onayı 28.12.2026; tasarım §14.5,
+   `telefon_kod.py`, `panel_telefon.py`).
+   - **Ayar:** `telefon_kodu` varsayılan KAPALI; ayrı form, nöbetçi `tk_formu`. Yalnız yönetici tanımlar ve kaldırır; doğru kod
+     girilmeden `ogretmen_telefon`'a yazılmaz.
+   - **PIN:** telefon tanımlı ve özellik açıkken PIN geçmez; kaldırılınca geri gelir. PIN HİÇBİR öğretmende kilit açmaz. Hata iletisi
+     telefonu olanla olmayanı ayırt ettirmez.
+   - **Tek kullanım:** bir adım bir kez geçer, kilit ve yoklama ortaktır. "Kolaylık" için gevşetilmez. Hatalar PIN sayacındadır.
+   - **Kilit:** sınavda, acilde, çevrimdışıyken çalışmaz; ortak kod, USB anahtar ve kural 3 değişmez.
+   - **Tahtada:** gizli değer, özet ya da çevrimdışı doğrulama tahtaya İNMEZ (kural 5). Kod ve 5 dk'lık geçiş belirteci yalnız
+     servis belleğindedir; ekrana, `durum.json`'a, günlüğe gitmez; kilitlenince düşer.
+   - **İz:** işlem kaydına yalnız öğretmen kodu; gizli ve kod yazılmaz. Karekodda okul ve kişi adı yoktur. Aramaya girmez (kural 36).
+
 ## Bilinen tuzaklar
+
+- **Telefon koduyla sınayan test saati kendisi ilerletir (0.31.0):** aynı 30 sn içinde ikinci kod "kullanıldı" döner; `vt.simdi`
+  sahtelenir (`tests/test_telefon_kodu.py::saat`).
+- **Kilit alt çubuğunda dört düğme sınırdır (0.31.0):** 1920x1080'de pay 2 px'tir. USB ve telefon düğmesi birlikteyken adları
+  kısalır; adları uzatır ya da düğme eklersen soldaki durum yazısı kırılıp sayfa taşar.
 
 - **VLC'de `volume 0` kalıcıdır (0.30.0):** PulseAudio/PipeWire düzeyi saklar, sonraki bütün VLC videoları sessiz açılır.
   Susturma `atrack -1`'dir; geri açarken kanal numarası `atrack` çıktısından okunur (olmayan numara oynatmayı bitirir).

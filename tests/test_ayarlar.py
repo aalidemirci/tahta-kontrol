@@ -360,6 +360,7 @@ BEKLENEN_FORMLAR = {
     ],
     "kilit": [
         ("/ayarlar", "kilit_kodu", {"bolum", "kilit_kodu"}),
+        ("/ayarlar", "telefon_kodu", {"bolum", "tk_formu", "tk_etkin", "tk_kilit_acar"}),  # 0.31.0
         ("/ayarlar", "acilis_kilidi", {"bolum", "ak_acik"}),
         ("/ayarlar", "otomatik_giris", {"bolum", "og_kip"}),  # 0.22.0
         ("/ayarlar", "kilit_ogretmen_adi", {"bolum", "ko_kip"}),  # 0.24.0: kilit ekranında öğretmen adı
@@ -494,7 +495,8 @@ def test_hicbir_alan_adi_kaybolmadi(okul):
     # Fazladan gelen alanlar: `donus` (yedek formlarının dönüş adresi), 0.21.0'ın sınıf başkanı kutuları ve nöbetçisi,
     # 0.22.0'ın otomatik giriş radyosu, 0.24.0'ın "kilit ekranında öğretmen adı" radyosu, 0.27.0'ın faaliyet kutusu ve nöbetçisi.
     fazla = {ad for uc, ad in yeni - eski if uc != "/ayarlar" or ad != "ara"}
-    assert fazla == {"donus", "ua_baskan", "ua_pin_baskan", "ua_baskan_formu", "og_kip", "ko_kip", "fb_acik", "fb_formu"}, fazla
+    assert fazla == {"donus", "ua_baskan", "ua_pin_baskan", "ua_baskan_formu", "og_kip", "ko_kip", "fb_acik", "fb_formu",
+                     "tk_etkin", "tk_kilit_acar", "tk_formu"}, fazla  # 0.31.0
 
 
 # §4'te kalın/uyarı sayılan cümleler: ilgili sayfada geçer ve kapalı <details> içinde DEĞİLDİR.
@@ -647,7 +649,7 @@ def test_kirli_izlenen_formlarda_kaydet_dugmesi_ve_js_siz_calisir(okul):
         # JS'siz: durum yazıları gizli gelir, yalnız Kaydet görünür.
         assert html.count('<span class="kc-yok" hidden>') == html.count('<div class="kaydet-cubugu">')
         assert html.count('<span class="kc-var" role="status" hidden>') == html.count('<div class="kaydet-cubugu">')
-    assert izlenen == 17  # 0.22.0: otomatik giriş kartı; 0.24.0: kilit ekranında öğretmen adı kartı; 0.27.0: faaliyet
+    assert izlenen == 18  # 0.31.0: telefon kodu kartı; 0.22.0: otomatik giriş kartı; 0.24.0: kilit ekranında öğretmen adı kartı; 0.27.0: faaliyet
     assert "data-kirli-izle" not in okul.get(SABLON_SAYFASI).text
 
 

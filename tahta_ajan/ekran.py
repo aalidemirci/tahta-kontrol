@@ -621,6 +621,17 @@ def yoklama_ana_dugme(yoklama: dict) -> tuple[str, str]:
     return "KAYDET", "yoklama_kaydet"
 
 
+def telefon_tusu(kod: str, pin: str, tus: str) -> tuple[str, str, bool]:
+    """Telefon kodu sayfasında bir tuş: (öğretmen kodu, telefon kodu, gönderilsin mi). Üç hane dolunca koda geçilir."""
+    if tus == "Sil":
+        return (kod, pin[:-1], False) if pin else (kod[:-1], "", False)
+    if tus == "Tamam":
+        return kod, pin, len(kod) == YOKLAMA_KOD_HANE and len(pin) == YOKLAMA_PIN_HANE
+    if len(kod) < YOKLAMA_KOD_HANE:
+        return kod + tus, "", False
+    return kod, (pin + tus)[:YOKLAMA_PIN_HANE], False
+
+
 def yoklama_pin_hatasi(yoklama: dict) -> str:
     """PIN sayfasındaki hata/bilgi satırı."""
     if yoklama.get("istek"):
@@ -1441,6 +1452,7 @@ def calistir() -> int:
             self.yk_duzey_sube = None
             self.yk_usb = False  # PIN sayfası USB kipinde (öğretmen kodu sorulmaz)
             self.usb_girilen = ""  # kilit açma PIN'i: yalnız gönderilene dek burada
+            self.tk_kod, self.tk_pin = "", ""  # telefon koduyla açma (0.31.0): yalnız gönderilene dek burada
             self.yk_guncelleniyor = False
             self.kilit_program_sayfa = 0
             self.kilit_program_tarih = None
@@ -1535,6 +1547,7 @@ def calistir() -> int:
             self.yigin.add_named(self._yoklama_ileti_sayfasi(), "yoklama-ileti")
             # USB anahtar (0.11.0): kilit açma PIN sayfası da show_all()'dan ÖNCE eklenir (GtkStack tuzağı).
             self.yigin.add_named(self._usb_pin_sayfasi(), "usb-pin")
+            self.yigin.add_named(self._telefon_pin_sayfasi(), "telefon-pin")
             # Fiziksel klavyeden rakam (yalnız yoklama PIN sayfasında; kilit davranışı değişmez).
             self.pencere.connect("key-press-event", self._tus_basildi)
             self.pencere_sinifi = None  # "acil" | "tatbikat" | None
@@ -1915,7 +1928,9 @@ def calistir() -> int:
             # Anahtar tanınmış ve kilit açma izni varken.
             self.kilit_usb_dugmesi = self._dugme("USB anahtarla aç", lambda: self.baglanti.gonder({"tur": "usb_kilit_ac"}),
                                                  boy=80)  # fmt: skip
-            for dugme in (self.kilit_yoklama, self.kilit_usb_dugmesi, self.kilit_ac_dugmesi, self.cevrimdisi_dugmesi):
+            # Telefon kodu (0.31.0): Ayarlar'da açık ve tahta çevrimiçiyken.
+            self.kilit_telefon_dugmesi = self._dugme("Telefon koduyla aç", self._telefon_ac, boy=80)
+            for dugme in (self.kilit_yoklama, self.kilit_usb_dugmesi, self.kilit_telefon_dugmesi, self.kilit_ac_dugmesi, self.cevrimdisi_dugmesi):
                 dugmeler.pack_start(dugme, False, False, 0)
             alt.pack_end(dugmeler, False, False, 0)
 
@@ -2964,6 +2979,58 @@ def calistir() -> int:
             govde.pack_start(sag, False, False, 0)
             return self._sayfa(govde)
 
+        def _telefon_pin_sayfasi(self):
+            """Telefon koduyla kilit açma (0.31.0): öğretmen kodu (3 hane), sonra telefondaki 6 hane; PIN sayfasıyla aynı yerleşim."""
+            govde = self._kutu(Gtk.Orientation.HORIZONTAL, 120, iki_sutun=True)
+            sol = self._kutu(Gtk.Orientation.VERTICAL, 12)
+            sol.set_valign(Gtk.Align.CENTER)
+            self._olcu(sol.set_size_request, 720, -1)
+            self.tp_adim = self._etiket("yoklama-adim")
+            self.tp_adim.set_max_width_chars(36)
+            self.tp_hata = self._etiket("yoklama-hata")
+            self.tp_hata.set_max_width_chars(36)
+            ipucu = self._etiket("yoklama-bilgi", "Kod, telefonunuzdaki doğrulama uygulamasında Tahta Kontrol satırında yazar; 30 saniyede bir değişir.")
+            ipucu.set_max_width_chars(40)
+            sol.pack_start(self._etiket("yoklama-baslik", "Telefon koduyla aç"), False, False, 0)
+            for parca in (self.tp_adim, self.tp_hata, ipucu):
+                sol.pack_start(parca, False, False, 0)
+            vazgec = self._dugme("Vazgeç", self._telefon_vazgec, en=300, boy=90)
+            vazgec.set_halign(Gtk.Align.CENTER)
+            self._ekle(sol, vazgec, 24)
+            sag = self._kutu(Gtk.Orientation.VERTICAL, 10)
+            sag.set_valign(Gtk.Align.CENTER)
+            self.tp_kod = self._etiket("kod", "")
+            self._ekle(sag, self.tp_kod, 6)
+            self.tp_tuslar = self._tus_takimi(["1", "2", "3", "4", "5", "6", "7", "8", "9", "Sil", "0", "Tamam"], self._telefon_tus)
+            sag.pack_start(self.tp_tuslar, False, False, 0)
+            govde.pack_start(sol, False, False, 0)
+            govde.pack_start(sag, False, False, 0)
+            return self._sayfa(govde)
+
+        def _telefon_ac(self):
+            self.tk_kod, self.tk_pin = "", ""
+            self.baglanti.gonder({"tur": "telefon_kilit_ac"})
+
+        def _telefon_vazgec(self):
+            self.tk_kod, self.tk_pin = "", ""
+            self.baglanti.gonder({"tur": "telefon_vazgec"})
+
+        def _telefon_tus(self, tus):
+            self.tk_kod, self.tk_pin, gonder = telefon_tusu(self.tk_kod, self.tk_pin, tus)
+            if gonder:
+                self.baglanti.gonder({"tur": "telefon_pin", "kod": self.tk_kod, "pin": self.tk_pin})
+                self.tk_pin = ""
+            self._telefon_yaz()
+
+        def _telefon_yaz(self):
+            if len(self.tk_kod) < YOKLAMA_KOD_HANE:
+                self.tp_adim.set_text("Öğretmen kodunuz (3 hane)")
+                self.tp_kod.set_text(self.tk_kod + "_" * (YOKLAMA_KOD_HANE - len(self.tk_kod)))
+            else:
+                self.tp_adim.set_text(f"Telefondaki kod (6 hane) · öğretmen kodu {self.tk_kod}")
+                # Kod bir kez geçer ve sürekli değişir: gizlemek yerine gösterilir, yanlış yazılan rakam görülsün.
+                self.tp_kod.set_text(self.tk_pin + "_" * (YOKLAMA_PIN_HANE - len(self.tk_pin)))
+
         def _usb_tus(self, tus):
             if tus == "Sil":
                 self.usb_girilen = self.usb_girilen[:-1]
@@ -3285,6 +3352,8 @@ def calistir() -> int:
                 islev = self._yoklama_tus
             elif sayfa == "usb-pin" and self.up_tuslar.get_sensitive():
                 islev = self._usb_tus
+            elif sayfa == "telefon-pin" and self.tp_tuslar.get_sensitive():
+                islev = self._telefon_tus
             else:
                 return False
             ad = Gdk.keyval_name(olay.keyval) or ""
@@ -3332,7 +3401,8 @@ def calistir() -> int:
                 # Öğretmen kodu gizli değildir; PIN yalnız nokta olarak görünür.
                 self.yp_kod.set_text(self.yk_kod + "_" * (YOKLAMA_KOD_HANE - len(self.yk_kod)))
             else:
-                self.yp_adim.set_text(f"PIN (6 hane) · öğretmen kodu {self.yk_kod}")
+                telefon = isinstance((self.durum or {}).get("telefon"), dict)
+                self.yp_adim.set_text(f"{'PIN ya da telefon kodu' if telefon else 'PIN'} (6 hane) · öğretmen kodu {self.yk_kod}")
                 self.yp_kod.set_text("●" * len(self.yk_pin) + "○" * (YOKLAMA_PIN_HANE - len(self.yk_pin)))
 
         def _yoklama_liste_temizle(self):
@@ -4028,12 +4098,17 @@ def calistir() -> int:
             usb_pin = usb.get("pin") if usb and isinstance(usb.get("pin"), dict) else None
             if usb_pin is None:
                 self.usb_girilen = ""
+            # Telefon kodu (0.31.0). Eski servis "telefon" alanını göndermez.
+            telefon = durum.get("telefon") if isinstance(durum.get("telefon"), dict) else None
+            telefon_pin = telefon.get("pin") if telefon and isinstance(telefon.get("pin"), dict) else None
+            if telefon_pin is None:
+                self.tk_kod, self.tk_pin = "", ""
             # Sayaç (0.26.0). Eski servis "deneme" alanını göndermez.
             sayac_g = sayac_gorunumu(durum.get("deneme"))
             if sayac_g is None and self.sayac_kod_acik:
                 self._sayac_kod_kapat()
             self._bantlari_ciz(durum)
-            # Öncelik (ortak sözlük §5.5; K7 temizlik uyarısı kapatmanın hemen altında): acil > kapatma > temizlik > güncelleme bekleyişi (0.23.0, kilitsizken ya da yoklama açıkken) > gozetmen-* > yoklama-* > usb-pin > sayaç (0.26.0, sınav yokken) > duyuru > sinav-giris/sinav > kilit > gizli.
+            # Öncelik (ortak sözlük §5.5; K7 temizlik uyarısı kapatmanın hemen altında): acil > kapatma > temizlik > güncelleme bekleyişi (0.23.0, kilitsizken ya da yoklama açıkken) > gozetmen-* > yoklama-* > usb-pin, telefon-pin (0.31.0) > sayaç (0.26.0, sınav yokken) > duyuru > sinav-giris/sinav > kilit > gizli.
             if acil:
                 tatbikat = acil.get("tur") == "tatbikat"
                 self.acil_bant.set_text(ACIL_BANT["tatbikat" if tatbikat else "acil"])
@@ -4104,6 +4179,14 @@ def calistir() -> int:
                 self.up_kod.set_text("●" * len(self.usb_girilen) + "○" * (YOKLAMA_PIN_HANE - len(self.usb_girilen)))
                 self.yigin.set_visible_child_name("usb-pin")
                 self._goster(kilit=True)
+            elif telefon_pin is not None and durum.get("kilitli"):
+                hata = yoklama_pin_hatasi(telefon_pin)
+                self.tp_hata.set_text(hata)
+                self.tp_hata.set_visible(bool(hata))
+                self.tp_tuslar.set_sensitive(not telefon_pin.get("istek") and not int(telefon_pin.get("bekleme") or 0))
+                self._telefon_yaz()
+                self.yigin.set_visible_child_name("telefon-pin")
+                self._goster(kilit=True)
             elif sayac_g is not None and not sinav:
                 # Deneme/süre sayacı kilidi değiştirmez: kilitliyse klavye kilidi sürer.
                 self._sayac_ciz(sayac_g)
@@ -4133,6 +4216,8 @@ def calistir() -> int:
                     self.bilgi.set_text("Açmak için Kilidi aç'a dokunup kilit kodunu girin.")
                 elif durum.get("kilit_kaynak") == "program":
                     self.bilgi.set_text("Okul idaresi de açabilir.")
+                elif telefon and telefon.get("kilit_ac"):
+                    self.bilgi.set_text("Kilidi telefon koduyla açabilirsiniz.")
                 elif usb and usb.get("kilit_ac"):
                     self.bilgi.set_text("Kilidi USB anahtarla açabilirsiniz.")
                 else:
@@ -4154,6 +4239,14 @@ def calistir() -> int:
                 self.kilit_usb_bilgi.set_visible(bool(usb_metin))
                 usb_ac = bool(usb and usb.get("kilit_ac")) and not cevrimdisi
                 self.kilit_usb_dugmesi.set_visible(usb_ac)
+                telefon_ac = bool(telefon and telefon.get("kilit_ac")) and not cevrimdisi
+                self.kilit_telefon_dugmesi.set_visible(telefon_ac)
+                # İkisi birlikteyken kısa ad: uzun adlarla soldaki durum yazısı kırılıp sayfayı taşırıyordu (ölçüm 28.12.2026).
+                for dugme, uzun, kisa in ((self.kilit_usb_dugmesi, "USB anahtarla aç", "USB ile aç"),
+                                          (self.kilit_telefon_dugmesi, "Telefon koduyla aç", "Telefonla aç")):  # fmt: skip
+                    ad = kisa if usb_ac and telefon_ac else uzun
+                    if dugme.get_label() != ad:
+                        dugme.set_label(ad)
                 self.kilit_yoklama.set_visible(bool(durum.get("yoklama_etkin")) and not cevrimdisi)
                 self.yigin.set_visible_child_name("kilit")
                 self._goster(kilit=True)

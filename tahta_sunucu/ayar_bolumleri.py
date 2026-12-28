@@ -23,6 +23,7 @@ from . import (
     maske,
     otomatik_giris,
     saklama,
+    telefon_kod,
     temizlik,
     usb_anahtar,
     vt,
@@ -39,9 +40,9 @@ BOLUMLER: list[dict] = [
      "aciklama": "Okul adı, renkler, logo ve önizleme", "yerler": ["ad", "kimlik", "logo"],
      "sozcukler": "okul adı renk logo marka tema görünüm amblem kontrast önizleme"},
     {"anahtar": "kilit", "baslik": "Kilit ve güvenlik", "kume": "Tahta davranışı", "simge": "s-kilit",
-     "aciklama": "Ortak kilit kodu, açılışta kilit, otomatik giriş, kilit ekranında öğretmen adı",
-     "yerler": ["kod", "acilis", "giris", "ogretmen_adi"],
-     "sozcukler": "kilit kodu şifre parola açılışta kilit güvenlik kodu kaldır değiştir otomatik giriş oturum öğretmen hesabı lightdm autologin ekran yardımcısı kilit ekranı öğretmen adı ders öğretmeni şimdiki ders sıradaki ders"},
+     "aciklama": "Ortak kilit kodu, telefon kodu, açılışta kilit, otomatik giriş, kilit ekranında öğretmen adı",
+     "yerler": ["kod", "telefon", "acilis", "giris", "ogretmen_adi"],
+     "sozcukler": "kilit kodu şifre parola açılışta kilit güvenlik kodu kaldır değiştir otomatik giriş oturum öğretmen hesabı lightdm autologin ekran yardımcısı kilit ekranı öğretmen adı ders öğretmeni şimdiki ders sıradaki ders telefon kodu telefonla aç google authenticator doğrulama uygulaması karekod"},
     {"anahtar": "gunsonu", "baslik": "Kapatma ve gün sonu", "kume": "Tahta davranışı", "simge": "a-guc",
      "aciklama": "Otomatik kapatma, oturum temizliği", "yerler": ["kapatma", "temizlik"],
      "sozcukler": "otomatik kapatma kapanma kapanış kapat enerji tasarruf saat saati hafta sonu oturum temizliği temizlik çerez tarayıcı gün sonu"},
@@ -88,7 +89,7 @@ BASKA_YERDE: list[dict] = [
     {"ad": "Öğrenci listesi (e-Okul)", "yer": "Kişiler ve anahtarlar › Öğrenciler", "yol": "/ogrenciler",
      "sozcukler": "öğrenci listesi sınıf eokul e-okul yükle ekle"},
     {"ad": "Öğretmenler ve PIN", "yer": "Kişiler ve anahtarlar", "yol": "/ogretmenler",
-     "sozcukler": "öğretmen pin kod pusula"},
+     "sozcukler": "öğretmen pin kod pusula telefon tanımla karekod authenticator"},
     {"ad": "USB anahtarlar (üret, iptal)", "yer": "Kişiler ve anahtarlar", "yol": "/usb-anahtarlar",
      "sozcukler": "usb anahtar bellek üret iptal"},
     {"ad": "Yedek al, indir, geri yükle", "yer": "Yedekler", "yol": "/yedekler",
@@ -227,6 +228,7 @@ def ozetler(b, bugun: date, ipler: list[str] | None = None) -> dict[str, dict]:
     # 0.24.0: yalnız açık/kapalı bilgisi (kişi adı özete girmez). Kilit koduna BAĞLI DEĞİLDİR: program ve idare kilidi
     # kodsuz da kilit ekranı açar; herkese açık ekranda ad yayımlayan ayar kod tanımsızken de özette görünür.
     ogretmen = " · kilit ekranında öğretmen adı" if kilit_program.ayar_al(b) != "kapali" else ""
+    ogretmen = (" · telefon kodu" if telefon_kod.etkin(b) else "") + ogretmen
     if vt.ayar_al(b, "kilit_kodu"):
         acilis = "açık" if acilis_kilidi.ayar_al(b) else "kapalı"
         giris = " · otomatik giriş" if otomatik_giris.ayar_al(b) == "ogretmen" else ""

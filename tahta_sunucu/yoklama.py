@@ -26,7 +26,7 @@ import time
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from . import guvenlik, maske, metin, saklama, vt
+from . import guvenlik, maske, metin, saklama, telefon_kod, vt
 from . import program as program_mod
 
 ISTANBUL = ZoneInfo("Europe/Istanbul")
@@ -677,12 +677,18 @@ class PinKapisi:
         self.cift_bekleme.pop((tahta_id, kod), None)
 
 
-def pin_dogrula(b, kapi: PinKapisi, kod, pin, tahta_id: int, an: int) -> tuple[str, object, int]:
+def pin_dogrula(
+    b, kapi: PinKapisi, kod, pin, tahta_id: int, an: int, *, yalniz_telefon: bool = False
+) -> tuple[str, object, int]:
     """Kod + PIN doğrulaması. Döndürür: (durum, öğretmen satırı | None, bekleme_sn).
 
     durum: "tamam" · "hatali" (403) · "bekle" (429) · "kilitli" (423; bu denemeyle kilitlenen dahil).
     Bilinmeyen kod, pasif öğretmen, PIN'i olmayan öğretmen ve yanlış PIN aynı yanıtı alır ve
     aynı süreyi harcar (sahte özetle karşılaştırılır).
+
+    0.31.0 (kural 48): telefonu tanımlı öğretmende `pin` telefon kodudur ve kendi PIN'i GEÇMEZ. Ek durum "kullanildi":
+    kod doğru ama daha önce kullanılmış (hata sayılmaz). `yalniz_telefon` (kilit açma): PIN hiçbir öğretmende geçmez;
+    telefonu olmayanın denemesi öğretmenin PIN sayacına yazılmaz, yalnız bellek katmanlarında sayılır.
     """
     kod = str(kod or "")[:8]
     pin = str(pin or "")[:16]
@@ -700,13 +706,20 @@ def pin_dogrula(b, kapi: PinKapisi, kod, pin, tahta_id: int, an: int) -> tuple[s
         guvenlik.parola_dogrula(pin, _sahte_ozet())
         return "kilitli", satir, 0
     gecerli_bicim = len(pin) == 6 and metin.rakam_mi(pin)
-    ozet = satir["pin_ozet"] if satir and satir["pin_ozet"] and satir["aktif"] else _sahte_ozet()
-    dogru = guvenlik.parola_dogrula(pin if gecerli_bicim else "x", ozet) and gecerli_bicim and ozet != _sahte_ozet()
+    telefonlu = bool(satir and satir["aktif"] and telefon_kod.kullanir(b, satir["id"]))
+    pinli = bool(satir and satir["aktif"] and satir["pin_ozet"] and not telefonlu and not yalniz_telefon)
+    ozet = satir["pin_ozet"] if pinli else _sahte_ozet()
+    dogru = guvenlik.parola_dogrula(pin if gecerli_bicim else "x", ozet) and gecerli_bicim and pinli
+    if telefonlu:
+        sonuc = telefon_kod.dogrula(b, satir["id"], pin, an)
+        if sonuc == "kullanildi":
+            return "kullanildi", satir, 0
+        dogru = sonuc == "tamam"
     if dogru:
         kapi.basarili(tahta_id, kod)
         return "tamam", satir, 0
     bekleme = kapi.hata(tahta_id, kod, an)
-    if satir and satir["aktif"] and satir["pin_ozet"]:
+    if pinli or telefonlu:
         ilk = satir["hatali_ilk"]
         if not ilk or an - ilk >= OGRETMEN_PENCERE_SN:
             sayi, ilk = 1, an
@@ -1375,6 +1388,11 @@ def kayit_ayrintisi(b, yoklama_id: int) -> dict | None:
 
 
 # ---- öğretmen listesi --------------------------------------------------------------------------
+def hatali_iletisi(b) -> str:
+    """Hatalı girişin iletisi. Telefon kodu açıksa HERKESE aynı ipucu eklenir (kimin telefonu tanımlı, belli olmasın)."""
+    return f"{ILETI_HATALI} {telefon_kod.ILETI_IPUCU}" if telefon_kod.etkin(b) else ILETI_HATALI
+
+
 def ogretmen_listesi(b, an: int) -> list[dict]:
     satirlar = b.execute(
         "SELECT o.*, p.kod, p.pin_ozet IS NOT NULL AS pin_var, p.pin_zamani, p.hatali_sayi, p.hatali_ilk, p.kilitli "
