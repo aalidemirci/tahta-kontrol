@@ -80,11 +80,10 @@ Bu değişiklikler henüz kurulu sunucuya/istemciye dağıtılmadı.
 Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. İnternet
 gerektirmez; veri okulda kalır, dışarıya hiçbir şey gönderilmez.
 
-> **Durum: 0.24.1 yayımlandı; deneme aşamasında.** Debian 12 ve Pardus 25 masaüstünde denendi. Gerçek
-> Pardus ETAP tahtalarında: 0.8.0 ve 0.14.0 kısa denemeleri (yüzer düğme, kilit ve ders yoklaması çalıştı),
-> 0.20.0 bir okulda 24 tahtada kullanıldı, 0.22.0'ın otomatik girişi bir tahtada denendi. 0.21.0–0.24.0'ın
-> öteki yenilikleri (sınıf başkanı anahtarı, ETAP güncelleme koruması, kilit ekranındaki ders özeti) gerçek
-> tahtada henüz denenmedi. Okul genelinde
+> **Durum: 0.30.0 yayımlandı; deneme aşamasında.** Bir okulda 24 Pardus ETAP tahtasında kullanılıyor: kilit, duyuru,
+> görsel ve video, yoklama, yeni kilit ekranı, sayaçlar, USB anahtar, otomatik giriş ve gerçek e-Okul/aSc dosyalarıyla
+> aktarım çalıştı (28.12.2026). Denenmeyenler: panelin gerçek telefonda kullanımı, duran duyuru, gerçek sınavda sınav
+> kipi, gün sonu oturum temizliği, ETAP güncellemesi sırasında bekletme; başka bir okul. Okul genelinde
 > kullanmadan önce tek tahtada deneyin (`docs/saha-denemesi.md`). Tanıtım ve kılavuz:
 > [okulapp.org/tahta-kontrol](https://okulapp.org/tahta-kontrol/).
 

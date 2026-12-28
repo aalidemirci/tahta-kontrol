@@ -62,7 +62,8 @@ Amaç: yazılımı tek bir tahtada deneyip Pardus ETAP hakkındaki varsayımlar�
 | Açılışta otomatik giriş (0.22.0) | Okulda bir gerçek ETAP tahtası, 27.11.2026 (kullanıcı bildirimi) | Çalıştı; §4'ün O4–O9'u denenmedi |
 | Son sürüm okulda (v0.24.1 olduğu varsayıldı; kullanıcı "güncellemeler" dedi, sürüm numarası vermedi) | 24 gerçek ETAP tahtası, 07.12.2026 Pazartesi'den beri (kullanıcı bildirimi, 10.12.2026) | Sorunsuz çalışıyor. §4.1 (E1–E9) ve §4.2 (D1–D15) adımları tek tek işaretlenmedi; sınıf başkanı anahtarının açılıp açılmadığı bildirilmedi |
 | **0.21.0 sınıf başkanı anahtarı ve durum simgesi, 0.23.0 ETAP güncelleme koruması, 0.24.0 kilit ekranı ders özeti, 0.24.1 yerel soket sınırları — adım adım** | — | **Okulda kurulu ve genel olarak sorunsuz (yukarıda); özelliklere özgü adımlar tek tek denenmedi** (§4.1, §4.2) |
-| Kurulum dosyasının başka bir bilgisayara kurulması | — | Denenmedi |
+| Windows hizmeti (oturum açılmadan başlama), eski sürümün üstüne yükseltme, yenilenen panel; yeni kilit ekranı, sayaçlar, görevli/izinli listesi; e-Okul sınıf listesi, aSc, e-Okul programı/öğretmen aktarımı; USB anahtar; otomatik giriş ve video çok tahtada | Okul bilgisayarı ve gerçek ETAP tahtaları (kullanıcı bildirimi, 28.12.2026; adımlar tek tek işaretlenmedi) | Çalıştı |
+| Panel gerçek telefonda, duran duyuru, gerçek sınavda sınav kipi, gün sonu oturum temizliği, EBA/USB girişi ve kablosuz tahtada otomatik giriş, ETAP güncellemesinde bekletme | — | Denenmedi (28.12.2026) |
 | Gerçek kapatma / yeniden başlatma / uzaktan açma | — | Denenmedi (kapta benzetim) |
 
 ## 1. Sunucuyu kurun
