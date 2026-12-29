@@ -629,6 +629,23 @@ def test_pano_ve_api_durum_sinav_penceresini_gosterir(ortam):
     assert panel.app.state.sinav_zamanlayici() == []
 
 
+@pytest.mark.parametrize("evre", [["giris"], {"a": 1}, 5, None])
+def test_beklenmedik_bicimde_sinav_evresi_sayfalari_dusurmez(ortam, evre):
+    """Tahta sınav evresini liste/sözlük olarak bildirse de sayfalar açılır; ekran "Ekranda değil" görünür."""
+    panel, sinav_id = ortam["panel"], ortam["sinav"]
+    yayinla(ortam)
+    ortam["saat"].ayarla(an(18, 10, 5))
+    salon_id = salonlar(sinav_id)["10/B Dersliği"]["id"]
+    from tahta_sunucu import sinav
+
+    durum = {"kimlik": sinav.kimlik_metni(sinav_id, salon_id), "evre": evre, "yerel_kapali": False}
+    bekle(ortam["tahta"], ortam["10b"], sinavli_durum(sinav=durum, ekranlar=[{"arayuz": "gtk3"}]))
+    for yol in (f"/sinav/{sinav_id}", f"/api/sinav/{sinav_id}", "/", "/tahtalar", "/api/durum", f"/tahta/{kimlik(ortam['10b'])}"):
+        assert panel.get(yol).status_code == 200, yol
+    t10b = next(t for t in panel.get("/api/durum").json()["tahtalar"] if t["ad"] == "10/B Tahtası")
+    assert t10b["sinav_ekran"] is None
+
+
 def test_goc_mevcut_veritabanina_sinav_tablolarini_ekler(tmp_path, monkeypatch):
     import sqlite3
 
