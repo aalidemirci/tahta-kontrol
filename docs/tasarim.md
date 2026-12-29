@@ -1,6 +1,6 @@
 # Tahta Kontrol — tasarım
 
-İlk sürüm 0.5.0 · 16.11.2026 · 0.24.1'e kadar güncel (06.12.2026). Her bölüm, ilgili özelliğin geldiği sürümü
+İlk sürüm 0.5.0 · 16.11.2026 · 0.31.0'a kadar güncel (28.12.2026). Her bölüm, ilgili özelliğin geldiği sürümü
 başlığında ya da metninde yazar; sürüm notları `docs/surum-*.md`'dedir.
 
 ## 1. Amaç ve kapsam
@@ -94,10 +94,11 @@ Kuralın tek yeri `tahta_liste.ayni_adlilar`/`adlandirilacaklar`'dır. Varsayıl
   ayara karışılmaz.
 - Açma yolları: panelden; tahtada okul genelinde ortak kilit koduyla (özeti
   tahtada durur, sunucu kapalıyken de çalışır; 5 hatalı denemede 60 sn bekleme);
-  sunucuya ulaşılamıyorsa kodsuz düğmeyle.
+  sunucuya ulaşılamıyorsa kodsuz düğmeyle; ayarı açıksa USB anahtarla (0.11.0, §14.1) ve
+  öğretmenin telefon koduyla (0.31.0, §14.5). Öğretmen PIN'i tek başına kilit açmaz.
 - Ortak kod sınıfın önünde girilir ve görülebilir; 0.4.0'dan beri teneffüs kilidi
   derse girilecek saatte kendiliğinden açılır (§12), böylece kod daha az girilir.
-  Yoklama anında öğretmen PIN'i sonraki aşamadır.
+  Öğretmen PIN'i yoklama içindir (§14).
 - **Kilidin kaynağı:** panelden verilen kilit "idare" kilididir ve süresizdir; ders
   programından gelen kilit "program" kilididir ve süresi tahtada sayılır (§12).
   İdare kilidi program kilidini ezer; program kilidi ve program açması idare kilidine
@@ -185,7 +186,7 @@ panelden verilen idare kilidi gibi).
 
 Sunucu tarafı: Ayarlar › **Tahtadaki yüzer düğme** (`bolum=dugme`, anahtar `tahta_dugmesi`): düğme
 açık/kapalı (varsayılan açık) ve işlem kutuları — Kilitle (açık), Kapat (açık), Yeniden başlat
-(**kapalı**), Arıza bildir (açık), Yoklama al (açık). Ayar her `/ajan/bekle` yanıtında durum tabanlı
+(**kapalı**), Arıza bildir (açık), Yoklama al (açık), Süre sayacı (açık; 0.26.0, §6.2). Ayar her `/ajan/bekle` yanıtında durum tabanlı
 iner: `ayar.dugme = {"acik": bool, "islemler": [...]}` — `islemler` menü sırasıyla **etkin** listedir
 (ders yoklaması kapalıysa `yoklama` çıkarılır; hiçbir işlem kalmazsa `acik: false`). Alan hiç yoksa
 (eski sunucu) ajan düğmeyi göstermez; eski ajan alanı yok sayar. Yetenek: `durum.yetenekler` içinde
@@ -384,8 +385,8 @@ deneme sürerken tahtada TAM EKRAN büyük sayaç.
   girilir). Tahtada kart: ad, büyük sayı, "gün kaldı" (ek almaz: "TYT'ye"/"Karneye" ekini yazılım doğru seçemez); sınav günü "Bugün";
   tarih geçince tahtadan kendiliğinden kalkar, panelde "geçti" olarak durur. Gün sayısı SUNUCU tarihine göre hesaplanır
   (Europe/Istanbul; tahtanın saati yanlış olabilir). En çok 3 sayaç gösterilir, en yakın tarih önde.
-- **Deneme sayacı (panelden)** (`sayac.tur = 'deneme'`): ad (≤ 40), süre (1–300 dk), başlangıç "hemen" ya da bugün
-  bir saat, hedef tahtalar. DURUMDUR (acil ve sınav gibi): `ayar.deneme` her `/ajan/bekle`'de yeniden hesaplanır;
+- **Deneme sayacı (panelden)** (`sayac.tur = 'deneme'`): ad (≤ 40), süre (1–300 dk), başlangıç "hemen" ya da bir
+  saat (bugün geçmiş saat yarına sayılır; en çok 24 saat sonrası), hedef tahtalar. DURUMDUR (acil ve sınav gibi): `ayar.deneme` her `/ajan/bekle`'de yeniden hesaplanır;
   komut tablosuna taşınmaz. Ajan kalan süreyi monotonik saatle sayar: sunucuya ulaşılamasa da süresinde biter. Panel
   "Bitir" ile durdurulur. Aynı tahtada aynı anda tek deneme (yeni başlayan eskisinin yerine geçer).
 - **Süre sayacı (tahtada)**: yüzer düğmenin menüsünde "Süre sayacı" (Ayarlar › Tahtadaki yüzer düğme işlemleri; kilit
@@ -393,8 +394,9 @@ deneme sürerken tahtada TAM EKRAN büyük sayaç.
   eder), sayaç başlar; "Kapat" ile biter. Yalnız o tahtada ve yalnız servis belleğindedir; sunucuya hiçbir şey gitmez.
   Panelden başlatılan deneme o tahtada sürerken başlatılamaz.
 - **Tam ekran sayaç sayfası:** büyük "kalan" (s:dd:ss), ad, bitiş saati, ilerleme çubuğu; son 10 dakikada vurgu rengi.
-  Süre dolunca "Süre doldu" 2 dk görünür, sonra kalkar. Öncelik: acil > sınav kipi > kapatma uyarısı > **sayaç** >
-  duyuru > kilit. Sayaç kilit durumunu DEĞİŞTİRMEZ. Panelden başlatılan sayfada "Gizle" vardır: kilit kodu ister
+  Süre dolunca "Süre doldu" 2 dk görünür, sonra kalkar. Öncelik (tam sıra; `ekran.py` ile aynı): acil >
+  kapatma uyarısı > oturum temizliği > güncelleme bekleyişi > gözetmen > yoklama > USB/telefon PIN'i > **sayaç** (sınav
+  yokken) > duyuru > sınav > kilit. Sayaç kilit durumunu DEĞİŞTİRMEZ. Panelden başlatılan sayfada "Gizle" vardır: kilit kodu ister
   (açılır tuş takımı), yalnız o tahtada o sayacı gizler; sunucuya ulaşılamıyorsa (kural 3) kodsuz gizlenir. Tahtada
   başlatılanda ve "Süre doldu"da "Kapat" kod istemez. Gizlenen deneme sunucudan yeniden gelse de o tahtada gizli kalır
   (kimliği servis belleğinde; servis yeniden başlarsa yeniden görünür).
@@ -410,12 +412,13 @@ Kullanıcı kararı: tuş takımı her zaman görünmez, "Kilidi aç"a dokununca
 
 - **Üst bant** aynı (logo, okul adı, tahta adı · derslik).
 - **Sol sütun** (1920x1080'de 760 px): saat ve tarih; ders kartı (ŞİMDİ: ders, saat aralığı, kalan süre, varsa öğretmen,
-  ilerleme çubuğu; SIRADAKİ); altında en çok 3 gün sayacı kartı (232x150); en altta program kilidinin nedeni ve açılış
+  ilerleme çubuğu; SIRADAKİ); altında en çok 3 gün sayacı kartı (232x128); en altta program kilidinin nedeni ve açılış
   saati.
 - **Sağ kart** (960x600): duran duyuru varsa duyuru (Önceki/Sonraki); yoksa bugünün ders programı; ikisi de yoksa
   "Bu tahta kilitli" iletisi.
 - **Alt çubuk:** solda durum ("Bu tahta kilitli", nasıl açılacağı, USB anahtar bilgisi),
-  sağda düğmeler: Kilidi aç (kod varsa; sunucuya ulaşılamıyorken kodsuz "Kilidi aç") · Yoklama al · USB anahtarla aç.
+  sağda düğmeler: Kilidi aç (kod varsa; sunucuya ulaşılamıyorken kodsuz "Kilidi aç") · Yoklama al · USB anahtarla aç ·
+  Telefon koduyla aç (son ikisi birlikteyken "USB ile aç" ve "Telefonla aç").
 - **Tuş takımı** sayfanın üstünde açılan bir kattır (Gtk.Overlay): kod göstergesi, tuşlar, Vazgeç; 30 sn dokunulmazsa
   kapanır; perdeye (kartın dışına) dokununca da kapanır; yanlış kodda açık kalır. Kod yoksa (idare tanımlamadıysa)
   düğme çizilmez.
@@ -664,7 +667,8 @@ GitHub'daki deponun "son sürüm" kaydına bakar (`tahta_sunucu/guncelleme.py`).
 tek işi budur; ayar (`guncelleme_denetimi`, varsayılan açık) Ayarlar › Güncelleme denetimi'nden kapatılır
 ve kapalıyken hiç istek çıkmaz ("Şimdi denetle" de çalışmaz, düğmesi çizilmez).
 
-- **Yalnız sunucu sorar.** Tahtalar internete çıkmaz, ajan değişmedi; tarayıcı da dış kaynağa istek atmaz
+- **Yalnız sunucu sorar.** Tahtalar kendiliğinden internete çıkmaz (elle çalıştırılan tanılama paket deposuna ve
+  `1.1.1.1:443`'e veri göndermeden bağlantı dener), ajan değişmedi; tarayıcı da dış kaynağa istek atmaz
   (CSP aynı kalır). İnternet yoksa program hiçbir şekilde etkilenmez.
 - **Giden veri yok.** Tek bir GET (`https://api.github.com/repos/aalidemirci/tahta-kontrol/releases/latest`);
   istekte yalnız genel `User-Agent: tahta-kontrol` ve `Accept` başlığı vardır. Okul adı, tahta sayısı,
@@ -964,7 +968,7 @@ denenmeyenler `docs/surum-0.19.0.md`'dedir):
   Derslik programları · Öğretmen programı* | Kurallar · İstisnalar · Uyarılar (rozetli) | İçe aktar* ·
   Önceki programlar*; şeridi çizen HER Program sayfası `serit` (program özeti) bağlamını verir; Derslik'teki
   "Önceki programlar" kutusu kalktı, liste ve geri yükleme yalnız `/program/gecmis`'tedir. Duyurular —
-  Duyurular ve planlar · Yeni duyuru (plan düzenleme sayfasında liste etkin). Acil durum — Yayın başlat ·
+  Duyurular ve planlar · Yeni duyuru · Sayaçlar (0.26.0; plan düzenleme sayfasında liste etkin). Acil durum — Yayın başlat ·
   Geçmiş ve raporlar | Şablonlar*; şerit idareciye de çizilir; süren yayın kutusu (`_acil_aktif.html`) iki
   sekmede aynı kimliklerle çizilir; başlatma hatası her zaman "Yayın başlat"ı çizer. Parola + onay kutusu ve
   kural 10/26 değişmedi. (* yalnız yönetici.)
@@ -1054,8 +1058,7 @@ denenmeyenler `docs/surum-0.20.0.md`'dedir):
 
 ## 12. Ders programı ve program kilidi
 
-Panelde **Program** sayfası (menüde Duyurular'dan sonra) sekmelidir: Zil saatleri ·
-Derslik programları · Kurallar · İstisnalar · Uyarılar. Üstte bugünün şeridi (bugün,
+Panelde **Program** sayfası (menüde "Dönemlik" kümesinde) sekmelidir (sekmelerin tam listesi §11.1). Üstte bugünün şeridi (bugün,
 şu anki ders ya da teneffüs, sunucu saati, program kilidinin durumu, boş ders uyarısı
 sayısı) durur; aynı şerit pano başında da görünür. Program sunucu saatine
 (Europe/Istanbul) göre işler; tahta saatine güvenilmez.
@@ -1482,8 +1485,8 @@ değişti (kural 41); ayar kapalıyken davranış 0.13.1'deki gibidir.
 - **Özet** (`ekran.ders_ozeti`, `ders_ozeti_bloklari`; saf işlevler). Durumlar: `ders` (ŞİMDİ + varsa SIRADAKİ),
   `teneffus` ve `once` (yalnız SIRADAKİ, başlangıç saatiyle; "N dk sonra" sayacı yok), `bitti` ("Bugünün dersleri
   bitti."), boş (tarih tutmuyorsa ya da program yoksa özet çizilmez). `kalan_dk` en az 1'dir. Özet kilit sayfasının
-  sol sütununda, saat ve tarihin altındadır: iki blok, her blok başlık (38 karakter) + ayrıntı (46 karakter),
-  ikisi de en çok iki satır ve sabit karakter eniyle (metin değişince sütun oynamasın). Listede süren dersin satırı
+  sol sütununda, saat ve tarihin altındadır: iki blok, her blok başlık + ayrıntı,
+  ikisi de en çok iki satır ve sabit piksel eniyle (`KILIT_OZET_EN`; 0.26.0'a kadar karakter eniydi; metin değişince sütun oynamasın). Listede süren dersin satırı
   arka plan şeridiyle vurgulanır. Yeniden çizim yalnız (düzeltilmiş tarih, dakika, elle sayfa) değişince yapılır.
 - **Saat sözleşmesi.** Sunucu `gun_programi` sözlüğünün içinde `saat_sn` (İstanbul, gece yarısından beri saniye)
   yollar; program `None` ise hiç gitmez. Ajan `gun_programi.saat_farki(sunucu_sn, yerel_sn, onceki)` ile farkı
@@ -1722,8 +1725,8 @@ da "kullanılıyor" sayılır: uyarılı otomatik kapatma önce geri sayım gös
 yoklamasını kâğıda alın."; K5: asıl dayanak kâğıt yoklamadır); PIN tahtada doğrulanamaz, liste tahtaya kalıcı
 yazılmaz. Kilit davranışı değişmez.
 
-**Panel:** üst menüde **Yoklama**; sayfa içi sekmeler Günlük görünüm · Panelden gir ·
-Öğretmenler ve PIN · Öğrenci listesi. Günlük görünüm şube × ders saati ızgarasıdır: "0"
+**Panel:** üst menüde **Yoklama**; sayfa içi sekmelerin güncel listesi §11.1'dedir (öğretmenler, PIN ve
+öğrenci listesi 0.19.0'dan beri "Kişiler ve anahtarlar"dadır). Günlük görünüm şube × ders saati ızgarasıdır: "0"
 (alındı, yok yok), "3 yok", "alınmadı" (programda ders var, bitişinden 15 dk geçti; program
 yoksa hiç üretilmez), "·". Aynı saatin birden çok kaydı (bölünmüş ders, panel kaydı) 0.13.1'e kadar
 **birleşim** olarak gösterilirdi; 0.14.0'dan beri en son kaydedilen geçerlidir (§14.2 birleşim kuralı). Satır sonunda "e-Okul'a işlendi" kutusu (değişince kendiliğinden kaydedilir;
@@ -1816,7 +1819,7 @@ yok; panelde yalnız yöneticiye ve sahibine görünür). Belleğin kendiliğind
 yazılmaz (açık soru 64); kayda yalnız yoklama, kilit açma ve reddedilen denemeler düşer. Öğretim yılı bitişinde (kural 24) iptal edilmiş
 anahtarlar silinir, etkinlerin son kullanım bilgisi boşaltılır; etkin anahtar yeni yıla geçer.
 
-**Kaybolan bellek.** Sahibi idareye bildirir → anahtar Yoklama › USB anahtarlar'dan iptal edilir (idareci
+**Kaybolan bellek.** Sahibi idareye bildirir → anahtar Kişiler ve anahtarlar › USB anahtarlar'dan iptal edilir (idareci
 kendi anahtarını, yönetici herhangi birini) → yeni anahtar üretilir. Dosyada kişi verisi olmadığından kayıp
 yalnız yetki kaybıdır; iptal onu kapatır. PIN'i kilitlenen idare anahtarının kilidi açılmaz: iptal + yeni.
 
@@ -1920,7 +1923,8 @@ yoktur. `/kaydet` gövdesi öğretmenin gördüğü tam durumdur ve kaydedenin k
 öğretmenin kaydına dokunulmaz. Yeni alanların hiçbiri (`gec`, `subeler_once`, öneri, adaylar) tahtada
 `durum.json`'a, günlüğe, tanılamaya yazılmaz; öğretmene bağlı olanlar ekran yardımcısına yalnız belirteç
 varken gider; yoklama kapanınca bellekten atılır. Mazeret, geçmiş gün, tam soyad ve ders adı ajan
-yanıtlarına girmez; gelecek ya da bugünkü mazeret `/liste`'yi değiştirmez.
+yanıtlarına girmez; gelecek ya da bugünkü mazeret `/liste`'yi değiştirmez (0.27.0'dan beri istisna: ayar açıksa yalnız
+Görevli/İzinli etiketi gider, §14.4).
 
 **Panel — şube defteri** (`/yoklama/sube`; Yoklama sekmelerinde "Şube defteri", günlük görünümde şube adı
 buraya bağlanır). Varsayılan kip **son beş öğretim günüdür**: satırlar öğrenciler (okul no sırası, No + ad
@@ -1990,7 +1994,7 @@ devreden olmalıdır; kayıt giriş anındaki devreyi yazar. İki adımdır: ön
 numaralar, kapsanan gün ve ders saati, kaçının yok kayıtlı olduğu) yalnız bellekte 10 dk durur, onay atomik
 yazar. Kaldırınca tür `iptal` yapılır, dayanak boşaltılır; kayıt listede tür göstermeden "kaldırıldı" diye
 30 gün görünür. Mazeret AYRI KATMANDIR: öğretmenin kaydını ve panel düzeltmesini değiştirmez; gösterimde
-yok + geçerli mazeret `Ö` olur, kaldırılınca asıl durum geri görünür. Tahtada mazeret hiç görünmez.
+yok + geçerli mazeret `Ö` olur, kaldırılınca asıl durum geri görünür. Tahtada mazeret görünmez (istisna §14.4).
 
 **İcmal, e-Okul işareti, işlem kaydı, saklama.** İcmal hücrelerine `G` ve `Ö` eklendi; CSV'nin SONUNA
 "Geç Sayısı" ve "Özürlü Yok Sayısı" sütunları geldi (var olan sütunların sırası değişmedi; yok toplamı
@@ -2443,7 +2447,7 @@ hizmet olarak çalışması henüz yönetici yetkili bir denemede doğrulanmadı
 ### 15.7 Yeni sürüm denetimi (0.13.1)
 
 Sunucu günde en çok bir kez GitHub'daki "son sürüm" kaydına bakar ve yeni sürüm varsa panoda yalnız
-yöneticiye haber verir; indirme ve kurma yapmaz. İstekle hiçbir bilgi gitmez, tahtalar internete çıkmaz,
+yöneticiye haber verir; indirme ve kurma yapmaz. İstekle hiçbir bilgi gitmez, tahtalar kendiliğinden internete çıkmaz (§9.1),
 ayar kapatılabilir, internet yoksa program etkilenmez (yalnız Ayarlar'da "GitHub'a ulaşılamadı" yazar).
 Şema değişmedi: `ayar.guncelleme_denetimi` ve `ayar.guncelleme_durumu`. Ayrıntı ve gerekçeler §9.1'dedir.
 

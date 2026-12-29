@@ -2,81 +2,6 @@
 
 Kilit, duyuru, yoklama, sınav: okulun tahtaları tek panelde.
 
-**0.24.1**: tahtadaki ajanın sağlamlaştırılması. Ajanın ekran yardımcısıyla konuştuğu yerel
-bağlantıya satır, süre ve bağlantı sayısı sınırı; kısa ömürlü yardımcı programlar (Yoklama Al kısayolu, arıza
-penceresi) yalnız kendi işlerini yapabilir. Tahtanın anahtarını ve kilit kodu özetini taşıyan dosyalar baştan
-yalnız yöneticinin okuyabileceği izinle ve diske indirilerek yazılır (tahta şalterden kapatılsa da bozulmaz).
-[Sürüm notları](docs/surum-0.24.1.md). 6 Aralık 2026'da yayımlandı; gerçek tahtada denenmedi.
-
-**0.24.0** (4 Aralık 2026'da yayımlandı; 0.23.0'ı da içerir): kilit ekranında şimdiki ve sıradaki ders,
-isteğe bağlı olarak dersin öğretmeni (varsayılan kapalı); aSc'den aktarımda "dersleri sınıfın kendi dersliğinde
-de say" seçeneği. 0.23.0: tahtada ETAP güncellemesi kurulurken kapatma ve yeniden başlatma bekletilir (en çok
-30 dakika); güncelleme durumu tahta sayfasında ve envanterde görünür. Program ETAP'ı kendisi güncellemez.
-[0.24.0](docs/surum-0.24.0.md) · [0.23.0](docs/surum-0.23.0.md) sürüm notları. Kilit ekranının yeni düzeni ve
-güncelleme koruması gerçek ETAP tahtasında denenmedi.
-
-**0.22.0** (27 Kasım 2026'da yayımlandı): açılışta otomatik giriş — tahta açılınca ortak öğretmen hesabıyla
-kendiliğinden oturum açar (panelden ayarlanır; parola istenmez, yalnız kilit kodu ve açılışta kilit varken).
-Bir ETAP tahtasında denendi ve çalıştı. [Sürüm notları](docs/surum-0.22.0.md).
-
-**0.21.0**: sahadan beş istek — toplu öğretmen yükleme (aSc ya da e-Okul listesi), sınıf başkanı USB anahtarı
-(deneme; varsayılan kapalı), tahta numarası ve toplu adlandırma, Windows bildirim alanında durum simgesi, aSc
-içe aktarmada ikili eğitim ve şube düzeltmeleri. [Sürüm notları](docs/surum-0.21.0.md).
-
-Yerel geliştirme **0.20.0**: panel arayüzünün yeniden düzeninde 6. ve son aşama — genel arama. Yan menüde
-(telefonda üst çubuktaki büyüteçte) bir arama kutusu: sayfa, sekme, sık iş, ayar bölümü, tahta ve şube adı
-aranır; yazarken öneri verir, `/` tuşuyla açılır, JavaScript kapalıyken de çalışır. Sonuçlar role göre
-süzülür ve yalnız bir sayfayı açar (aramadan komut gitmez). Öğrenci ve öğretmen adı, duyuru metni, arıza
-açıklaması, ağ adresi bilerek aranmaz; aranan sözcük hiçbir yere kaydedilmez. Var olan adresler, veritabanı
-ve tahtalar değişmedi. [Sürüm notları](docs/surum-0.20.0.md). Önceki aşama (0.19.0, bölüm sekmeleri ve tek
-sayfalık duyuru formu): [sürüm notları](docs/surum-0.19.0.md).
-19.11.2026'da yayımlandı (v0.20.0); okul bilgisayarlarında, gerçek telefonda ve gerçek tahtalarla denenmedi.
-
-Yerel geliştirme **0.18.0**: panel arayüzünün yeniden düzeninde 4. aşama — açılış sayfası artık "Bugün":
-şu an (ders/teneffüs, program kilidi), "Sizi bekleyenler" (eskiden tahta listesinin üstündeki bantlara
-dağılmış uyarılar tek listede, role göre), tahtaların durum sayıları ve konum çipleri, onaylı
-"Hepsini kilitle…", bugünün yoklama özeti (yalnız sayı) ve duyurular. Tahta listesi `/tahtalar`'da kaldı.
-Komutlar, ömürleri ve tahtalar değişmedi. [Sürüm notları](docs/surum-0.18.0.md). Dağıtılmadı; okul
-bilgisayarlarında, gerçek telefonda ve gerçek tahtalarla denenmedi.
-
-Yerel geliştirme **0.17.0**: panel arayüzünün yeniden düzeninde 3. aşama — tahta kartları yerine konuma göre
-gruplu tahta listesi (satırda duruma göre tek düğme, "⋯" menüsü, seçince çıkan seçim çubuğu, duruma göre
-süzgeç) ve dört sekmeli tahta sayfası (Genel · Program · Bakım · Bilgiler). Komutlar, ömürleri ve tahtalar
-değişmedi; satır düğmesi yalnız kendi tahtasına gider. [Sürüm notları](docs/surum-0.17.0.md). Dağıtılmadı;
-okul bilgisayarlarında ve gerçek tahtalarla denenmedi.
-
-Yerel geliştirme **0.16.0**: panel arayüzünün yeniden düzeninde 2. aşama — Ayarlar tek uzun sayfa yerine
-giriş sayfası (bölüm kartları ve o anki değerleri, kurulum listesi, Ayarlar içi arama) ve on bir bölüm
-sayfasıdır; her kart yalnız kendi ayarını kaydeder. Ayarların kendisi, var olan gönderim uçları ve tahtalar
-değişmedi. [Sürüm notları](docs/surum-0.16.0.md). Dağıtılmadı; okul bilgisayarlarında denenmedi.
-
-Yerel geliştirme **0.15.0**: panel arayüzünün yeniden düzeninde 1. aşama — sol kenar menüsü (üç küme,
-role göre), dar ekranda çekmece ve telefonda alt çubuk, Acil durum en üstte, ortak ölçüler, dokunma
-hedefleri. Sayfaların içi, adresler ve tahtalar değişmedi. [Sürüm notları](docs/surum-0.15.0.md).
-Dağıtılmadı; okul bilgisayarlarında ve gerçek telefonda denenmedi.
-
-Yerel geliştirme **0.14.0**: ders yoklaması yeniden tasarlandı — tahtada kaydırmasız şube ve ders
-saati seçimi, numara sırasıyla "123 Ayşe Y." listesi, ilk derste "geç", saate göre ders ön seçimi;
-panelde şube defteri (son beş öğretim günü), mazeret/izin girişi. [Sürüm notları](docs/surum-0.14.0.md).
-18.11.2026'da yayımlandı; gerçek bir ETAP tahtasında kısa süre denendi (yüzer düğme, kilit ve yoklama çalıştı),
-derslerde günlerce kullanılmadı.
-
-Yerel geliştirme **0.13.1**: 0.13.0 inceleme bulgularının düzeltmesi — seçmeli derslerde
-öğretmen adının ders başlığına karışması, kilit ekranındaki gün programı, önizleme belleği ve
-yüzer düğme. [Sürüm notları](docs/surum-0.13.1.md). Dağıtılmadı; gerçek tahtada denenmedi.
-
-Yerel geliştirme **0.13.0**: PDF/Excel'den öğretmen programı eşlemesi ve
-kilit ekranında bugünün ders programı. Öğretmenlerin başka sınıfta yoklama alma
-yolu açıktır. [Sürüm notları](docs/surum-0.13.0.md). Henüz kurulu sisteme dağıtılmadı.
-
-Son yerel geliştirme **0.12.2**: ETAP yüzer düğme girdi düzeltmesi;
-[`docs/surum-0.12.2.md`](docs/surum-0.12.2.md). Henüz dağıtılmadı.
-
-Yerel geliştirme sürümü **0.12.1**: ajan yanıtlarına boyut sınırı ve kesik
-indirme denetimi eklendi. Geliştirme planı: [`docs/gelistirme-plani.md`](docs/gelistirme-plani.md).
-Otomatik yedek ayrı işte yürür; yavaş ikinci disk ana zamanlayıcıyı bekletmez.
-Bu değişiklikler henüz kurulu sunucuya/istemciye dağıtılmadı.
-
 Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. İnternet
 gerektirmez; veri okulda kalır, dışarıya hiçbir şey gönderilmez.
 
@@ -86,6 +11,11 @@ gerektirmez; veri okulda kalır, dışarıya hiçbir şey gönderilmez.
 > kipi, gün sonu oturum temizliği, ETAP güncellemesi sırasında bekletme; başka bir okul. Okul genelinde
 > kullanmadan önce tek tahtada deneyin (`docs/saha-denemesi.md`). Tanıtım ve kılavuz:
 > [okulapp.org/tahta-kontrol](https://okulapp.org/tahta-kontrol/).
+>
+> 0.31.0, 28.12.2026'da **ön sürüm** olarak yayımlandı; telefon koduyla açma gerçek telefonla ve ETAP'ta denenmedi.
+
+Sürüm sürüm neyin değiştiği `docs/surum-*.md` dosyalarındadır (son: [0.31.0](docs/surum-0.31.0.md)); geliştirme planı:
+[`docs/gelistirme-plani.md`](docs/gelistirme-plani.md).
 
 ## Ne yapar
 
@@ -183,7 +113,8 @@ olursa olsun okunur kalacak biçimde sunucuda hesaplanır.
   katmanda izlenir.
 - **Mazeret/izin:** okul numarasıyla, tarih ya da ders aralığı için izinli, raporlu, mazeretli ya da
   görevli kaydı girilir (serbest açıklama yoktur); defterde ve icmalde mazeretli yokluk tek "Ö" ile
-  görünür. Mazeret ve geçmiş günler tahtaya gönderilmez.
+  görünür. Mazeret ve geçmiş günler tahtaya gönderilmez; tek istisna, varsayılan kapalı olan
+  "Görevli ve izinli öğrenciler" ayarıdır (aşağıda, 0.27.0).
 
 0.7.0 ile:
 
@@ -216,13 +147,13 @@ olursa olsun okunur kalacak biçimde sunucuda hesaplanır.
 - **Gün sonu oturum temizliği** (varsayılan kapalı): ortak öğretmen/öğrenci hesabında açık
   pencerelere kapatma isteği gider, tarayıcılar kapatılır, yalnız çerez ve oturum dosyaları
   silinir; dosyalara, geçmişe ve kayıtlı parolalara dokunulmaz. Kullanılan tahtada 60 saniyelik
-  uyarı ve "Vazgeç" çıkar. Yalnız Debian 12 kabında denendi.
+  uyarı ve "Vazgeç" çıkar. Gerçek tahtada henüz denenmedi.
 - **Sunucu Windows hizmeti olarak çalışır:** bilgisayar açılınca, kimse oturum açmadan başlar;
   çökerse kendiliğinden yeniden başlar. Hizmet en az yetkili Yerel Hizmet hesabıyla çalışır;
   veri `C:\ProgramData\TahtaKontrol` klasöründedir ve sıradan kullanıcılar okuyamaz. Masaüstü
   kısayolu yalnız durum penceresini açar. Önceki sürümden yükseltirken veri ve sunucu
   sertifikası kurulumda kopyalanır; tahtalara ajan yeniden kurulmaz (`docs/saha-denemesi.md`
-  §1.1). Gerçek hizmet kurulumu henüz yönetici yetkili bir denemede doğrulanmadı.
+  §1.1). Okul bilgisayarında kuruldu ve çalıştı (28.12.2026).
 
 0.9.0 ile (ilk gerçek tahta denemesinin bulguları):
 
@@ -252,8 +183,8 @@ olursa olsun okunur kalacak biçimde sunucuda hesaplanır.
   Çizelgeler CSV olarak dışa ve içe aktarılır. Okul Zili'nden alma sürer ve aynı yapıya yazar;
   mevcut zil saatleri yükseltmede kendiliğinden çizelgelere taşınır. Değişiklik kaydedildiği anda
   yürürlüğe girer; ders numarası kayan çizelgede derslik programları için ayrıca onay istenir.
-- **Ders programını içe aktarma sihirbazı:** aSc Timetables XML (deneme etiketli; gerçek bir dosyayla
-  henüz doğrulanmadı), Tahta Kontrol şablonu (CSV, XLSX, XLS) ve "yapay zekâ ile dönüştür"
+- **Ders programını içe aktarma sihirbazı:** aSc Timetables XML (bir okulun
+  dosyasıyla denendi; ilk kullanımda önizlemeyi denetleyin), Tahta Kontrol şablonu (CSV, XLSX, XLS) ve "yapay zekâ ile dönüştür"
   (hazır istem; Tahta Kontrol hiçbir yapay zekâ hizmetine bağlanmaz, yapay zekâ aracını kullanıcı kendisi
   çalıştırır ve çıktıyı yapıştırır). Derslik, sınıf ve ders saati eşlemesi hatırlanır; önizleme
   eklenecek, silinecek ve değişecek ders saatlerini tahta tahta gösterir. Öğretmen ve ders adı
@@ -270,14 +201,6 @@ olursa olsun okunur kalacak biçimde sunucuda hesaplanır.
   PIN de sorulur (Ayarlar'dan değiştirilir). Kaybolan anahtar panelden hemen iptal edilir. Sunucuya
   ulaşılamayan tahtada ve sınav ekranında çalışmaz.
 
-0.31.0 ile (henüz yayımlanmadı):
-
-- **Telefon kodu (isteğe bağlı, varsayılan kapalı):** öğretmen, telefonundaki doğrulama uygulamasının (Google
-  Authenticator gibi) 30 saniyede bir değişen 6 haneli koduyla kilitli tahtayı açar ve yoklama alır. Telefonun
-  internete ya da okul ağına bağlı olması gerekmez. Telefonu yönetici, karekod okutarak tanımlar; telefonu tanımlı
-  öğretmenin PIN'i geçmez. Her kod bir kez geçer. Sunucuya ulaşılamayan tahtada ve sınav ekranında çalışmaz.
-  [Sürüm notları](docs/surum-0.31.0.md). Gerçek telefonla ve ETAP tahtasında henüz denenmedi.
-
 0.12.0 ile:
 
 - **e-Okul'dan ders programı:** sihirbaz e-Okul'un "Haftalık Ders Programları" raporunu (Excel olarak
@@ -290,6 +213,58 @@ olursa olsun okunur kalacak biçimde sunucuda hesaplanır.
 
 - **Yeni sürüm denetimi:** sunucu günde en çok bir kez GitHub'daki son sürüme bakar; yeni sürüm varsa
   Bugün sayfasında yalnız yöneticiye haber verir. Kendiliğinden indirme ya da kurma yapmaz; Ayarlar'dan kapatılır.
+
+0.13.0 ile:
+
+- **Öğretmen programı ve kilit ekranında gün programı:** e-Okul raporundan (XLS + PDF) öğretmenlerin programı
+  aktarılır; kilit ekranında tahtanın şubesinin o günkü dersleri görünür. 0.24.0'dan beri şimdiki ve sıradaki ders
+  ayrıca yazar; dersin öğretmeni ancak ayar açılırsa görünür (varsayılan kapalı).
+
+0.20.0 ile:
+
+- **Genel arama:** panelde sayfa, ayar, tahta ve şube adı aranır. Öğrenci ve öğretmen adı bilerek aranmaz; aranan
+  sözcük kaydedilmez.
+
+0.21.0 ile:
+
+- **Toplu öğretmen yükleme** (aSc ya da e-Okul listesi), **tahta numarası** ve toplu adlandırma, Windows bildirim
+  alanında **durum simgesi**, sınıf başkanı USB anahtarı (deneme; varsayılan kapalı).
+
+0.22.0 ile:
+
+- **Açılışta otomatik giriş:** tahta açılınca ortak öğretmen hesabıyla kendiliğinden oturum açar. Panelden ayarlanır,
+  parola istenmez; yalnız kilit kodu ve açılışta kilit varken çalışır.
+
+0.23.0 ile:
+
+- **ETAP güncellemesinde koruma:** tahtada güncelleme kurulurken kapatma ve yeniden başlatma bekletilir (en çok 30
+  dakika). Program ETAP'ı kendisi güncellemez.
+
+0.25.0 ve 0.26.0 ile:
+
+- **Kilit ekranında duran duyuru:** duyuru kilitli tahtada 1 saat – 30 gün durabilir; metin kalın, italik, vurgulu,
+  ara başlıklı ya da maddeli yazılabilir.
+- **Sayaçlar:** sınava ya da özel bir tarihe kalan gün kilit ekranında görünür; deneme sınavı sayacı panelden, süre
+  sayacı tahtadan başlatılır.
+
+0.27.0 ve 0.28.0 ile:
+
+- **Görevli ve izinli öğrenciler (varsayılan kapalı):** ayar açılırsa o derste mazeret kaydı olan öğrenci, sınıfının
+  tahtasında ve yoklama listesinde yalnız "Görevli" ya da "İzinli" etiketiyle görünür. Raporlu öğrenci de "İzinli"
+  yazar; dayanak, tarih aralığı ve kaydı giren tahtaya gitmez.
+
+0.29.0 ve 0.30.0 ile:
+
+- **Duyuruda görsel ve video:** duyuruya en çok 10 görsel ya da bir MP4 video (en çok 200 MB, 20 dakika) eklenir.
+  Video yalnız kilidi açık tahtada oynar; öğretmen yüzer düğmeden başlatabilir, duraklatabilir ve sesini ayarlayabilir.
+
+0.31.0 ile (ön sürüm):
+
+- **Telefon kodu (isteğe bağlı, varsayılan kapalı):** öğretmen, telefonundaki doğrulama uygulamasının (Google
+  Authenticator gibi) 30 saniyede bir değişen 6 haneli koduyla kilitli tahtayı açar ve yoklama alır. Telefonun
+  internete ya da okul ağına bağlı olması gerekmez. Telefonu yönetici, karekod okutarak tanımlar; telefonu tanımlı
+  öğretmenin PIN'i geçmez. Her kod bir kez geçer. Sunucuya ulaşılamayan tahtada ve sınav ekranında çalışmaz.
+  [Sürüm notları](docs/surum-0.31.0.md). Gerçek telefonla ve ETAP tahtasında henüz denenmedi.
 
 ## Çalıştırma (geliştirme)
 
@@ -321,7 +296,9 @@ Windows hizmeti olarak kaydeder (pywin32; ayrı bir hizmet aracı kullanılmaz).
   şube ve koltuk görünür. Liste tahtada diske yazılmaz ve öğretim yılı sonunda sunucudan silinir.
 - Ders yoklamasında tahtada öğrenci okul numarası, adı ve soyadının baş harfiyle görünür (0.14.0; tam
   soyad ve T.C. kimlik no tahtaya gitmez, eski maskeli biçimler seçilebilir); liste tahtada diske yazılmaz.
-  Mazeret kaydında serbest metin tutulmaz; mazeret türü tahtaya, icmale ve işlem kaydına girmez.
+  Mazeret kaydında serbest metin tutulmaz; mazeret türü icmale ve işlem kaydına girmez.
+  Tahtaya da gitmez; yalnız "Görevli ve izinli öğrenciler" ayarı açılırsa (varsayılan kapalı) "Görevli" ya da
+  "İzinli" etiketi gider, raporlu öğrenci ayırt edilmez.
   Öğretmen PIN'i sunucuda yalnız geri çevrilemez özet olarak durur ve tahtaya gitmez. Yoklama
   kayıtları öğretim yılı sonunda silinir; öğrenci listesi dışa verilmez.
 - Telefon kodunun gizli değeri, kodu hesaplamak için sunucuda özetlenmeden durur; tahtaya ve işlem kaydına gitmez.
@@ -330,9 +307,11 @@ Windows hizmeti olarak kaydeder (pywin32; ayrı bir hizmet aracı kullanılmaz).
   geri çevrilemez özetini saklar. Dosya kopyalanabilir (bellek tahtada takılıyken tahtadaki oturumdan
   görülebilir); bu yüzden PIN, iptal, kısa tanıma süresi (10 dk) ve "iki tahtada kısa arayla kullanıldı"
   uyarısı vardır. Anahtar yalnız yoklama ve kilit açmaya yetkilidir; panel, ayar, duyuru, kapatma, sınav yok.
-- Programın internete çıkan tek işi sunucudaki yeni sürüm denetimidir: istekle okul adı, tahta sayısı,
+- Programın kendiliğinden internete çıkan tek işi sunucudaki yeni sürüm denetimidir: istekle okul adı, tahta sayısı,
   kurulu sürüm ya da başka bir bilgi gönderilmez (GitHub yalnız isteğin geldiği internet adresini görür);
-  tahtalar internete çıkmaz; denetim Ayarlar'dan kapatılabilir ve internet yokken program etkilenmez.
+  denetim Ayarlar'dan kapatılabilir ve internet yokken program etkilenmez.
+- Tahtalar kendiliğinden internete çıkmaz. Yalnız tanılama çalıştırılınca tahta, internetin olup olmadığını görmek
+  için paket deposuna ve `1.1.1.1:443` adresine bağlantı açıp kapatır; istek ya da veri göndermez.
 - Panel dış kaynak (font, CDN, analitik) yüklemez; satır içi betik ve stil
   içermez, içerik güvenliği politikası (CSP) bunu zorlar. Logo yalnız PNG ya da
   JPEG olarak kabul edilir.

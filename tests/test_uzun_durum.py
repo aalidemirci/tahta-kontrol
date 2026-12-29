@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import re
+from pathlib import Path
 
 import pytest
 from yardimci import bekle, kimlik, kur_ve_gir, sorgu, tahta_ekle, yeni_ajan_durumu
 
-from tahta_sunucu import acil, vt, web
+from tahta_sunucu import acil, sinav, vt, web
 
 SAYFALAR = ("/", "/tahtalar", "/api/durum", "/envanter", "/acil", "/ayarlar/sunucu")
 
@@ -48,3 +50,17 @@ def test_onceden_bozuk_saklanmis_durum_paneli_dusurmez(panel, okul, bozuk):
     with vt.islem() as b:
         b.execute("UPDATE tahta SET durum_json = ? WHERE id = ?", (bozuk, kimlik(okul[0])))
     acilir(panel, kimlik(okul[0]))
+
+
+@pytest.mark.parametrize("bozuk", ['{"sinav": {"ki', "[]", "3", "", None])
+def test_bozuk_durum_sinav_ozetini_dusurmez(bozuk):
+    ozet = sinav.tahta_durum_ozeti({"durum_json": bozuk, "son_gorulme": 100}, 1, 1, 50)
+    assert ozet["cevrimici"] is True and ozet["ekran"] is None
+
+
+def test_durum_json_yalniz_acil_durum_oku_ile_cozulur():
+    """CLAUDE.md kuralı (0.28.1): sunucuda `durum_json`'u çıplak `json.loads` ile çözen başka yer yoktur."""
+    cozen = re.compile(r"""json\.loads\([^)\n]*\[["']durum_json["']\]""")
+    klasor = Path(acil.__file__).parent
+    yerler = {d.name: len(cozen.findall(d.read_text(encoding="utf-8"))) for d in klasor.glob("*.py")}
+    assert {ad: n for ad, n in yerler.items() if n} == {"acil.py": 1}
