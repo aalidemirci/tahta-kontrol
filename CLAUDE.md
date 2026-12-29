@@ -6,7 +6,7 @@ tanımlı öğretmenin PIN'i geçmez. Ayar varsayılan KAPALI. Ajan DEĞİŞTİ 
 yeni bağımlılık `segno`. Yayımlanmamış duyuru bitiş tarihi düzeltmesini (`b6adca6`) de içerir. Ayrıntılar VARSAYILDI (§17 soru
 225–232). `docs/surum-0.31.0.md`, saha §4.11 (T1–T12). Testlerle ve deneme sunucusunda tarayıcıyla denendi; kilit ekranı
 28.12.2026'da kapta (Xvfb) dört çözünürlükte ölçüldü, sığdı. Bağımsız incelemenin (Antigravity) dokuz bulgusu aynı gün
-giderildi. Gerçek telefonla ve ETAP'ta denenmedi. Yayımlanmadı.
+giderildi. Gerçek telefonla ve ETAP'ta denenmedi. GitHub'da v0.31.0 ÖN SÜRÜM olarak yayımlandı (28.12.2026).
 
 Yerel geliştirme 0.30.0 (kullanıcı isteği 26.12.2026, "başa alma, durdurma, sesi açma kapama ... ekleyebilir miyiz" +
 "yüzer düğmeden gönderilen videoyu görüp istediğinde başlatma"; kural 47, tasarım §6.6): video ekranında Duraklat, Başa al,
@@ -266,15 +266,20 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
 
 - Tasarım ve gerekçeler: `docs/tasarim.md` — "neden böyle?" sorusunun cevabı orada.
 - Saha denemesi adımları ve doğrulanmamış varsayımlar: `docs/saha-denemesi.md`.
-- Durum: **0.31.0, yerelde (28.12.2026; telefon kodu, kural 48; ajan değişti, göç var; yayımlanmadı).
+- Durum: **28.12.2026 kullanıcı bildirimi (adımlar tek tek işaretlenmedi): okulda 24 ETAP tahtasında ve okul bilgisayarında
+  çalışanlar — Windows hizmeti ve eski sürümün üstüne yükseltme, yenilenen panel, yeni kilit ekranı, sayaçlar, görevli/izinli
+  listesi, e-Okul sınıf listesi, aSc ve e-Okul programı aktarımı, USB anahtar, otomatik giriş, video. Denenmeyenler: panel
+  gerçek telefonda, duran duyuru, gerçek sınavda sınav kipi ve gerçek Kelebek çizelgesi, gün sonu temizliği, EBA/USB girişi ve
+  kablosuz tahtada otomatik giriş, ETAP güncellemesinde bekletme, gerçek kapatma/yeniden başlatma/uzaktan açma** (`docs/saha-denemesi.md`,
+  "Şimdiye kadar ne denendi"). Aşağıdaki "denenmedi" sözleri sürümün çıktığı günü anlatır; güncel olan bu bildirimdir.
+  **0.31.0, GitHub'da ön sürüm olarak yayımlandı (28.12.2026; telefon kodu, kural 48; ajan değişti, göç var; gerçek telefonla ve ETAP'ta denenmedi).
   0.30.0, GitHub'da yayımlandı (26.12.2026; video denetimi ve öğretmenin başlattığı video, kural 47; ajan değişti, göç yok; 27.12.2026'da bir ETAP tahtasında video düğmeleri denendi, sorunsuz).
   0.29.0, GitHub'da yayımlandı (26.12.2026; duyuru görselleri ve video, kural 45–46; ajan değişti, göç var; aynı gün bir ETAP tahtasında denendi, sorunsuz). 0.28.1, GitHub'da yayımlandı (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.28.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; ajan
-  değişti, göç yok; gerçek ETAP'ta denenmedi).
-  0.27.0, GitHub'da yayımlandı (15.12.2026; aynı gün okulda bir tahtada denendi, sorunsuz; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok;
-  gerçek ETAP'ta denenmedi). 0.26.1 (11.12.2026; ayrı yayımlanmadı, v0.27.0'ın içinde; ekran yardımcısı tanılama günlüğü ve takılan dokunuşun sıfırlanması).
+  değişti, göç yok; okulda çalıştı, 28.12.2026 bildirimi).
+  0.27.0, GitHub'da yayımlandı (15.12.2026; aynı gün okulda bir tahtada denendi, sorunsuz; görevli/izinli öğrenciler tahtada, kural 44; ajan değişti, göç yok). 0.26.1 (11.12.2026; ayrı yayımlanmadı, v0.27.0'ın içinde; ekran yardımcısı tanılama günlüğü ve takılan dokunuşun sıfırlanması).
   0.26.0, GitHub'da yayımlandı (11.12.2026; kilit ekranının yeni düzeni ve sayaçlar, kural 43; ajan değişti,
-  göç var; CI'da Xvfb'de ölçüldü ve sığdı; gerçek ETAP'ta denenmedi). 0.25.0 (10.12.2026; ayrı yayımlanmadı, v0.26.0'ın
+  göç var; CI'da Xvfb'de ölçüldü ve sığdı; okulda çalıştı, 28.12.2026 bildirimi). 0.25.0 (10.12.2026; ayrı yayımlanmadı, v0.26.0'ın
   içinde; duran duyuru + biçim, kural 42). 0.24.1, GitHub'da yayımlandı (06.12.2026; ajanın yerel soket sınırları ve gizli dosyaların atomik yazımı;
   ajan değişti, göç yok; gerçek ETAP'ta denenmedi). 0.24.0, GitHub'da yayımlandı (04.12.2026; kilit ekranında şimdiki/sıradaki ders ve öğretmen adı — kural 41,
   tasarım §12.5; aSc "kendi dersliğinde de say" — §12.3; ajan değişti, göç yok; kilit ekranı düzeni CI'da Xvfb'de ölçüldü ve sığdı,
@@ -289,7 +294,7 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
   ajan değişti, göç yok; bir ETAP tahtasında denendi, çalıştı; O4–O9 açık). 0.21.0: sahadan beş talep — toplu öğretmen yükleme, sınıf başkanı USB anahtarı (kural 37),
   tahta numarası ve toplu adlandırma, bildirim alanı durum simgesi, aSc ikili eğitim/I-İ/zil önerisi/şube bilgisi.
   Yalnız sunucu değişti, ajan değişmedi. Testlerle, başsız tarayıcıyla ve gerçek dosyalarla yerelde denendi; gerçek
-  ETAP'ta, gerçek USB'de ve kurulu hizmette denenmedi; tasarım §4, §12.3, §14, §14.3, §15.6. (0.20.0: panel
+  USB ve kurulu hizmet okulda çalıştı (28.12.2026), sınıf başkanı anahtarı ayrıca bildirilmedi; tasarım §4, §12.3, §14, §14.3, §15.6. (0.20.0: panel
   arayüzü 6. ve son aşama — genel arama (`/ara`, `/api/ara`; dizin tek yerde `arama.py`, var olan tanımlardan türer,
   rolle süzülür, kişi adı ve serbest metin yok, sorgu hiçbir yere yazılmaz; kural 36); yalnız sunucu, ajan değişmedi;
   testlerle ve deneme sunucusunda başsız tarayıcıyla (klavye ve öneri etkileşimi, iki rolde sızıntı denemesi, 1366
@@ -325,7 +330,7 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
   uçtan uca denendi; tasarım §12.4; 0.11.0: USB anahtar — bellekteki küçük anahtar dosyasıyla
   idareciler her tahtada yoklama alır, isteyen öğretmenlere de anahtar üretilir, ayar açıksa anahtar kilidi
   açar; takılınca yalnız küçük bildirim, yoklama/kilit dokunuşla; varsayılan kapalı; yalnız Debian 12 kabında
-  loop bellekle (USB benzetimi) denendi, gerçek USB bellek ve ETAP'ta denenmedi; tasarım §14.1;
+  loop bellekle (USB benzetimi) denendi, gerçek USB bellekle ETAP'ta çalıştı (28.12.2026); tasarım §14.1;
   0.10.0: Okul Zili'ne bağlı olmayan zil düzenleyicisi —
   adlandırılmış çizelgeler, haftalık düzen, tarihe özel çizelge, günü önizle, CSV; ders programını içe
   aktarma sihirbazı — aSc XML "deneme", şablon CSV/XLSX, yapay zekâ istemi, önceki programlar; yalnız
@@ -337,14 +342,14 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
   0.8.0: 16.11.2026 kararları — ikili eğitim, öğretim yılı sonuna
   kadar saklama, acil yayını bütün idareciler başlatır, boş ders uyarısı varsayılan açık + rapor, gün sonu
   oturum temizliği (K7, varsayılan kapalı; yalnız Debian 12 kabında denendi), sunucu Windows
-  hizmeti (K8; birim testleri ve uçbirimde hizmet kipi, gerçek hizmet kurulumu denenmedi); 0.7.1:
+  hizmeti (K8; birim testleri ve uçbirimde hizmet kipi; gerçek kurulum okulda çalıştı, 28.12.2026); 0.7.1:
   tahta ekranı ekran boyutuna orantılı). Pardus 25 (XFCE) masaüstünde denendi
   (0.1.1: kurulum, kilit, duyuru, kapatma, güncelleme çalıştı); 0.2.0'ın okul kimliği,
   0.3.0'ın duyuru planları, hedef grupları ve acil durum/tatbikat yayını, 0.4.0'ın ders
   programı/program kilidi, 0.5.0'ın sınav kipi/sınav yoklaması, 0.6.0'ın ders yoklaması ve
   0.7.0'ın altyapı çekirdeği (şifreli yedek, sunucu adres listesi, envanter, arıza bildirimi)
-  yalnız Debian 12 kabında ve tarayıcıda denendi; gerçek bir ETAP tahtasında, gerçek Kelebek
-  çizelgesiyle ve gerçek e-Okul sınıf listesiyle henüz denenmedi. Ajan paketi imzası yapılmadı.
+  çıktıkları gün yalnız Debian 12 kabında ve tarayıcıda denendi (güncel saha durumu yukarıdaki 28.12.2026
+  bildirimindedir); gerçek Kelebek çizelgesiyle henüz denenmedi. Ajan paketi imzası yapılmadı.
 - Ders programı ve program kilidi `docs/tasarim.md` §12 (öğretmen programı ve kilit ekranı gün programı §12.5); sınav kipi §13; ders yoklaması §14 (0.14.0 yeniden tasarımı §14.2; sınıf başkanı anahtarı §14.3); tahta numarası §4;
   altyapı (yedek, adres listesi, envanter, arıza) §15, Windows hizmeti §15.6; yol haritası §16; okul idaresinin kesin
   kararları (K1–K8, 16.11.2026) ve kullanıcıya sorulacaklar §17; doğrulanacak dayanaklar §18.
@@ -708,7 +713,7 @@ tahta_ajan/     YALNIZ standart kitaplık (ekran.py ayrıca PyGObject/GTK3)
                 0.24.0 kilit sayfası: saf işlevler kilit_saat_farki, duzeltilmis_an, ders_ozeti (durum ders | teneffus |
                 once | bitti | ""), ders_ozeti_bloklari, kilit_program_satir_metni; gunluk_program_gorunumu yeni
                 anahtarlar (satir_metinleri, simdiki, tek_sube, ozet, bloklar); SOL sütunda saat+tarihin altında
-                `kilit_ders_kutu` (iki blok: başlık 38, ayrıntı 46 karakter, set_width_chars, en çok iki satır);
+                `kilit_ders_kutu` (iki blok: başlık ve ayrıntı, piksel eni `KILIT_OZET_EN`, en çok iki satır);
                 süren ders satırı `.simdi` arka plan şeridi; `_saniye` yalnız `_kilit_program_anahtari` değişince çizer
   sayac.py      sayaçların saf çözücüsü (0.26.0): gun_coz, deneme_coz, tahta_suresi (10–180, 5'in katı), kalan_metni;
                 servis.py: `sayac_gun`, `deneme` (kaynak panel | tahta), `deneme_doldu`, `deneme_gizlenen` (bellek);
@@ -733,6 +738,8 @@ tahta_ajan/     YALNIZ standart kitaplık (ekran.py ayrıca PyGObject/GTK3)
                 (tür + konum; ileti metni YOK), diger_yardimcilar (/proc), DonmaBekcisi; YENIDEN_ORTAM execv öncesi konur
   yuzer.py      yüzer düğme ve menüsü (0.9.0; 0.12.2'den beri yönetilen UTILITY pencere, grab yok; 0.13.1: stick,
                 dokunma gölgesi 0,7 sn, dokunmada sürükleme eşiği 28 px); üstteki işlevler saf, GTK sınıfı kur() içinde
+  bicim.py      duyuru metninin biçim çözücüsü (0.25.0; kural 42), TEK yer; sunucu önizlemesi de bunu kullanır
+  duran_duyuru.py  kilit ekranında duran duyurular (0.25.0, saf): sunucudan gelen listenin çözümü ve kalan süre
   gun_programi.py  sunucudan gelen gün programının izinli alanları (0.13.0, saf): coz — en çok 24 ders, şube/ders
                 adı/saat/ileti; başka alan ekrana geçmez; yalnız servis belleğinde, gecerli_sn dolunca kalkar;
                 0.24.0: `ogretmen` alanı (`ogretmen_coz`: 11 haneli sayı KESMEDEN önce aranır, ≤ 60, boşsa alan yok),
@@ -744,6 +751,7 @@ tahta_ajan/     YALNIZ standart kitaplık (ekran.py ayrıca PyGObject/GTK3)
                 da kayıtsızken ekrana adı göndermez (`_ogretmensiz`), 401/403'te `_gun_programi_ogretmenlerini_sil`
                 adı bellekten de siler ve bir kez yayımlar; ekran.py `ders_ozeti(satirlar, an, eksik)` — eksik
                 programda "bitti" denmez
+scripts/dev.ps1  geliştirme komutları: kur, sunucu, test, lint, paket (ayrı veri klasörü, 8797/8798, yalnız yerel)
 scripts/panel_olcum.mjs  panel sayfalarını başsız Edge/Chrome ile ölçer (0.15.0; Node 22+, bağımlılık yok): yatay
                 taşma, kontrast, küçük yazı, dokunma hedefi, isteğe bağlı görüntü. YALNIZ deneme sunucusuna karşı;
                 adres/hesap/çıktı ortam değişkeniyle (PANEL_ADRES, PANEL_KULLANICI, PANEL_PAROLA, PANEL_CIKTI), çıktı depo DIŞINA;
@@ -963,8 +971,9 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    kaydından gelir; ders başlığı ve ham hücre metni yine ad kaynağı değildir, ayrıştırıcı gevşetilmedi.
 
 32. **Yeni sürüm denetimi yalnız sunucudadır, hiçbir veri göndermez, yalnız haber verir** (0.13.1;
-   `docs/tasarim.md` §9.1, `guncelleme.py`). Programın internete çıkan TEK işi budur; tahtalar ve tarayıcı
-   internete çıkmaz (ajana, `panel.js`'e, CSP'ye GitHub adresi girmez). Tek bir GET (GitHub "son sürüm"
+   `docs/tasarim.md` §9.1, `guncelleme.py`). Programın kendiliğinden internete çıkan TEK işi budur; tahtalar ve tarayıcı
+   internete çıkmaz (tek istisna elle çalıştırılan tanılamadır: tahta, paket deposuna ve `1.1.1.1:443`'e TCP bağlantısı açıp
+   kapatır, veri göndermez; `tani._depo`) (ajana, `panel.js`'e, CSP'ye GitHub adresi girmez). Tek bir GET (GitHub "son sürüm"
    kaydı); istekte yalnız genel `User-Agent: tahta-kontrol` ve `Accept` vardır: okul adı, tahta sayısı,
    kimlik, KURULU SÜRÜM, sorgu parametresi, telemetri eklenmez. Yanıt güvenilmez girdidir: TLS doğrulaması
    kapatılmaz, yönlendirme izlenmez, ≤ 256 KiB, toplam ≤ 5 sn; yalnız `tag_name`/`draft`/`prerelease` okunur,
@@ -1098,7 +1107,7 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
 40. **Program ETAP'ı güncellemez; kurulum sürerken kapatmaz** (0.23.0, kullanıcı onayı 02.12.2026;
    `docs/tasarim.md` §9.0).
    - **Kurmaz, indirmez:** ajan apt/dpkg ile paket kurmaz, `apt update` çalıştırmaz, depoya istek göndermez (kural 1
-     ve 32 aynı). Tek dış temas tanılamanın TCP bağlantı denemesidir (veri gönderilmez). Kendi kurucusu kullanıcı
+     ve 32 aynı). Tek dış temas tanılamanın TCP bağlantı denemesidir (paket deposu ve `1.1.1.1:443`; veri gönderilmez). Kendi kurucusu kullanıcı
      kararıdır; önkoşulları tasarım §9.0'dadır.
    - **Bekletme:** bütün güç yolları `servis._guc_uygula`'dan geçer; kurulum sürüyorsa eylem bekletilir, 10 sn
      kesintisiz bitmiş görülünce uygulanır, 30 dk dolarsa ya da acil/sınav başlarsa UYGULANMAZ (30 dk ilk
@@ -1816,7 +1825,7 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
   ona bağlanır; denemede `TAHTA_HTTP_PORT`/`TAHTA_HTTPS_PORT`'u değiştirmeden çalıştırma.
 - **`sudo` çağıran hesabın KENDİ parolasını sorar:** `ogretmen` sudo yetkili değildir; öğretmen
   oturumunda `sudo bash tahta-kur.sh` öğretmen parolasını sorup reddeder (G1, 16.11.2026, gerçek ETAP).
-  `kur.sh` ve `araclar/otomatik-giris.sh` yetkiyi kendileri alır: root → sudo (yetkiliyse) → pkexec
+  `kur.sh` ve `araclar/otomatik-giris.sh` (yerel deneme betiği; `araclar/` depoda izlenmez) yetkiyi kendileri alır: root → sudo (yetkiliyse) → pkexec
   (grafik oturum; polkit etapadmin'i sorar) → `su etapadmin` + sudo → "etapadmin oturumunda yapın".
   Yönergeye `sudo` yazılmaz.
 - **`su -c` komutu yeni oturumda (denetim uçbirimi olmadan) çalıştırır:** içindeki `sudo` parola

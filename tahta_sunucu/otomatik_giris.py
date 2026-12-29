@@ -107,12 +107,7 @@ def _durumlar(b, yalniz_bizim: bool = False):
     if yalniz_bizim:
         sql += " AND durum_json LIKE '%\"bizim\": true%'"
     for t in b.execute(sql):
-        try:
-            durum = json.loads(t["durum_json"] or "{}")
-        except ValueError:
-            durum = {}
-        if not isinstance(durum, dict):
-            durum = {}
+        durum = acil.durum_oku(t)
         yetenekler = durum.get("yetenekler") if isinstance(durum.get("yetenekler"), list) else []
         yield yetenekler, tahta_durumu(durum)
 

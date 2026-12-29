@@ -16,7 +16,6 @@ Bugün yalnız SORUNU (yarım kalmış kurulum) gösterir; gerisi tahta sayfası
 from __future__ import annotations
 
 import datetime
-import json
 import re
 
 from . import acil, ayar, vt
@@ -105,11 +104,7 @@ def cevrimici_mi(tahta) -> bool:
 
 def tahta_satiri(tahta) -> dict | None:
     """Bir `tahta` satırının (durum_json) süzülmüş durumu; okunamazsa None."""
-    try:
-        durum = json.loads(tahta["durum_json"] or "{}")
-    except (ValueError, TypeError):
-        return None
-    return tahta_durumu(durum, cevrimici_mi(tahta))
+    return tahta_durumu(acil.durum_oku(tahta), cevrimici_mi(tahta))
 
 
 def yetenekli(tahta) -> bool:

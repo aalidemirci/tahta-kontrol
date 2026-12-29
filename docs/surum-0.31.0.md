@@ -1,6 +1,6 @@
 # 0.31.0 — Öğretmen telefonundaki kodla kilidi açar ve yoklama alır
 
-28 Aralık 2026. Yerelde yazıldı; yayımlanmadı.
+28 Aralık 2026. GitHub'da **ön sürüm** olarak yayımlandı.
 
 ## Neden
 

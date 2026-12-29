@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import re
 import secrets
 from datetime import datetime
@@ -911,10 +910,7 @@ def liste_ozeti(b, an: int) -> tuple[list[dict], list[dict]]:
 
 def tahta_durum_ozeti(tahta, sinav_id: int, salon_id: int, an_esik: int) -> dict:
     """Canlı durum için tahtanın bildirdiği sınav evresi (yalnız bu salonun kimliğiyle eşleşirse)."""
-    try:
-        durum = json.loads(tahta["durum_json"] or "{}")
-    except ValueError:
-        durum = {}
+    durum = acil.durum_oku(tahta)
     cevrimici = bool(tahta["son_gorulme"]) and tahta["son_gorulme"] >= an_esik
     bildirilen = durum.get("sinav") if isinstance(durum.get("sinav"), dict) else None
     ekran = None
