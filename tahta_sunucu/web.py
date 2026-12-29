@@ -400,8 +400,8 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         """
         durum = acil.durum_oku(satir)
         cevrimici = bool(satir["son_gorulme"]) and (vt.simdi() - satir["son_gorulme"]) < ayar.CEVRIMICI_ESIK_SN
-        ekranlar = durum.get("ekranlar") or []
-        oturum = (durum.get("oturum") or {}).get("sinif", "yok")
+        oturum = durum["oturum"].get("sinif", "yok") if isinstance(durum.get("oturum"), dict) else "yok"
+        oturum = oturum if isinstance(oturum, str) else "yok"
         yetenekler = acil.yetenekler(satir)
         gorunum = {
             "bina": satir["bina"],
@@ -421,7 +421,7 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             "cevrimici": cevrimici,
             "kilitli": bool(durum.get("kilitli")) if cevrimici else None,
             "duyuru_var": bool(durum.get("duyuru_var")) if cevrimici else False,
-            "ekran_bagli": any(e.get("arayuz") not in (None, "yok", "komut") for e in ekranlar),
+            "ekran_bagli": acil.ekran_var(durum),
             "oturum": OTURUM_SINIFI.get(oturum, oturum),
             "oturum_acik": cevrimici and oturum != "yok",
             "son_gorulme": gecen_sure(satir["son_gorulme"]),
@@ -432,7 +432,7 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
             # A4: sunucunun hesabıyla sınav penceresi {"sinav_id","salon_id","sinav_adi","salon_adi","evre","bitis_saat"}
             # (ajan sürümünden bağımsız; pano rozeti ve ek onay buna bakar) ve ajanın bildirdiği ekran evresi.
             "sinav": (sinavlar or {}).get(satir["id"]),
-            "sinav_ekran": sinav_ekran_evresi(durum) if cevrimici else None,
+            "sinav_ekran": sinav.ekran_evresi(durum) if cevrimici else None,
             "sinav_yetenegi": sinav.SINAV_YETENEGI in yetenekler,
             # A5: rozet "Yoklama: ajan güncellenmeli" yetenekten üretilir; yoklama_acik ajanın bildirdiği bayraktır.
             "yoklama_yetenegi": yoklama_mod.YOKLAMA_YETENEGI in yetenekler,
@@ -465,11 +465,6 @@ def uygulama_olustur(parmak_izi: str = "", guncelleme_getirici=None) -> FastAPI:
         if ip_onbellegi[1] is not guvenlik.yerel_ipler or simdi - ip_onbellegi[0] > 60:
             ip_onbellegi[:] = [simdi, guvenlik.yerel_ipler, guvenlik.yerel_ipler()]
         return list(ip_onbellegi[2])
-
-    def sinav_ekran_evresi(durum: dict) -> str | None:
-        bildirilen = durum.get("sinav") if isinstance(durum.get("sinav"), dict) else None
-        evre = bildirilen.get("evre") if bildirilen and not bildirilen.get("yerel_kapali") else None
-        return evre if evre in sinav.EKRAN_EVRE_ADI else None
 
     # ---- güvenlik katmanı ----------------------------------------------------
     @uygulama.middleware("http")

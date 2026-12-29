@@ -908,17 +908,23 @@ def liste_ozeti(b, an: int) -> tuple[list[dict], list[dict]]:
     return yaklasan, gecmis
 
 
+def ekran_evresi(durum: dict, kimlik: str | None = None) -> str | None:
+    """Tahtanın bildirdiği sınav ekranı evresi; `kimlik` verilirse yalnız o salonunki. Tahtadan (çevrimdışıyken,
+    kural 3) kapatılmış ekran ve beklenmedik biçimdeki kayıt "ekranda" sayılmaz (sayfayı düşürmesin)."""
+    bildirilen = durum.get("sinav")
+    if not isinstance(bildirilen, dict) or bildirilen.get("yerel_kapali"):
+        return None
+    if kimlik is not None and bildirilen.get("kimlik") != kimlik:
+        return None
+    evre = bildirilen.get("evre")
+    return evre if isinstance(evre, str) and evre in EKRAN_EVRE_ADI else None
+
+
 def tahta_durum_ozeti(tahta, sinav_id: int, salon_id: int, an_esik: int) -> dict:
     """Canlı durum için tahtanın bildirdiği sınav evresi (yalnız bu salonun kimliğiyle eşleşirse)."""
     durum = acil.durum_oku(tahta)
     cevrimici = bool(tahta["son_gorulme"]) and tahta["son_gorulme"] >= an_esik
-    bildirilen = durum.get("sinav") if isinstance(durum.get("sinav"), dict) else None
-    ekran = None
-    # Tahtadan (çevrimdışıyken, kural 3) kapatılmış sınav ekranı "ekranda" sayılmaz.
-    if cevrimici and bildirilen and bildirilen.get("kimlik") == kimlik_metni(sinav_id, salon_id) and not bildirilen.get("yerel_kapali"):
-        ekran = bildirilen.get("evre") if bildirilen.get("evre") in EKRAN_EVRE_ADI else None
-        if not acil.ekran_var(durum):
-            ekran = None
+    ekran = ekran_evresi(durum, kimlik_metni(sinav_id, salon_id)) if cevrimici and acil.ekran_var(durum) else None
     return {"cevrimici": cevrimici, "ekran": ekran, "ekran_metni": EKRAN_EVRE_ADI.get(ekran, "Ekranda değil")}
 
 

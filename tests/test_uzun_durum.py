@@ -58,6 +58,19 @@ def test_bozuk_durum_sinav_ozetini_dusurmez(bozuk):
     assert ozet["cevrimici"] is True and ozet["ekran"] is None
 
 
+@pytest.mark.parametrize("ekranlar", [5, True, "gtk3", {"arayuz": "gtk3"}])
+def test_beklenmedik_bicimde_ekranlar_paneli_dusurmez(panel, tahta, okul, ekranlar):
+    assert acil.ekran_var({"ekranlar": ekranlar}) is False
+    bekle(tahta, okul[0], yeni_ajan_durumu(ekranlar=ekranlar))
+    acilir(panel, kimlik(okul[0]))
+
+
+@pytest.mark.parametrize("oturum", ["ogretmen", ["x"], {"sinif": ["ogretmen"]}, None])
+def test_beklenmedik_bicimde_oturum_paneli_dusurmez(panel, tahta, okul, oturum):
+    bekle(tahta, okul[0], yeni_ajan_durumu(oturum=oturum))
+    acilir(panel, kimlik(okul[0]))
+
+
 def test_durum_json_yalniz_acil_durum_oku_ile_cozulur():
     """CLAUDE.md kuralı (0.28.1): sunucuda `durum_json`'u çıplak `json.loads` ile çözen başka yer yoktur."""
     cozen = re.compile(r"""json\.loads\([^)\n]*\[["']durum_json["']\]""")

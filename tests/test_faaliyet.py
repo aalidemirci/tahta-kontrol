@@ -59,6 +59,12 @@ def test_ayar_varsayilan_kapali_ve_nobetcisiz_form_yazmaz(panel, defterli):
         assert faaliyet.ayar_al(b) is False
 
 
+def test_ayar_metni_bildirimin_kapatilana_kadar_durdugunu_soyler(panel, defterli):
+    """0.28.0'dan beri bildirim süreyle kalkmaz; ayar metni eski "2 dakika"yı söylemez."""
+    metin = " ".join(panel.get("/ayarlar/yoklama").text.split())
+    assert "Kapat'a basılana ya da ders bitene kadar durur" in metin and "ders başında 2 dakika" not in metin
+
+
 def test_tahtada_yalniz_iki_etiket_raporlu_izinli_gorunur():
     assert faaliyet.tahta_turu("gorevli") == "gorevli"
     for tur in ("izinli", "raporlu", "mazeretli"):
