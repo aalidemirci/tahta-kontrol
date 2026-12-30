@@ -688,7 +688,9 @@ def test_yeni_bolumler_tahtalari_uyandirir_ve_ajan_ayarina_iner(okul, tahta, uyg
     gonder(okul, bolum="kilit_kodu", kilit_kodu=KOD)
     yanit = bekle(tahta, basliklar)
     assert yanit["ayar"]["okul_adi"] == "İnen Ad Lisesi"
-    assert json.dumps(yanit["ayar"]).count(KOD) == 0 and yanit["ayar"]["kilit_kodu"] == ayar("kilit_kodu")
+    # Saat ve özet rastlantıyla aynı dört rakamı taşıyabilir; onlar dışında kod hiçbir yerde olmamalı.
+    kalan = {k: v for k, v in yanit["ayar"].items() if k not in ("sunucu_saat", "kilit_kodu")}
+    assert KOD not in json.dumps(kalan) and yanit["ayar"]["kilit_kodu"] == ayar("kilit_kodu")
     gonder(okul, bolum="kilit_kodu", kilit_kodu_sil="1")
     assert not bekle(tahta, basliklar)["ayar"].get("kilit_kodu")
 

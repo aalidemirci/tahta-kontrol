@@ -50,7 +50,18 @@ import threading
 import time
 from datetime import date
 
-from . import __version__, ayar, bicim, ekran_gunlugu, gorsel, sayac, sistem, usb_anahtar, video
+from . import (
+    __version__,
+    ayar,
+    bicim,
+    ekran_gunlugu,
+    ekran_klavyesi,
+    gorsel,
+    sayac,
+    sistem,
+    usb_anahtar,
+    video,
+)
 from .faaliyet import bildirim_metni as faaliyet_bildirim_metni
 from .faaliyet import imza as faaliyet_imzasi
 from .faaliyet import kendiliginden_acilir as faaliyet_kendiliginden
@@ -1392,7 +1403,7 @@ def calistir() -> int:
         gi.require_version("Gdk", "3.0")
         gi.require_version("GdkPixbuf", "2.0")
         gi.require_version("Pango", "1.0")
-        from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
+        from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
     except Exception as hata:  # kitaplık yoksa servise bildirilir, tanılamada görünür
         bilgi = dict(_ortam_bilgisi(), arayuz="yok", hata=f"{type(hata).__name__}: {hata}")
         baglanti = Baglanti(lambda m: None, lambda: None)
@@ -1593,6 +1604,9 @@ def calistir() -> int:
                 dugme=self.yuzer is not None, bilesik=bool(ekran.is_composited()),
             )  # fmt: skip
             threading.Thread(target=self.baglanti.calis, daemon=True).start()
+            self.ekran_klavyesi = ekran_klavyesi.Gizleyici(
+                Gio, lambda hata: self.gunluk.yaz("ekran_klavyesi_hata", tur=type(hata).__name__)
+            )
             GLib.timeout_add(1000, self._saniye)
             # 0.26.1: ana döngü 3 sn'den uzun takılırsa günlüğe nerede takıldığı yazılır.
             self.bekci = ekran_gunlugu.DonmaBekcisi(gunluk)
@@ -4051,6 +4065,8 @@ def calistir() -> int:
                 # düşer; kilit sürdükçe klavye kilidi alınana kadar yeniden denenir.
                 if self.kilit_modu and self.klavye_kilidi != "alındı":
                     self._klavye_kilitle()
+                if self.kilit_modu:
+                    self.ekran_klavyesi.gizle()  # kilit sürerken yeniden açılırsa en çok 1 sn görünür
             return True
 
         def _ciz(self):
@@ -4266,8 +4282,10 @@ def calistir() -> int:
             self.kilit_modu = kilit
             if kilit:
                 self._klavye_kilitle()
+                self.ekran_klavyesi.gizle()
             else:
                 self._klavye_birak()
+                self.ekran_klavyesi.birak()
             if ilk:
                 self.gunluk.yaz("tam_ekran_acildi", kilit=kilit, sayfa=self.yigin.get_visible_child_name())
                 self._durum_bildir()
@@ -4287,6 +4305,7 @@ def calistir() -> int:
             if self.gorunur:
                 self.gunluk.yaz("tam_ekran_kapandi")
                 self._klavye_birak()
+                self.ekran_klavyesi.birak()
                 self.pencere.hide()
             self.gorunur = False
             self.kilit_modu = False

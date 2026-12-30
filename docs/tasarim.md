@@ -88,6 +88,10 @@ Kuralın tek yeri `tahta_liste.ayni_adlilar`/`adlandirilacaklar`'dır. Varsayıl
 - Kilit, oturumun üstünde duran tam ekran bir penceredir; X11'de klavye ve fare
   pencereye bağlanır. İşletim sisteminin giriş ekranı değildir ve ETAP'ın EBA
   karekod/USB girişine dokunmaz.
+- **Ekran klavyesi (0.31.1):** ETA Klavye'nin penceresi override-redirect'tir, tam ekran kilidin üstünde kalır; kilit
+  bütün dokunuşları bağladığı için de kapatılamaz ve tuş takımını örter (30.12.2026, ETAP). Kilit gelince ve sürdükçe
+  saniyede bir oturum veri yolundan `hide` yollanır (`tahta_ajan/ekran_klavyesi.py`): eşzamansız, yanıt beklenmez,
+  klavye başlatılmaz ve kapatılmaz. Girdi tutma (grab) gevşetilmez.
 - Öngörülen kullanım: tahta `ogretmen` ortak hesabına otomatik açılır, kontrolü
   bu katman sağlar. 0.21.0'a kadar otomatik giriş bu yazılımca ayarlanmıyordu. 0.22.0'dan beri yönetici
   isterse sunucudan ayarlanır (kullanıcı isteği 27.11.2026; §5.2). Varsayılan "dokunma"dır: tahtadaki

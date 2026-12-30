@@ -1,5 +1,12 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.31.1 (saha bulgusu 30.12.2026, kullanıcı "Dene"): kilitliyken açık kalan ETAP ekran klavyesi (ETA Klavye)
+kilidin üstünde kalıyor, dokunuş almıyor ve tuş takımını örtüyordu; kilit gelince ve sürdükçe D-Bus `hide` yollanır
+(`tahta_ajan/ekran_klavyesi.py`, tasarım §5). Ajan DEĞİŞTİ, göç ve yetenek yok. `docs/surum-0.31.1.md`, saha §4.12 (L1–L3).
+Kapta gerçek ETA Klavye 1.1.8 + Muffin ile hata üretildi ve düzeldiği görüldü; ETAP'ta denenmedi. GitHub'da v0.31.1 olarak yayımlandı (30.12.2026, kullanıcı "Normal sürüm olarak yayınlayalım"; 0.31.0'ı da
+içerir). 30.12.2026'da
+kullanıcı 0.31.0'ı bazı ETAP tahtalarında denedi: telefonla giriş sorunsuz.
+
 Yerel geliştirme 0.31.0 (kullanıcı isteği 28.12.2026, "google authenticator seçeneğini biz ekleyebilir miyiz" → "Evet, başla";
 kural 48, tasarım §14.5): öğretmen telefonundaki doğrulama uygulamasının koduyla kilidi açar ve yoklama alır; telefonu
 tanımlı öğretmenin PIN'i geçmez. Ayar varsayılan KAPALI. Ajan DEĞİŞTİ (yetenek `telefon_kodu`), göç VAR (`ogretmen_telefon`),
@@ -734,6 +741,7 @@ tahta_ajan/     YALNIZ standart kitaplık (ekran.py ayrıca PyGObject/GTK3)
                 `self.faaliyet` (bellek, kalan süre), `_faaliyet_isle/_gorunumu/_suresi_denetle`; ekran.py
                 `FaaliyetBildirimi` (sağ üst, Kapat'a kadar; `ac()` yüzer düğmeden), `ogrenci_durum_yazisi`;
                 yuzer.py `dugme_ayari` → `faaliyet` sayısı, `menu_ogeleri` başa "Görevli/izinli (N)"
+  ekran_klavyesi.py  kilitte ETA Klavye'yi gizler (0.31.1): Gizleyici.gizle/birak; Gio ile eşzamansız, yanıt beklenmez
   ekran_gunlugu.py  ekran yardımcısının tanılama günlüğü (0.26.1): Gunluk.yaz (değerler `deger` ile süzülür), hata
                 (tür + konum; ileti metni YOK), diger_yardimcilar (/proc), DonmaBekcisi; YENIDEN_ORTAM execv öncesi konur
   yuzer.py      yüzer düğme ve menüsü (0.9.0; 0.12.2'den beri yönetilen UTILITY pencere, grab yok; 0.13.1: stick,
@@ -1240,6 +1248,9 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    - **İz:** işlem kaydına yalnız öğretmen kodu; gizli ve kod yazılmaz. Karekodda okul ve kişi adı yoktur. Aramaya girmez (kural 36).
 
 ## Bilinen tuzaklar
+
+- **Override-redirect pencere kilidin üstünde kalır (0.31.1):** `set_keep_above`/tam ekran ona yetmez, grab yüzünden dokunuş da
+  almaz. Çözüm pencereyi sahibine gizletmektir; grab'i gevşetme, `present()` ile yarışma, klavye sürecini öldürme.
 
 - **Telefon koduyla sınayan test saati kendisi ilerletir (0.31.0):** aynı 30 sn içinde ikinci kod "kullanıldı" döner; `vt.simdi`
   sahtelenir (`tests/test_telefon_kodu.py::saat`).

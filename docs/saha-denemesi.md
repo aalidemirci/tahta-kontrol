@@ -64,6 +64,8 @@ Amaç: yazılımı tek bir tahtada deneyip Pardus ETAP hakkındaki varsayımlar�
 | **0.21.0 sınıf başkanı anahtarı ve durum simgesi, 0.23.0 ETAP güncelleme koruması, 0.24.0 kilit ekranı ders özeti, 0.24.1 yerel soket sınırları — adım adım** | — | **Okulda kurulu ve genel olarak sorunsuz (yukarıda); özelliklere özgü adımlar tek tek denenmedi** (§4.1, §4.2) |
 | Windows hizmeti (oturum açılmadan başlama), eski sürümün üstüne yükseltme, yenilenen panel; yeni kilit ekranı, sayaçlar, görevli/izinli listesi; e-Okul sınıf listesi, aSc, e-Okul programı/öğretmen aktarımı; USB anahtar; otomatik giriş ve video çok tahtada | Okul bilgisayarı ve gerçek ETAP tahtaları (kullanıcı bildirimi, 28.12.2026; adımlar tek tek işaretlenmedi) | Çalıştı |
 | Panel gerçek telefonda, duran duyuru, gerçek sınavda sınav kipi, gün sonu oturum temizliği, EBA/USB girişi ve kablosuz tahtada otomatik giriş, ETAP güncellemesinde bekletme | — | Denenmedi (28.12.2026) |
+| Telefon kodu (0.31.0 ön sürüm) | Okulda bazı gerçek ETAP tahtaları, 30.12.2026 (kullanıcı bildirimi; T1–T12 tek tek işaretlenmedi) | Telefonla giriş sorunsuz çalıştı |
+| Kilitliyken açık kalan ekran klavyesi | 0.30.0'lı bir gerçek ETAP tahtası, 30.12.2026 | **Kusur:** klavye kilidin üstünde kaldı, kapanmadı, kilit açılamadı; 0.31.1'de giderildi (§4.12) |
 | Gerçek kapatma / yeniden başlatma / uzaktan açma | — | Denenmedi (kapta benzetim) |
 
 ## 1. Sunucuyu kurun
@@ -770,6 +772,16 @@ Tahtada ajan 0.31.0; `docs/surum-0.31.0.md`. Okula dağıtmadan önce tek tahtad
 | T10 | Kilit ekranına bak: ders, duyuru, USB ve telefon düğmesi birlikte | Düğmeler sığar, metin kesilmez | |
 | T11 | USB anahtar ve "Anahtarla birlikte PIN de sorulsun › Öğretmen anahtarlarında" açık; telefonlu öğretmen anahtarını takıp kilidi açsın | Kendi PIN'i geçer | |
 | T12 | Üç kez yanlış telefon kodu gir, 2 dakika bekle | Sayfa açık kalır, süre sayar, sonra yeni kod geçer | |
+
+### 4.12 Ekran klavyesi kilit sırasında (0.31.1)
+
+Tahtada ajan 0.31.1; `docs/surum-0.31.1.md`.
+
+| # | Deneme | Beklenen | Sonuç |
+|---|---|---|---|
+| L1 | Kilitsiz tahtada ekran klavyesini aç, panelden "Kilitle" de | Kilit gelir, klavye en geç 1 sn'de kaybolur; "Kilidi aç" ve rakamlar basılır | |
+| L2 | Kilidi aç, bir yazı alanına dokun | Klavye eskisi gibi açılır ve kendi düğmesiyle kapanır | |
+| L3 | Kilitliyken ekranın altına iki parmakla dokun (klavye hareketi) | Klavye görünse de en geç 1 sn'de kaybolur | |
 
 ## 5. Doğrulanmamış varsayımlar
 
