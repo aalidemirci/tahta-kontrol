@@ -395,6 +395,30 @@ def test_ikili_egitimde_devre_yazili_eski_gunun_sutunlari_program_degisse_de_kay
 
 
 # ---- icmal, CSV, e-Okul işareti ----------------------------------------------------------------------------------
+def test_icmal_ve_csv_gorevliyi_ozurluden_ayri_sayar(panel, defterli):
+    """OKY md. 36/3: faaliyet izni devamsızlığa katılmaz. Aynı saatte iki kayıt varsa görevli önce gelir (kural 44 gibi)."""
+    kayit(18, "10/A", 1, yok=["1047", "1102"])
+    kayit(18, "10/A", 2, yok=["1047"])
+    kayit(18, "10/A", 3, yok=["1047"])
+    with vt.islem() as b:
+        for tur, bas, bit in (("gorevli", 1, 2), ("raporlu", 2, 3)):
+            b.execute("INSERT INTO yoklama_mazeret (ogrenci_id, bas_tarih, bit_tarih, ders_bas, ders_bit, tur, dayanak, giren, olusturma) "
+                      "VALUES (?, '2026-11-18', '2026-11-18', ?, ?, ?, '', 'yonetici', 0)", (ogrenci_id("1047"), bas, bit, tur))  # fmt: skip
+        veri = yk.icmal(b, date(2026, 11, 18), "10/A")
+        hucre_ = yd.hucre_durumu(b, "2026-11-18", "10/A", 1, ogrenci_id("1047"))
+    o = {o["okul_no"]: o for o in veri["subeler"][0]["ogrenciler"]}
+    assert o["1047"]["hucreler"][:3] == ["F", "F", "Ö"]
+    assert (o["1047"]["sayi"], o["1047"]["ozurlu_sayisi"], o["1047"]["gorevli_sayisi"]) == (3, 1, 2)
+    assert (o["1102"]["sayi"], o["1102"]["ozurlu_sayisi"], o["1102"]["gorevli_sayisi"]) == (1, 0, 0)
+    assert "1047\tAyşe YILMAZ\t1,2,3\t3\tözürlü: 3\tgörevli: 1,2\n" in yk.icmal_metni(veri)
+    govde = panel.get("/yoklama/icmal.csv?tarih=2026-11-18&sube=10/A").content.decode("utf-8")
+    assert "18.11.2026;10/A;1047;Ayşe;YILMAZ;1,2,3;3;3;0;1;2\r\n" in govde
+    sayfa = panel.get("/yoklama/icmal?tarih=2026-11-18&sube=10/A").text
+    assert "Görevli</th>" in sayfa and "F: yok, görevli" in sayfa and "aporlu" not in sayfa
+    # Şube defteri türü yine ayırmaz (kural 35).
+    assert yd.simge(hucre_) == "Ö" and "örevli" not in panel.get("/yoklama/sube?sube=10/A").text.split("<main")[1].split("</main")[0]
+
+
 def test_icmal_g_ve_o_gosterir_tur_gostermez_islendi_sonrasi_degisiklik_rozeti(panel, defterli):
     kayit(18, "10/A", 1, yok=["1047", "1102"], gec=["0215"])
     kayit(18, "10/A", 2, yok=["1047"])
@@ -409,9 +433,10 @@ def test_icmal_g_ve_o_gosterir_tur_gostermez_islendi_sonrasi_degisiklik_rozeti(p
     metin_ = yk.icmal_metni(veri)
     assert "1047\tAyşe YILMAZ\t1,2\t2\tözürlü: 1,2\n" in metin_ and "0215\tCemre DOĞAN\t\t0\tgeç: 1\n" in metin_
     govde = panel.get("/yoklama/icmal.csv?tarih=2026-11-18&sube=10/A").content.decode("utf-8")
-    assert "18.11.2026;10/A;1047;Ayşe;YILMAZ;1,2;2;2;0;2\r\n" in govde and "18.11.2026;10/A;0215;Cemre;DOĞAN;;0;2;1;0\r\n" in govde
+    assert "18.11.2026;10/A;1047;Ayşe;YILMAZ;1,2;2;2;0;2;0\r\n" in govde and "18.11.2026;10/A;0215;Cemre;DOĞAN;;0;2;1;0;0\r\n" in govde
     sayfa = panel.get("/yoklama/icmal?tarih=2026-11-18&sube=10/A").text
     assert "ozurlu-isaret" in sayfa and "gec-isaret" in sayfa
+    assert "Görevli</th>" not in sayfa and "F: yok" not in sayfa  # görevli yoksa sütun ve açıklama çizilmez
     for cikti in (metin_, govde, sayfa, panel.get("/yoklama?tarih=2026-11-18").text):
         assert "raporlu" not in cikti.lower() and "Belge sunuldu" not in cikti
     # e-Okul işareti: işlendikten sonra düzeltme yapılınca rozet "İşlendikten sonra değişti" olur.

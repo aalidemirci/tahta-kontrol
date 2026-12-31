@@ -1992,7 +1992,8 @@ görevi). **Serbest açıklama alanı yoktur** (sağlık verisi ve gerekçe metn
 dosyasında durur); yerine sabit dayanak seçimi vardır: veli dilekçesi, kurum yazısı, belge sunuldu, idare
 izni. Tür saklanır ama mazeret sayfası ve öğrenci görünümünün mazeret bölümü dışında tek "özürlü" (`Ö`)
 olarak görünür: hücrede, icmalde, metinde, CSV'de, yazdırmada, erişilebilirlik metninde ve işlem kaydında
-tür yoktur. Tarih: bitiş başlangıçtan önce olamaz, en çok 31 gün; bitiş öğretim yılı bitişini (boşsa bugün +
+tür yoktur. İstisna (kullanıcı kararı 31.12.2026, §17 soru 234): icmal, kopyalanan metin ve CSV "görevli"yi ayırır (`F`).
+Tarih: bitiş başlangıçtan önce olamaz, en çok 31 gün; bitiş öğretim yılı bitişini (boşsa bugün +
 31 günü) geçemez; başlangıç en çok 31 gün geriye gider (OKY md. 36/7; §17 soru 233; şube defteri
 düzeltmesi 7 günde kalır). Ders aralıklı mazerette bütün öğrenciler aynı
 devreden olmalıdır; kayıt giriş anındaki devreyi yazar. İki adımdır: önizleme (bulunan ve bulunamayan
@@ -2003,7 +2004,9 @@ yok + geçerli mazeret `Ö` olur, kaldırılınca asıl durum geri görünür. T
 
 **İcmal, e-Okul işareti, işlem kaydı, saklama.** İcmal hücrelerine `G` ve `Ö` eklendi; CSV'nin SONUNA
 "Geç Sayısı" ve "Özürlü Yok Sayısı" sütunları geldi (var olan sütunların sırası değişmedi; yok toplamı
-özürlü yokları içerir). "e-Okul'a işlendi" işareti, işaretten sonra o gün-şubede kayıt, düzeltme ya da
+özürlü yokları içerir). Görevli saat (OKY md. 36/3) icmalde `F` ile ve "Görevli" sütununda (yalnız görevli varsa çizilir),
+metinde "görevli: 1,2" ile, CSV'nin sonundaki "Görevli Yok Sayısı"nda ayrı sayılır; "Özürlü Yok Sayısı"na girmez, yok
+toplamında kalır. Aynı saatte iki kayıt varsa görevli önce gelir. Şube defterinde hücre yine `Ö`'dür. "e-Okul'a işlendi" işareti, işaretten sonra o gün-şubede kayıt, düzeltme ya da
 mazeret değişirse "İşlendikten sonra değişti" olur. İşlem kaydına ad, numara, maske, mazeret türü ve tarih
 aralığı yazılmaz ("Şube defteri düzeltmesi: 16.11.2026 10/A, 3 hücre"; "Mazeret girildi: 2 öğrenci, 3
 gün"); öğrenci kimlikli iz yalnız `yoklama_iz`, `yoklama_duzeltme` ve `yoklama_mazeret`'tedir. Üçü de,
@@ -3091,14 +3094,13 @@ Duyuruya görsel (tasarım 25.12.2026, §6.4; yanıt gelene kadar yazılan karar
 231. **Kod ekranda gizlensin mi?** (Karar: görünür; bir kez geçer ve sürekli değişir.)
 232. **Okul dışına gösterilen örnekte hangi uygulama adı geçsin?** (Karar: Google ve Microsoft Authenticator örnek olarak.)
 
-Mevzuat denetimi (31.12.2026; dayanaklar §18; yanıt gelene kadar program değişmez; 233 kapandı):
+Mevzuat denetimi (31.12.2026; dayanaklar §18; yanıt gelene kadar program değişmez; 233 ve 234 kapandı):
 
 233. ~~**Mazeret geriye doğru kaç gün girilebilsin?**~~ **Kapandı (31.12.2026, kullanıcı "31 güne çıkar"):** başlangıç en
     çok 31 takvim günü geriye gider (eskiden 7). OKY md. 36/7 özür belgesine özür gününü takip eden 5 iş günü tanır, okul
     yönetimi 20 iş gününe uzatabilir. Şube defteri düzeltmesi 7 günde kalır.
-234. **"Görevli" yokluk ayrı sayılsın mı?** Bugün dört tür de tek "Ö" (özürlü) görünür ve "Özürlü Yok Sayısı"na girer. OKY
-    md. 36/3 faaliyet izinli süreyi devamsızlık süresine katmaz. İcmale bakıp e-Okul'a işleyen kişi farkı göremez. Öneri:
-    icmal ve CSV'de görevli saatleri ayrı göstermek (kural 35'in "tür yalnız mazeret sayfasında" hükmü değişir).
+234. ~~**"Görevli" yokluk ayrı sayılsın mı?**~~ **Kapandı (31.12.2026, kullanıcı "Ayrı göster"):** icmal, metin ve CSV görevliyi
+    özürlüden ayrı sayar (§14.2; kural 35'e istisna). OKY md. 36/3 faaliyet izinli süreyi devamsızlık süresine katmaz.
 235. **"Raporlu" türü tutulsun mu?** KVKK md. 6/1'e göre sağlık verisi özel niteliklidir; Kurulun 2018/10 sayılı kararı
     elektronik ortamda kriptografik yöntemle muhafaza ister, canlı veritabanı ise şifresizdir. Seçenekler: türü "izinli"
     ile birleştirmek (öneri) ya da sunucu diskini şifrelemek (ör. BitLocker, anahtarı ayrı yerde).
@@ -3138,7 +3140,7 @@ Yönetmeliği).
 | Ders saatinden güne çevirme (K2) | OKY md. 36/2-b | Günlük toplam ders saatinin 2/3'ü ve fazlası bir gün, diğerleri yarım gün. Program çevirme yapmaz, ders saatini gösterir. |
 | Geç gelme (§14.2) | OKY md. 35/1 | Geç gelme birinci ders saati için belirlenen süreyle sınırlıdır: "geç"in yalnız devrenin ilk dersinde seçilmesi bununla uyumludur. Her beş geç kalmanın yarım gün sayılması programda hesaplanmaz (K2). |
 | Özür belgesi (§14.2) | OKY md. 36/7 | Özür gününü takip eden en geç 5 iş günü; zorunlu hâllerde okul yönetimince en çok 20 iş gününe uzatılır. Mazeret bu yüzden 31 gün geriye girilebilir (soru 233, kapandı). |
-| Faaliyet izni (§14.2, §14.4) | OKY md. 36/3 | Faaliyet izinli sayılan süre devamsızlık süresine dâhil edilmez. Program farkı: soru 234. |
+| Faaliyet izni (§14.2, §14.4) | OKY md. 36/3 | Faaliyet izinli sayılan süre devamsızlık süresine dâhil edilmez. İcmal ve CSV görevliyi bu yüzden ayrı sayar (soru 234, kapandı). |
 | Veri güvenliği (§13, §14, §15.1) | KVKK md. 12/1 | Uygun güvenlik düzeyi için gerekli her türlü teknik ve idari tedbir. Yetki, maske, silme ve şifreli yedek bu yükümlülüğün tedbirleridir; hüküm belirli bir tekniği adıyla saymaz. |
 | Yalnız gereken alanın okunması | KVKK md. 4/2-ç | İşlendikleri amaçla bağlantılı, sınırlı ve ölçülü olma. |
 | Süreli saklama ve silme (K3) | KVKK md. 4/2-d, KVKK md. 7/1 | Amaç için gerekli süre kadar muhafaza; sebep kalkınca resen silme. "Öğretim yılı sonu" süresi hükümde yazmaz, okul idaresinin kararıdır. |

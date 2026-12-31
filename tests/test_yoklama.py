@@ -446,8 +446,8 @@ def test_icmal_metni_ve_csv_bicimi(panel, tahta, hazir):
     assert yanit.headers["content-disposition"] == 'attachment; filename="yoklama-icmali-2026-11-16.csv"'
     govde = yanit.content.decode("utf-8")
     assert govde.startswith("﻿Tarih;Şube;Okul No;Adı;Soyadı;Yok Ders Saatleri;Yok Ders Saati Sayısı;")
-    assert govde.splitlines()[0].endswith(";Yoklama Alınan Ders Saati Sayısı;Geç Sayısı;Özürlü Yok Sayısı")  # yeni sütunlar sonda
-    assert "16.11.2026;10/A;1047;Ayşe;YILMAZ;1,2;2;2;0;0\r\n" in govde
+    assert govde.splitlines()[0].endswith(";Yoklama Alınan Ders Saati Sayısı;Geç Sayısı;Özürlü Yok Sayısı;Görevli Yok Sayısı")  # yeni sütunlar sonda
+    assert "16.11.2026;10/A;1047;Ayşe;YILMAZ;1,2;2;2;0;0;0\r\n" in govde
     assert ";'=HYPERLINK(1);" in govde
     kayitlar = [s["islem"] for s in sorgu("SELECT islem FROM kayit")]
     assert "Devamsızlık icmali indirildi (CSV)" in kayitlar

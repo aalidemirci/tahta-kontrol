@@ -251,6 +251,10 @@ class Veri:
     def mazeret_kapsar(self, ogrenci_id: int, tarih: str, ders_no: int, devre: str | None) -> bool:
         return any(mazeret_kapsar(m, tarih, ders_no, devre) for m in self.mazeretler.get(ogrenci_id, ()))
 
+    def gorevli_mi(self, ogrenci_id: int, tarih: str, ders_no: int, devre: str | None) -> bool:
+        """Saati kapsayan mazeretlerden biri "görevli" mi? Yalnız icmal, metin ve CSV kullanır (kural 35 istisnası)."""
+        return any(m["tur"] == "gorevli" and mazeret_kapsar(m, tarih, ders_no, devre) for m in self.mazeretler.get(ogrenci_id, ()))
+
     def hucre(self, gun: date, sube: str, ders_no: int, ogrenci_id: int) -> dict:
         """{"durum", "ozurlu" (yok + geçerli mazeret), "kapsam" (saat mazeret kapsamında), "duzeltme" (bool)}."""
         tarih = gun.isoformat()

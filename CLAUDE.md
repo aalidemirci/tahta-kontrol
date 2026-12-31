@@ -1025,7 +1025,8 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    Mazeret sabit tür (izinli, raporlu, mazeretli, görevli) ve isteğe bağlı sabit dayanak seçimiyle girilir;
    açıklama alanı EKLENMEZ (sağlık verisi ve gerekçe metni birikmesin). Tür yalnız mazeret sayfasında ve
    öğrenci görünümünün mazeret bölümünde görünür; şube defterinde, icmalde, metinde, CSV'de, yazdırmada,
-   erişilebilirlik metninde ve işlem kaydında tek "Ö" (özürlü) vardır. İşlem kaydına tür ve tarih aralığı da
+   erişilebilirlik metninde ve işlem kaydında tek "Ö" (özürlü) vardır. İstisna (kullanıcı kararı 31.12.2026): icmal, metin ve CSV yalnız
+   "görevli"yi ayırır (`F`; `Veri.gorevli_mi`); öbür üç tür ayırt edilmez, defter hücresi `Ö` kalır. İşlem kaydına tür ve tarih aralığı da
    yazılmaz (yalnız öğrenci ve gün sayısı). Mazeret ayrı katmandır: öğretmen kaydını ve düzeltmeyi
    değiştirmez; kaldırılınca tür `iptal` yapılır, dayanak boşaltılır. Önizleme yalnız bellekte 10 dk durur.
    "N gündür derste görülmedi" türetilir; saklanmaz, dışa aktarılmaz, arayüz "devamsızlık günü" demez (K2,

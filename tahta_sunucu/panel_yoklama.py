@@ -920,8 +920,9 @@ def kaydet(uygulama, y) -> None:
 #   g.satirlar[] += bayat (e-Okul'a işlendikten sonra değişti); hücre += gec (geç sayısı); kayit_id = en son kaydedilen kayıt.
 #   kayit += gec_sayisi, gec_secilebilir; kayit.ogrenciler[] += gec; kayit.izler[] += gec_eklenen[ad], gec_cikarilan[ad].
 #     Düzeltme formu: {eylem=duzelt, yok*, gec*, aciklama} (geç yalnız devrenin ilk dersinde eklenir).
-#   icmal.subeler[].ogrenciler[] += gec_saatler, gec_sayisi, ozurlu_saatler, ozurlu_sayisi; hucreler[Y|Ö|G|.|-];
-#     CSV'nin SONUNA iki sütun: "Geç Sayısı", "Özürlü Yok Sayısı". Mazeret türü hiçbir çıktıda yoktur.
+#   icmal.subeler[].ogrenciler[] += gec_saatler, gec_sayisi, ozurlu_saatler, ozurlu_sayisi, gorevli_saatler, gorevli_sayisi;
+#     hucreler[Y|Ö|F|G|.|-]; icmal.subeler[] += gorevli_var. CSV'nin SONUNA üç sütun: "Geç Sayısı", "Özürlü Yok Sayısı",
+#     "Görevli Yok Sayısı". Mazeret türlerinden yalnız "görevli" ayrılır (kural 35 istisnası).
 #   Bütün sayılar tek birleşim kuralından gelir (yoklama_defter.Veri.kumeler): hücrede panel düzeltmesi varsa o, yoksa o ders
 #     saatinin EN SON KAYDEDİLEN kaydı. /yoklama/gir formu ders saatinin geçerli durumuyla açılır.
 #   /ajan/yoklama/oneri += subeler_once, devre_adi, simdiki_ders_no, simdiki_bitti, oneri.ders_adaylari · /baslat += oneri, subeler_once ·

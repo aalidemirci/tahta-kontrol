@@ -115,7 +115,7 @@ olursa olsun okunur kalacak biçimde sunucuda hesaplanır.
   katmanda izlenir.
 - **Mazeret/izin:** okul numarasıyla, tarih ya da ders aralığı için izinli, raporlu, mazeretli ya da
   görevli kaydı girilir (serbest açıklama yoktur); defterde ve icmalde mazeretli yokluk tek "Ö" ile
-  görünür. Mazeret ve geçmiş günler tahtaya gönderilmez; tek istisna, varsayılan kapalı olan
+  görünür; icmal ve CSV yalnız görevliyi ayrı sayar ("F"). Mazeret ve geçmiş günler tahtaya gönderilmez; tek istisna, varsayılan kapalı olan
   "Görevli ve izinli öğrenciler" ayarıdır (aşağıda, 0.27.0).
 
 0.7.0 ile:

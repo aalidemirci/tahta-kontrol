@@ -521,10 +521,10 @@ süre, sayı ve evet/hayır yazılır. Kâğıt yoklama denemede de alınır (ya
 | D3 | Gün kipi: fırçayla yok yazın, aynı hücreye yeniden tıklayın; öğretmenin "yok"unu notsuz "var" yapmayı deneyin | Yerinde güncellenir; ikinci tıklama düzeltmeyi kaldırır; notsuz var reddedilir, notla olur (hücre "V") | |
 | D4 | Yoklaması alınmamış saatte hücreye tıklayın; sonra sütun başlığından "Alındı" | Hücre tıklanamaz; "Alındı" onay sorar; gün boyu yok olanlar seçenekle yok yazılır | |
 | D5 | D3'teki düzeltmeden sonra öğretmen aynı ders saatini tahtadan yeniden kaydetsin | Tahta listesi düzeltilmiş durumla açılır; kaydedilen son durum geçerli olur (karar 18.11.2026: "en son işlem geçerlidir", tasarım §14.2) | |
-| D6 | Mazeret/izin: iki numara (biri yanlış), üç gün, tür ve dayanak | Önizleme bulunamayan numarayı gösterir; onaydan sonra defterde yok hücreleri "Ö"; hücrede, icmalde, CSV'de, işlem kaydında tür yok | |
+| D6 | Mazeret/izin: iki numara (biri yanlış), üç gün, tür ve dayanak | Önizleme bulunamayan numarayı gösterir; onaydan sonra defterde yok hücreleri "Ö"; hücrede ve işlem kaydında tür yok; icmal ve CSV yalnız görevliyi ayırır (F) | |
 | D7 | Mazereti kaldırın | Onay sorar; asıl durum (Y) geri görünür; listede tür göstermeden "kaldırıldı" | |
 | D8 | Mazeretli öğrencinin şubesinde tahtadan yoklama açın | Tahtada mazeret işareti YOK; liste değişmemiş | |
-| D9 | İcmal ve CSV; "e-Okul'a işlendi" işaretinden sonra bir düzeltme yapın | G ve Ö hücreleri; CSV sonunda geç ve özürlü yok sayıları; rozet "İşlendikten sonra değişti" | |
+| D9 | İcmal ve CSV; "e-Okul'a işlendi" işaretinden sonra bir düzeltme yapın | G ve Ö hücreleri; görevli yokta F; CSV sonunda geç, özürlü ve görevli yok sayıları; rozet "İşlendikten sonra değişti" | |
 | D10 | Şube defterini ve icmali A4 yazdırın | Şube defteri yatay, beş gün ve sayılar sayfada; başlık her sayfada; menü ve düğmeler basılmaz | |
 | D11 | İdare işleyişi: beş günlük görünüm e-Okul girişinden önceki denetimi kolaylaştırıyor mu; mazeret türleri yeterli mi | Görüşünüzü yazın (§17 soru 66) | |
 
