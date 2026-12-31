@@ -83,7 +83,9 @@ def test_sozlesme_durum_degerleri_semadaki_denetimlerle_ayni():
     goc = vt.GOCLER[GOC_SIRASI]
     durum = SOZLESME["durumlar"]
     assert "(" + ", ".join(f"'{d}'" for d in durum["duzeltme"]) + ")" in goc
-    assert "(" + ", ".join(f"'{t}'" for t in [*durum["mazeret_turleri"], durum["mazeret_iptal_turu"]]) + ")" in goc
+    # "raporlu" 31.12.2026'da kalktı; CHECK listesinde durur (tablo yeniden kurulmadı) ama sözleşmede ve formda yoktur.
+    assert "raporlu" not in durum["mazeret_turleri"] and "(tur IN ('izinli', 'raporlu', 'mazeretli', 'gorevli', 'iptal'))" in goc
+    assert {*durum["mazeret_turleri"], durum["mazeret_iptal_turu"]} == {"izinli", "mazeretli", "gorevli", "iptal"}
     assert "(" + ", ".join(f"'{d}'" for d in durum["mazeret_dayanaklari"]) + ")" in goc
 
 
@@ -188,9 +190,10 @@ def eski_veritabani(dizin: Path, yoklama_ayari: dict | None) -> None:
 
 
 def test_goc_tek_ogedir_ve_sondadir():
-    # 0.14.0 göçü tek öğedir; sonraki göçler (0.21.0: usb_anahtar) bu tablolara dokunmaz.
+    # 0.14.0 göçü tek öğedir; sonraki göçler (0.21.0: usb_anahtar) bu tabloları kurmaz ve değiştirmez
+    # (tek istisna "raporlu" türünü kaldıran veri göçüdür; o yalnız UPDATE'tir).
     assert GOC_SIRASI == next(i for i, g in enumerate(vt.GOCLER) if "ALTER TABLE yoklama ADD COLUMN devre" in g)
-    assert sum("yoklama_gec" in g or "yoklama_duzeltme" in g or "yoklama_mazeret" in g for g in vt.GOCLER) == 1
+    assert sum("yoklama_gec" in g or "yoklama_duzeltme" in g or "yoklama_mazeret" in g for g in vt.GOCLER if "WHERE tur = 'raporlu'" not in g) == 1
 
 
 def test_goc_onceki_surumden_veri_kaybetmeden_gecer(tmp_path, monkeypatch):

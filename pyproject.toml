@@ -32,7 +32,9 @@ line-length = 110
 # Bilerek py311: sunucu 3.12'de çalışır ama tahta_ajan tahtanın kendi python3'üyle çalışır (Pardus ETAP 23,
 # Debian 12 tabanı: Python 3.11). 3.12'ye çekilirse UP kuralları ajana 3.11'de çalışmayan yazım önerir.
 target-version = "py311"
-extend-exclude = ["build", "dist"]
+# mevzuat çekirdeği evrakmotoru deposundan aynen kopyalanır, burada düzenlenmez (mevzuat_proje.py denetlenir)
+extend-exclude = ["build", "dist", "scripts/mevzuat/mevzuat_atif.py", "scripts/mevzuat/mevzuat_kutugu.py",
+                  "scripts/mevzuat/mevzuat_esitle.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S"]

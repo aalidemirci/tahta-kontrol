@@ -82,8 +82,10 @@ SUBELER_ONCE_BASLAT = 4  # /baslat, /ajan/usb/yoklama: öğretmenin bugünkü ş
 DEVRE_ESLEME_PAYI_DK = 5  # öğretmen programındaki başlangıç saati plan devresiyle bu payla eşlenir
 
 # 0.14.0 — mazeret/izin katmanı. Serbest açıklama YOKTUR (sağlık verisi birikmesin); tür yalnız mazeret
-# sayfasında ve öğrenci görünümünün mazeret bölümünde görünür, başka her yerde tek "özürlü" (Ö).
-MAZERET_TURLERI = {"izinli": "İzinli", "raporlu": "Raporlu", "mazeretli": "Mazeretli",
+# sayfasında ve öğrenci görünümünün mazeret bölümünde görünür, başka her yerde tek "özürlü" (Ö). İstisna (31.12.2026):
+# icmal, metin ve CSV "görevli"yi ayırır (F); öbür iki tür ayırt edilmez (kural 35).
+# "Raporlu" türü 31.12.2026'da kalktı (sağlık verisi); raporlu öğrenci "izinli" girilir. Geri EKLENMEZ.
+MAZERET_TURLERI = {"izinli": "İzinli", "mazeretli": "Mazeretli",
                    "gorevli": "Görevli (nöbet, yarışma, gezi, okul görevi)"}  # fmt: skip
 MAZERET_IPTAL = "iptal"
 MAZERET_DAYANAKLARI = {"": "Belirtilmedi", "dilekce": "Veli dilekçesi", "yazi": "Kurum yazısı", "belge": "Belge sunuldu",
@@ -1202,10 +1204,12 @@ def gunluk_gorunum(b, gun: date, an: int) -> dict:
 
 def _ogrenci_satirlari(b, ogrenci_saat: dict[tuple[str, int], set[int]], alinan_saatler: dict[str, set[int]],
                        gec_saat: dict[tuple[str, int], set[int]] | None = None,
-                       ozurlu_saat: dict[tuple[str, int], set[int]] | None = None) -> list[dict]:  # fmt: skip
+                       ozurlu_saat: dict[tuple[str, int], set[int]] | None = None,
+                       gorevli_saat: dict[tuple[str, int], set[int]] | None = None) -> list[dict]:  # fmt: skip
     """(şube, öğrenci) → yok olduğu ders saatleri kümelerinden satırlar; `gec_saat` verilirse yalnız geç kalan
-    öğrenci de satır olur. `ozurlu_saat`: yok saatlerinden geçerli mazeret kapsamında olanlar (tür taşımaz)."""
-    gec_saat, ozurlu_saat = gec_saat or {}, ozurlu_saat or {}
+    öğrenci de satır olur. `ozurlu_saat`: yok saatlerinden geçerli mazeret kapsamında olanlar (tür taşımaz);
+    `gorevli_saat`: yok saatlerinden "görevli" olanlar. İki küme ayrıktır."""
+    gec_saat, ozurlu_saat, gorevli_saat = gec_saat or {}, ozurlu_saat or {}, gorevli_saat or {}
     anahtarlar = set(ogrenci_saat) | set(gec_saat)
     if not anahtarlar:
         return []
@@ -1222,13 +1226,15 @@ def _ogrenci_satirlari(b, ogrenci_saat: dict[tuple[str, int], set[int]], alinan_
             continue
         saatler = ogrenci_saat.get((sube, oid), set())
         gec = gec_saat.get((sube, oid), set())
-        ozurlu = ozurlu_saat.get((sube, oid), set()) & saatler
+        gorevli = gorevli_saat.get((sube, oid), set()) & saatler
+        ozurlu = (ozurlu_saat.get((sube, oid), set()) & saatler) - gorevli
         alinan = alinan_saatler.get(sube, set())
         satirlar.append({
             "sube": sube, "ogrenci_id": oid, "okul_no": o["okul_no"], "ad": o["ad"], "soyad": o["soyad"],
             "ad_soyad": ad_soyad(o), "saatler": sorted(saatler), "saatler_metni": ", ".join(map(str, sorted(saatler))),
             "sayi": len(saatler), "alinan": len(alinan), "butun_gun": bool(alinan) and bool(saatler) and saatler >= alinan,
             "gec_saatler": sorted(gec), "gec_sayisi": len(gec), "ozurlu_saatler": sorted(ozurlu), "ozurlu_sayisi": len(ozurlu),
+            "gorevli_saatler": sorted(gorevli), "gorevli_sayisi": len(gorevli),
         })  # fmt: skip
     return sorted(satirlar, key=lambda r: (sube_anahtari(r["sube"]), no_anahtari(r["okul_no"])))
 
@@ -1236,8 +1242,9 @@ def _ogrenci_satirlari(b, ogrenci_saat: dict[tuple[str, int], set[int]], alinan_
 def icmal(b, gun: date, sube: str | None = None) -> dict:
     """Gün sonu icmali: şube başına yok/geç listesi (tek birleşim kuralı; `yoklama.sube`'ye göre).
 
-    Hücre: Y yok · Ö yok ve geçerli mazeret kapsamında ("özürlü"; tür hiçbir çıktıya girmez) · G geç · . derste ·
-    - yoklama alınmadı. Yok toplamı özürlü yokları da sayar."""
+    Hücre: Y yok · Ö yok ve geçerli mazeret kapsamında ("özürlü"; hangi tür olduğu yazılmaz) · F yok ve görevli
+    (faaliyet izinli; OKY md. 36/3: devamsızlık süresine dâhil edilmez) · G geç · . derste · - yoklama alınmadı.
+    Yok toplamı özürlü ve görevli yokları da sayar; ikisi ayrıca ve birbirinden ayrı sayılır."""
     from . import yoklama_defter
 
     tarih = gun.isoformat()
@@ -1261,22 +1268,25 @@ def icmal(b, gun: date, sube: str | None = None) -> dict:
         ogrenci_saat: dict[tuple[str, int], set[int]] = {}
         gec_saat: dict[tuple[str, int], set[int]] = {}
         ozurlu_saat: dict[tuple[str, int], set[int]] = {}
+        gorevli_saat: dict[tuple[str, int], set[int]] = {}
         for n in alinan:
             yok_k, gec_k = veri.kumeler(tarih, s, n)
             for oid in yok_k:
                 ogrenci_saat.setdefault((s, oid), set()).add(n)
-                if veri.mazeret_kapsar(oid, tarih, n, devre):
+                if veri.gorevli_mi(oid, tarih, n, devre):
+                    gorevli_saat.setdefault((s, oid), set()).add(n)
+                elif veri.mazeret_kapsar(oid, tarih, n, devre):
                     ozurlu_saat.setdefault((s, oid), set()).add(n)
             for oid in gec_k:
                 gec_saat.setdefault((s, oid), set()).add(n)
         ogrenciler = []
-        for r in _ogrenci_satirlari(b, ogrenci_saat, {s: set(alinan)}, gec_saat, ozurlu_saat):
+        for r in _ogrenci_satirlari(b, ogrenci_saat, {s: set(alinan)}, gec_saat, ozurlu_saat, gorevli_saat):
             hucreler = []
             for n in range(1, sutun + 1):
                 if n not in alinan:
                     hucreler.append("-")
                 elif n in r["saatler"]:
-                    hucreler.append("Ö" if n in r["ozurlu_saatler"] else "Y")
+                    hucreler.append("F" if n in r["gorevli_saatler"] else "Ö" if n in r["ozurlu_saatler"] else "Y")
                 else:
                     hucreler.append("G" if n in r["gec_saatler"] else ".")
             ogrenciler.append({**r, "hucreler": hucreler})
@@ -1293,6 +1303,7 @@ def icmal(b, gun: date, sube: str | None = None) -> dict:
             "alinan_sayisi": len(alinan), "sutun_sayisi": sutun, "ogrenciler": ogrenciler, "alanlar": alanlar,
             "program_bilinir": program_bilinir,
             "gec_var": any(o["gec_sayisi"] for o in ogrenciler), "ozurlu_var": any(o["ozurlu_sayisi"] for o in ogrenciler),
+            "gorevli_var": any(o["gorevli_sayisi"] for o in ogrenciler),
             "baskan_var": any(y["kaynak"] == KAYNAK_BASKAN for y in ks),
         })  # fmt: skip
     return {"tarih": tarih, "tarih_yazi": tarih_yazi(gun), "tarih_kisa": tarih_kisa(gun), "subeler": sonuc,
@@ -1300,7 +1311,7 @@ def icmal(b, gun: date, sube: str | None = None) -> dict:
 
 
 def icmal_metni(veri: dict) -> str:
-    """Kopyalanabilir düz metin (sekmeyle ayrılmış; şube başlıklı). Geç ve özürlü saatler varsa satır sonuna eklenir."""
+    """Kopyalanabilir düz metin (sekmeyle ayrılmış; şube başlıklı). Geç, özürlü ve görevli saatler varsa satır sonuna eklenir."""
     satirlar = [f"{veri['tarih_yazi']} — ders yoklaması icmali"]
     for s in veri["subeler"]:
         bas = f"{s['sube']}{' · ' + s['devre_adi'] if s.get('devre_adi') else ''} (yoklama alınan: {s['alinan_metni']}"
@@ -1317,19 +1328,22 @@ def icmal_metni(veri: dict) -> str:
                 parcalar.append("geç: " + ",".join(map(str, o["gec_saatler"])))
             if o.get("ozurlu_saatler"):
                 parcalar.append("özürlü: " + ",".join(map(str, o["ozurlu_saatler"])))
+            if o.get("gorevli_saatler"):
+                parcalar.append("görevli: " + ",".join(map(str, o["gorevli_saatler"])))
             satirlar.append("\t".join(parcalar))
     return "\n".join(satirlar) + "\n"
 
 
-# Yeni sütunlar SONA eklenir (var olanların sırası değişmez). Mazeret türü CSV'ye girmez.
+# Yeni sütunlar SONA eklenir (var olanların sırası değişmez). Mazeret türlerinden yalnız "görevli" ayrılır.
 ICMAL_CSV_BASLIKLARI = ["Tarih", "Şube", "Okul No", "Adı", "Soyadı", "Yok Ders Saatleri", "Yok Ders Saati Sayısı",
-                        "Yoklama Alınan Ders Saati Sayısı", "Geç Sayısı", "Özürlü Yok Sayısı"]  # fmt: skip
+                        "Yoklama Alınan Ders Saati Sayısı", "Geç Sayısı", "Özürlü Yok Sayısı",
+                        "Görevli Yok Sayısı"]  # fmt: skip
 
 
 def icmal_csv(veri: dict) -> bytes:
     satirlar = [
         [veri["tarih_kisa"], s["sube"], o["okul_no"], o["ad"], o["soyad"], ",".join(map(str, o["saatler"])), o["sayi"], s["alinan_sayisi"],
-         o.get("gec_sayisi", 0), o.get("ozurlu_sayisi", 0)]  # fmt: skip
+         o.get("gec_sayisi", 0), o.get("ozurlu_sayisi", 0), o.get("gorevli_sayisi", 0)]  # fmt: skip
         for s in veri["subeler"]
         for o in s["ogrenciler"]
     ]

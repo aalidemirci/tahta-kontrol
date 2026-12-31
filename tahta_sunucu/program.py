@@ -6,7 +6,8 @@ Bu modül veritabanı bilmez (yalnız en altta `ders_saatleri_oku`, `gun_plani` 
 tahtanın saatine güvenilmez.
 
 Okul Zili'nden yalnız ders saatleri ve takvim alınır; ses, okul adı, cihaz gibi alanlar
-okunmaz ve saklanmaz. Öğretmen ve ders adı hiçbir yerde tutulmaz (KVKK md. 4/2-ç).
+okunmaz ve saklanmaz; derslik programında öğretmen ve ders adı tutulmaz (KVKK md. 4/2-ç).
+Öğretmen programı ayrı tablodadır (`ogretmen_program.py`, kural 12).
 """
 
 from __future__ import annotations

@@ -521,10 +521,10 @@ süre, sayı ve evet/hayır yazılır. Kâğıt yoklama denemede de alınır (ya
 | D3 | Gün kipi: fırçayla yok yazın, aynı hücreye yeniden tıklayın; öğretmenin "yok"unu notsuz "var" yapmayı deneyin | Yerinde güncellenir; ikinci tıklama düzeltmeyi kaldırır; notsuz var reddedilir, notla olur (hücre "V") | |
 | D4 | Yoklaması alınmamış saatte hücreye tıklayın; sonra sütun başlığından "Alındı" | Hücre tıklanamaz; "Alındı" onay sorar; gün boyu yok olanlar seçenekle yok yazılır | |
 | D5 | D3'teki düzeltmeden sonra öğretmen aynı ders saatini tahtadan yeniden kaydetsin | Tahta listesi düzeltilmiş durumla açılır; kaydedilen son durum geçerli olur (karar 18.11.2026: "en son işlem geçerlidir", tasarım §14.2) | |
-| D6 | Mazeret/izin: iki numara (biri yanlış), üç gün, tür ve dayanak | Önizleme bulunamayan numarayı gösterir; onaydan sonra defterde yok hücreleri "Ö"; hücrede, icmalde, CSV'de, işlem kaydında tür yok | |
+| D6 | Mazeret/izin: iki numara (biri yanlış), üç gün, tür ve dayanak | Önizleme bulunamayan numarayı gösterir; onaydan sonra defterde yok hücreleri "Ö"; hücrede ve işlem kaydında tür yok; icmal ve CSV yalnız görevliyi ayırır (F) | |
 | D7 | Mazereti kaldırın | Onay sorar; asıl durum (Y) geri görünür; listede tür göstermeden "kaldırıldı" | |
 | D8 | Mazeretli öğrencinin şubesinde tahtadan yoklama açın | Tahtada mazeret işareti YOK; liste değişmemiş | |
-| D9 | İcmal ve CSV; "e-Okul'a işlendi" işaretinden sonra bir düzeltme yapın | G ve Ö hücreleri; CSV sonunda geç ve özürlü yok sayıları; rozet "İşlendikten sonra değişti" | |
+| D9 | İcmal ve CSV; "e-Okul'a işlendi" işaretinden sonra bir düzeltme yapın | G ve Ö hücreleri; görevli yokta F; CSV sonunda geç, özürlü ve görevli yok sayıları; rozet "İşlendikten sonra değişti" | |
 | D10 | Şube defterini ve icmali A4 yazdırın | Şube defteri yatay, beş gün ve sayılar sayfada; başlık her sayfada; menü ve düğmeler basılmaz | |
 | D11 | İdare işleyişi: beş günlük görünüm e-Okul girişinden önceki denetimi kolaylaştırıyor mu; mazeret türleri yeterli mi | Görüşünüzü yazın (§17 soru 66) | |
 
@@ -677,11 +677,11 @@ kurun.
 ### 4.6 Görevli ve izinli öğrenciler (0.27.0)
 
 Hazırlık: Ayarlar › Ders yoklaması'nda yoklama açık ve "Görevli ve izinli öğrenciler" açık; deneme öğrencisine Yoklama ›
-Mazeret ve izin'den bugün için bir "görevli", bir başkasına "raporlu" kayıt.
+Mazeret ve izin'den bugün için bir "görevli", bir başkasına "izinli" kayıt.
 
 | # | Deneme | Beklenen | Sonuç |
 |---|---|---|---|
-| F1 | Ders başlarken kilidi açık tahtada bekle | Sağ üstte "Bu derste sınıfta olmayanlar", şube · ders, "Görevli: …", "İzinli: …" (raporlu "İzinli" görünür); 0.28.0'dan beri Kapat'a basılana ya da ders bitene kadar durur (0.27.0 ajanında 2 dk) | |
+| F1 | Ders başlarken kilidi açık tahtada bekle | Sağ üstte "Bu derste sınıfta olmayanlar", şube · ders, "Görevli: …", "İzinli: …"; 0.28.0'dan beri Kapat'a basılana ya da ders bitene kadar durur (0.27.0 ajanında 2 dk) | |
 | F2 | F1'de Kapat'a dokun | Kapanır; aynı derste yeniden çıkmaz; ders sürer, odak kaymaz | |
 | F3 | Ders başında tahta kilitli; kilidi 5. dakikada aç | Bildirim kilit açılınca çıkar | |
 | F4 | Yoklama al | Öğrencilerin düğmesinde GÖREVLİ / İZİNLİ; birine dokununca YOK olur | |
@@ -847,8 +847,8 @@ Tahtada ajan 0.31.1; `docs/surum-0.31.1.md`.
     - Tarihe özel çizelgenin devreleri derslik programındakilerle hiç uyuşmuyorsa (ikili okulda "Tek devre"
       kısa gün) o gün derslik programı uygulanmaz; ekleme sırasında uyarı çıkar. Okulda gerçekten
       sabah/öğle ayrı kısa gün çizelgesi yapılıp yapılmadığı denenmeli (Z6).
-  - Dayanaklar: KVKK md. 12 ve sınav kurallarındaki "ilk ve son 10 dakika" kuralı
-    doğrulanacaklar listesindedir (`docs/tasarim.md` §18); arayüzde atıf yoktur.
+  - Dayanaklar 31.12.2026'da doğrulandı (KVKK md. 12/1); "ilk ve son 10 dakika" kuralının karşılığı
+    bulunamadı, okul tercihidir (`docs/tasarim.md` §18); arayüzde atıf yoktur.
 - Ders yoklaması (0.6.0):
   - e-Okul OOG01001R020 `.XLS` çıktısının blok yapısı ve başlık biçimi ("10. Sınıf / A Şubesi",
     "Öğrenci No", dipnotlar) yalnız komşu projenin kodundan ve uydurma matristen çıkarıldı;
@@ -864,8 +864,8 @@ Tahtada ajan 0.31.1; `docs/surum-0.31.1.md`.
     deneme sınırı tek önlemdir).
   - Yerel soket (`127.0.0.1`) tahtadaki diğer yerel süreçlere açıktır; yoklama açıkken ekrandaki
     etiketleri okuyabilirler (belirteç ve PIN girmez).
-  - Dayanaklar: yoklamaya ilişkin yönetmelik fıkrası, ders saatinden güne çevirme kuralı ve
-    KVKK md. 12 doğrulanacaklar listesindedir (`docs/tasarim.md` §18); arayüzde atıf yoktur.
+  - Dayanaklar 31.12.2026'da doğrulandı: yoklama OKY md. 86/4-h ve OKY md. 36/2-a, güne çevirme OKY md. 36/2-b,
+    veri güvenliği KVKK md. 12/1 (`docs/tasarim.md` §18); arayüzde atıf yoktur.
 
 - Ekran ölçeği (0.7.1):
   - ETAP 4K tahtada GDK ölçeği (HiDPI, `GDK_SCALE`) 1 ise ölçek 2, 2 ise 1 olur; ikisinde de yazı aynı
@@ -955,7 +955,7 @@ Tahtada ajan 0.31.1; `docs/surum-0.31.1.md`.
       sekmeyle ayrılır (tek örnekte çift boşluktu); tek boşlukla ayrılırsa hücre belirsiz sayılır ve
       ders genel başlıkla yazılır.
     - Rapordaki aynı ad tek kişidir (adaş iki öğretmen yalnız aynı saatte farklı derste görünürse uyarılır).
-  - Dayanaklar: KVKK md. 12 ve "yeterli önlemler" kararı doğrulanacaklar listesindedir
+  - Dayanaklar 31.12.2026'da doğrulandı: KVKK md. 12/1 ve Kurulun 2018/10 sayılı kararı
     (`docs/tasarim.md` §18); arayüzde atıf yoktur.
 
 ## 6. Sorun olursa
