@@ -1993,11 +1993,12 @@ dosyasında durur); yerine sabit dayanak seçimi vardır: veli dilekçesi, kurum
 izni. Tür saklanır ama mazeret sayfası ve öğrenci görünümünün mazeret bölümü dışında tek "özürlü" (`Ö`)
 olarak görünür: hücrede, icmalde, metinde, CSV'de, yazdırmada, erişilebilirlik metninde ve işlem kaydında
 tür yoktur. Tarih: bitiş başlangıçtan önce olamaz, en çok 31 gün; bitiş öğretim yılı bitişini (boşsa bugün +
-31 günü) geçemez; başlangıç en çok 7 gün geriye gider. Ders aralıklı mazerette bütün öğrenciler aynı
+31 günü) geçemez; başlangıç en çok 31 gün geriye gider (OKY md. 36/7; §17 soru 233; şube defteri
+düzeltmesi 7 günde kalır). Ders aralıklı mazerette bütün öğrenciler aynı
 devreden olmalıdır; kayıt giriş anındaki devreyi yazar. İki adımdır: önizleme (bulunan ve bulunamayan
 numaralar, kapsanan gün ve ders saati, kaçının yok kayıtlı olduğu) yalnız bellekte 10 dk durur, onay atomik
 yazar. Kaldırınca tür `iptal` yapılır, dayanak boşaltılır; kayıt listede tür göstermeden "kaldırıldı" diye
-30 gün görünür. Mazeret AYRI KATMANDIR: öğretmenin kaydını ve panel düzeltmesini değiştirmez; gösterimde
+30 gün görünür; geriye dönük girilen eski kayıt da girişinden sonra 30 gün listede kalır (kaldırılabilsin). Mazeret AYRI KATMANDIR: öğretmenin kaydını ve panel düzeltmesini değiştirmez; gösterimde
 yok + geçerli mazeret `Ö` olur, kaldırılınca asıl durum geri görünür. Tahtada mazeret görünmez (istisna §14.4).
 
 **İcmal, e-Okul işareti, işlem kaydı, saklama.** İcmal hücrelerine `G` ve `Ö` eklendi; CSV'nin SONUNA
@@ -3090,12 +3091,11 @@ Duyuruya görsel (tasarım 25.12.2026, §6.4; yanıt gelene kadar yazılan karar
 231. **Kod ekranda gizlensin mi?** (Karar: görünür; bir kez geçer ve sürekli değişir.)
 232. **Okul dışına gösterilen örnekte hangi uygulama adı geçsin?** (Karar: Google ve Microsoft Authenticator örnek olarak.)
 
-Mevzuat denetimi (31.12.2026; dayanaklar §18; yanıt gelene kadar program değişmez):
+Mevzuat denetimi (31.12.2026; dayanaklar §18; yanıt gelene kadar program değişmez; 233 kapandı):
 
-233. **Mazeret geriye doğru kaç gün girilebilsin?** Bugün başlangıç en çok 7 takvim günü geridedir. OKY md. 36/7 özür
-    belgesine özür gününü takip eden 5 iş günü tanır, okul yönetimi 20 iş gününe uzatabilir: bir haftalık raporun belgesi
-    süresinde gelse bile başlangıç günü girilemeyebilir. Öneri: mazeret girişinde sınırı genişletmek (ör. 31 gün);
-    şube defteri düzeltmesi 7 günde kalır.
+233. ~~**Mazeret geriye doğru kaç gün girilebilsin?**~~ **Kapandı (31.12.2026, kullanıcı "31 güne çıkar"):** başlangıç en
+    çok 31 takvim günü geriye gider (eskiden 7). OKY md. 36/7 özür belgesine özür gününü takip eden 5 iş günü tanır, okul
+    yönetimi 20 iş gününe uzatabilir. Şube defteri düzeltmesi 7 günde kalır.
 234. **"Görevli" yokluk ayrı sayılsın mı?** Bugün dört tür de tek "Ö" (özürlü) görünür ve "Özürlü Yok Sayısı"na girer. OKY
     md. 36/3 faaliyet izinli süreyi devamsızlık süresine katmaz. İcmale bakıp e-Okul'a işleyen kişi farkı göremez. Öneri:
     icmal ve CSV'de görevli saatleri ayrı göstermek (kural 35'in "tür yalnız mazeret sayfasında" hükmü değişir).
@@ -3137,7 +3137,7 @@ Yönetmeliği).
 | Yoklamanın işlenmesi (§14, K5) | OKY md. 36/2-a | Devamsızlık ders öğretmenince yoklama fişine, ilgili müdür yardımcısınca e-Okul'a işlenir. Asıl kayıt fiş ve e-Okul'dur; program yardımcı kayıttır. |
 | Ders saatinden güne çevirme (K2) | OKY md. 36/2-b | Günlük toplam ders saatinin 2/3'ü ve fazlası bir gün, diğerleri yarım gün. Program çevirme yapmaz, ders saatini gösterir. |
 | Geç gelme (§14.2) | OKY md. 35/1 | Geç gelme birinci ders saati için belirlenen süreyle sınırlıdır: "geç"in yalnız devrenin ilk dersinde seçilmesi bununla uyumludur. Her beş geç kalmanın yarım gün sayılması programda hesaplanmaz (K2). |
-| Özür belgesi (§14.2) | OKY md. 36/7 | Özür gününü takip eden en geç 5 iş günü; zorunlu hâllerde okul yönetimince en çok 20 iş gününe uzatılır. Program farkı: soru 233. |
+| Özür belgesi (§14.2) | OKY md. 36/7 | Özür gününü takip eden en geç 5 iş günü; zorunlu hâllerde okul yönetimince en çok 20 iş gününe uzatılır. Mazeret bu yüzden 31 gün geriye girilebilir (soru 233, kapandı). |
 | Faaliyet izni (§14.2, §14.4) | OKY md. 36/3 | Faaliyet izinli sayılan süre devamsızlık süresine dâhil edilmez. Program farkı: soru 234. |
 | Veri güvenliği (§13, §14, §15.1) | KVKK md. 12/1 | Uygun güvenlik düzeyi için gerekli her türlü teknik ve idari tedbir. Yetki, maske, silme ve şifreli yedek bu yükümlülüğün tedbirleridir; hüküm belirli bir tekniği adıyla saymaz. |
 | Yalnız gereken alanın okunması | KVKK md. 4/2-ç | İşlendikleri amaçla bağlantılı, sınırlı ve ölçülü olma. |

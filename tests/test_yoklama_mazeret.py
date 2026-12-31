@@ -137,7 +137,7 @@ def test_mazeret_tarih_ve_sayi_sinirlari(panel, defterli):
 
     assert "en çok 31 gün" in hata(bas="2026-11-18", bit="2026-12-19")
     assert "en geç 19.12.2026" in hata(bas="2026-12-01", bit="2026-12-20")  # bitiş tarihi boşken bugün + 31 gün
-    assert "7 gün geriye" in hata(bas="2026-11-10", bit="2026-11-12")
+    assert "31 gün geriye" in hata(bas="2026-10-17", bit="2026-10-19")
     assert "başlangıçtan önce" in hata(bas="2026-11-18", bit="2026-11-17")
     assert "türünü seçin" in hata(tur="hasta") and "Dayanak" in hata(dayanak="rapor no 12")
     assert "En az bir okul numarası" in hata(nolar=" , ") and "eşleşen etkin öğrenci yok" in hata(nolar="9999")
@@ -152,6 +152,18 @@ def test_mazeret_tarih_ve_sayi_sinirlari(panel, defterli):
     assert onizle(panel, bas="2026-11-24", bit="2026-11-25").status_code == 200
     # Hatalı formda girilen değerler geri gelir.
     assert 'value="2026-11-26"' in onizle(panel, bas="2026-11-24", bit="2026-11-26").text
+
+
+def test_gec_gelen_rapor_31_gun_geriye_girilir_ve_listeden_kaldirilir(panel, defterli):
+    """OKY md. 36/7: belge özür gününden sonra gelebilir. Defter düzeltmesinin 7 günlük sınırı değişmez."""
+    sayfa = panel.get("/yoklama/mazeret").text
+    assert 'min="2026-10-18"' in sayfa and "başlangıç en çok 31 gün geriye" in sayfa
+    gir_mazeret(panel, bas="2026-10-18", bit="2026-10-18")
+    satir = sorgu("SELECT id, bas_tarih FROM yoklama_mazeret")
+    assert [s["bas_tarih"] for s in satir] == ["2026-10-18"]
+    # 30 günden önce bitmiş olsa da yeni girildiği için listede durur; yoksa yanlış giriş kaldırılamazdı.
+    assert f"/yoklama/mazeret/{satir[0]['id']}/iptal" in panel.get("/yoklama/mazeret").text
+    assert yk.PANEL_GERI_GUN == 7 and not yd.duzenlenebilir(date(2026, 11, 10), vt.simdi())
 
 
 def test_ders_aralikli_mazeret_devreyi_yazar_karisik_devre_reddedilir(panel, hazir, saat):  # noqa: F811

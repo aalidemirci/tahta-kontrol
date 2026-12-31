@@ -235,9 +235,9 @@ def kaydet(uygulama, y, depo) -> None:
         varsayilan = {"nolar": "", "bas": bugun.isoformat(), "bit": bugun.isoformat(), "kapsam": "tam", "ders_bas": "", "ders_bit": "",
                       "tur": "", "dayanak": ""}  # fmt: skip
         return y.sayfa(istek, "yoklama_mazeret.html", k, durum_kodu=durum_kodu, liste=liste, girdi={**varsayilan, **(girdi or {})},
-                       turler=yk.MAZERET_TURLERI, dayanaklar=yk.MAZERET_DAYANAKLARI, en_erken=(bugun - timedelta(days=yk.PANEL_GERI_GUN)).isoformat(),
+                       turler=yk.MAZERET_TURLERI, dayanaklar=yk.MAZERET_DAYANAKLARI, en_erken=(bugun - timedelta(days=yd.MAZERET_GERI_GUN)).isoformat(),
                        en_gec=ust.isoformat(), en_gec_metni=saklama.tarih_metni(ust), no_en_cok=yd.MAZERET_NO_EN_COK,
-                       gun_en_cok=yd.MAZERET_GUN_EN_COK, liste_gun=yd.MAZERET_LISTE_GUN, adli_not=yk.ILETI_ADLI_SAYFA, k5_notu=yd.ILETI_K5,
+                       gun_en_cok=yd.MAZERET_GUN_EN_COK, geri_gun=yd.MAZERET_GERI_GUN, liste_gun=yd.MAZERET_LISTE_GUN, adli_not=yk.ILETI_ADLI_SAYFA, k5_notu=yd.ILETI_K5,
                        silinme=silinme, **ek)  # fmt: skip
 
     @uygulama.get("/yoklama/mazeret", response_class=HTMLResponse)

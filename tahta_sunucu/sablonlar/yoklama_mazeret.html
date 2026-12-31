@@ -19,7 +19,7 @@
     <div><label for="mz-bas">Başlangıç</label><input id="mz-bas" type="date" name="bas" value="{{ girdi.bas }}" min="{{ en_erken }}" max="{{ en_gec }}" required></div>
     <div><label for="mz-bit">Bitiş</label><input id="mz-bit" type="date" name="bit" value="{{ girdi.bit }}" min="{{ en_erken }}" max="{{ en_gec }}" required aria-describedby="mz-tarih-ipucu"></div>
   </div>
-  <p class="ipucu" id="mz-tarih-ipucu">En çok {{ gun_en_cok }} gün; bitiş en geç {{ en_gec_metni }}.</p>
+  <p class="ipucu" id="mz-tarih-ipucu">En çok {{ gun_en_cok }} gün; başlangıç en çok {{ geri_gun }} gün geriye gidebilir, bitiş en geç {{ en_gec_metni }}.</p>
   <fieldset class="mz-kapsam">
     <legend>Kapsam</legend>
     <label class="satir"><input type="radio" name="kapsam" value="tam" {% if girdi.kapsam != 'ders' %}checked{% endif %}> Tam gün</label>
@@ -38,7 +38,7 @@
   <div class="dugme-satiri"><button class="ana">Önizle</button></div>
 </form>
 
-<h2 id="liste">Kayıtlar <span class="not">(geçerli, ilerideki ve son {{ liste_gun }} günde biten ya da kaldırılanlar)</span></h2>
+<h2 id="liste">Kayıtlar <span class="not">(geçerli, ilerideki ve son {{ liste_gun }} günde biten, girilen ya da kaldırılanlar)</span></h2>
 {% if liste %}
 <div class="tablo-kap" role="region" tabindex="0" aria-labelledby="liste">
 <table class="mazeret-tablo">

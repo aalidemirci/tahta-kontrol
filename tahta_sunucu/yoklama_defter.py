@@ -38,7 +38,8 @@ SON_GUNLER_ESIK = 2  # okul geneli listeye giren en küçük N
 ROZET_VURGU_ESIK = 3
 MAZERET_NO_EN_COK = 50
 MAZERET_GUN_EN_COK = 31
-MAZERET_LISTE_GUN = 30  # biten ve kaldırılan kayıtlar listede bu kadar gün görünür
+MAZERET_GERI_GUN = 31  # başlangıç en çok bu kadar gün geriye gider (OKY md. 36/7: belge sonradan gelir); defter düzeltmesi 7 günde kalır
+MAZERET_LISTE_GUN = 30  # biten, kaldırılan ve yeni girilen kayıtlar listede bu kadar gün görünür
 MAZERET_ONIZLEME_OMRU_SN = 10 * 60
 OKUL_NO_EN_UZUN = 20
 GUN_KISA = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
@@ -778,8 +779,8 @@ def mazeret_coz(b, form, an: int) -> dict:
         raise ValueError("Bitiş tarihi başlangıçtan önce olamaz.")
     if (bit - bas).days + 1 > MAZERET_GUN_EN_COK:
         raise ValueError(f"Bir mazeret kaydı en çok {MAZERET_GUN_EN_COK} gün olabilir.")
-    if bas < bugun - timedelta(days=yk.PANEL_GERI_GUN):
-        raise ValueError(f"Başlangıç tarihi en çok {yk.PANEL_GERI_GUN} gün geriye gidebilir.")
+    if bas < bugun - timedelta(days=MAZERET_GERI_GUN):
+        raise ValueError(f"Başlangıç tarihi en çok {MAZERET_GERI_GUN} gün geriye gidebilir.")
     ust = mazeret_ust_siniri(b, bugun)
     if bit > ust:
         raise ValueError(f"Bitiş tarihi en geç {saklama.tarih_metni(ust)} olabilir.")
@@ -904,14 +905,15 @@ def _mazeret_satiri(m, bugun: date) -> dict:
 
 
 def mazeret_listesi(b, an: int) -> list[dict]:
-    """Geçerli ve ilerideki kayıtlar + son 30 günde biten ya da kaldırılanlar (kaldırılan kayıt tür göstermez)."""
+    """Geçerli ve ilerideki kayıtlar + son 30 günde biten, girilen ya da kaldırılanlar (kaldırılan kayıt tür
+    göstermez). Giriş zamanına da bakılır: geriye dönük girilen eski kayıt listede görünmezse kaldırılamazdı."""
     bugun = yk.bugun(an)
     esik = (bugun - timedelta(days=MAZERET_LISTE_GUN)).isoformat()
     esik_an = an - MAZERET_LISTE_GUN * 86400
     satirlar = b.execute(
         "SELECT m.*, o.okul_no, o.ad, o.soyad, o.sube FROM yoklama_mazeret m JOIN ogrenci o ON o.id = m.ogrenci_id "
-        "WHERE (m.tur != 'iptal' AND m.bit_tarih >= ?) OR (m.tur = 'iptal' AND m.iptal_zamani >= ?) "
+        "WHERE (m.tur != 'iptal' AND (m.bit_tarih >= ? OR m.olusturma >= ?)) OR (m.tur = 'iptal' AND m.iptal_zamani >= ?) "
         "ORDER BY m.tur = 'iptal', m.bas_tarih DESC, m.id DESC",
-        (esik, esik_an),
+        (esik, esik_an, esik_an),
     ).fetchall()
     return [_mazeret_satiri(m, bugun) for m in satirlar]
