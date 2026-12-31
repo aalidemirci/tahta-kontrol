@@ -847,8 +847,8 @@ Tahtada ajan 0.31.1; `docs/surum-0.31.1.md`.
     - Tarihe özel çizelgenin devreleri derslik programındakilerle hiç uyuşmuyorsa (ikili okulda "Tek devre"
       kısa gün) o gün derslik programı uygulanmaz; ekleme sırasında uyarı çıkar. Okulda gerçekten
       sabah/öğle ayrı kısa gün çizelgesi yapılıp yapılmadığı denenmeli (Z6).
-  - Dayanaklar: KVKK md. 12 ve sınav kurallarındaki "ilk ve son 10 dakika" kuralı
-    doğrulanacaklar listesindedir (`docs/tasarim.md` §18); arayüzde atıf yoktur.
+  - Dayanaklar 31.12.2026'da doğrulandı (KVKK md. 12/1); "ilk ve son 10 dakika" kuralının karşılığı
+    bulunamadı, okul tercihidir (`docs/tasarim.md` §18); arayüzde atıf yoktur.
 - Ders yoklaması (0.6.0):
   - e-Okul OOG01001R020 `.XLS` çıktısının blok yapısı ve başlık biçimi ("10. Sınıf / A Şubesi",
     "Öğrenci No", dipnotlar) yalnız komşu projenin kodundan ve uydurma matristen çıkarıldı;
@@ -864,8 +864,8 @@ Tahtada ajan 0.31.1; `docs/surum-0.31.1.md`.
     deneme sınırı tek önlemdir).
   - Yerel soket (`127.0.0.1`) tahtadaki diğer yerel süreçlere açıktır; yoklama açıkken ekrandaki
     etiketleri okuyabilirler (belirteç ve PIN girmez).
-  - Dayanaklar: yoklamaya ilişkin yönetmelik fıkrası, ders saatinden güne çevirme kuralı ve
-    KVKK md. 12 doğrulanacaklar listesindedir (`docs/tasarim.md` §18); arayüzde atıf yoktur.
+  - Dayanaklar 31.12.2026'da doğrulandı: yoklama OKY md. 86/4-h ve OKY md. 36/2-a, güne çevirme OKY md. 36/2-b,
+    veri güvenliği KVKK md. 12/1 (`docs/tasarim.md` §18); arayüzde atıf yoktur.
 
 - Ekran ölçeği (0.7.1):
   - ETAP 4K tahtada GDK ölçeği (HiDPI, `GDK_SCALE`) 1 ise ölçek 2, 2 ise 1 olur; ikisinde de yazı aynı
@@ -955,7 +955,7 @@ Tahtada ajan 0.31.1; `docs/surum-0.31.1.md`.
       sekmeyle ayrılır (tek örnekte çift boşluktu); tek boşlukla ayrılırsa hücre belirsiz sayılır ve
       ders genel başlıkla yazılır.
     - Rapordaki aynı ad tek kişidir (adaş iki öğretmen yalnız aynı saatte farklı derste görünürse uyarılır).
-  - Dayanaklar: KVKK md. 12 ve "yeterli önlemler" kararı doğrulanacaklar listesindedir
+  - Dayanaklar 31.12.2026'da doğrulandı: KVKK md. 12/1 ve Kurulun 2018/10 sayılı kararı
     (`docs/tasarim.md` §18); arayüzde atıf yoktur.
 
 ## 6. Sorun olursa

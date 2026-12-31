@@ -359,8 +359,13 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
   bildirimindedir); gerçek Kelebek çizelgesiyle henüz denenmedi. Ajan paketi imzası yapılmadı.
 - Ders programı ve program kilidi `docs/tasarim.md` §12 (öğretmen programı ve kilit ekranı gün programı §12.5); sınav kipi §13; ders yoklaması §14 (0.14.0 yeniden tasarımı §14.2; sınıf başkanı anahtarı §14.3); tahta numarası §4;
   altyapı (yedek, adres listesi, envanter, arıza) §15, Windows hizmeti §15.6; yol haritası §16; okul idaresinin kesin
-  kararları (K1–K8, 16.11.2026) ve kullanıcıya sorulacaklar §17; doğrulanacak dayanaklar §18.
+  kararları (K1–K8, 16.11.2026) ve kullanıcıya sorulacaklar §17; mevzuat dayanakları §18.
   Kararlar yeniden tartışılmaz; bir kararla çelişen öneri yapılmaz.
+- **Mevzuat atfı:** hüküm yalnız `docs/mevzuat/`'taki metne bakılarak yazılır; her atfın önünde mevzuatın adı ya da kısaltması
+  (KVKK, OKY…) durur ve atıf, hükmün birebir alıntısıyla `scripts/mevzuat/mevzuat_proje.py::DAYANAKLAR`'a girer.
+  Denetim: `uv run python scripts/mevzuat/mevzuat_atif.py --hepsi --uyari`; kilit: `tests/test_mevzuat_atiflari.py`.
+  Doğrulanamayan hüküm yazılmaz, §18.2'ye konur. Arayüzde mevzuat atfı yoktur. Metinler ve çekirdek üç betik evrakmotoru'ndan
+  kopyadır, elle düzenlenmez (`mevzuat_esitle.py`); metinlerin `>` ile başlayan kurum içi notları bu açık depoya girmez.
 
 ## Komutlar (PowerShell 5.1; `&&` yok)
 

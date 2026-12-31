@@ -2076,7 +2076,7 @@ Belirteç satırları en çok 15 dk yaşadığı için yükseltme anında açık
 
 **Dürüst sınır.** §14.1'deki gibi anahtar kopyalanabilir bir dosyadır. Karşı önlemler PIN, dar yetki, öğretmen
 önceliği ve anlık iptaldir. Okulun aydınlatma metni öğrencinin arkadaşlarının devam verisini okul adına
-işlemesini kapsamalıdır; yönetmelik dayanağı doğrulanmadı (§18). Varsayılan kararlar §17 soru 125–135'tedir.
+işlemesini kapsamalıdır; yoklamayı alma görevi öğretmenindir (OKY md. 86/4-h; §18). Varsayılan kararlar §17 soru 125–135'tedir.
 
 Yerleşim: sunucu `usb_anahtar.py` (şube anahtarı, `BekleyenPaket`, `paket_zip`, `baskan_acik`), `panel_usb.py`
 (üretim, pusula, `/ajan/usb/*` başkan dalı), `yoklama.py` (`baskan_denetle`, `oturum_kaynagi`),
@@ -2208,7 +2208,7 @@ yeni `ariza`, `ariza_hareket` tabloları (`user_version` 6).
   kalır, o da N günden eskiyince silinir (zamanlayıcının yedek işi budar; işlem kaydına düşer).
 - **KVKK:** şifreli yedekler, öğretim yılı sonunda silinen kişisel verinin (sınav, yoklama, boş
   ders uyarısı) kopyasını yedek saklama süresi kadar daha taşır; Yedekler ve Ayarlar sayfası bunu yazar. Arayüzde mevzuat
-  atfı yoktur (KVKK md. 12 §18'de doğrulanacak).
+  atfı yoktur (dayanak: KVKK md. 12/1, §18).
 
 ### 15.2 Sunucu adres listesi
 
@@ -3042,7 +3042,7 @@ Altyapı (0.7.0 ve 6B):
 47. **Arıza açıklamasındaki kişi adı:** yönetici açıklamayı sonradan düzeltebilsin mi (düzeltme hareket
     geçmişine "açıklama düzeltildi" diye düşer, eski metin saklanmaz)? Şimdilik düzeltme yok.
 48. **Demirbaş numarası biçimi:** taşınır kayıt sistemindeki sicil biçimi mi, serbest metin mi?
-    (Şimdi serbest metin, en çok 40 karakter; dayanak §18'de doğrulanacak.)
+    (Şimdi serbest metin, en çok 40 karakter; sicil numarasının biçimi §18'dedir.)
 49. **Kapalı arızalar** ne kadar saklansın? (Karar: süresiz; cihaz bakım geçmişi.)
 50. **Sunucu bilgisayarının güç ayarı** (uyku kapalı) kim tarafından yapılacak? Yazılım yalnız uyarır.
 51. **Okul DNS'inde sunucu için ad tanımlanabiliyor mu?** Tanımlanabiliyorsa adres listesine eklenmesi
@@ -3090,6 +3090,19 @@ Duyuruya görsel (tasarım 25.12.2026, §6.4; yanıt gelene kadar yazılan karar
 231. **Kod ekranda gizlensin mi?** (Karar: görünür; bir kez geçer ve sürekli değişir.)
 232. **Okul dışına gösterilen örnekte hangi uygulama adı geçsin?** (Karar: Google ve Microsoft Authenticator örnek olarak.)
 
+Mevzuat denetimi (31.12.2026; dayanaklar §18; yanıt gelene kadar program değişmez):
+
+233. **Mazeret geriye doğru kaç gün girilebilsin?** Bugün başlangıç en çok 7 takvim günü geridedir. OKY md. 36/7 özür
+    belgesine özür gününü takip eden 5 iş günü tanır, okul yönetimi 20 iş gününe uzatabilir: bir haftalık raporun belgesi
+    süresinde gelse bile başlangıç günü girilemeyebilir. Öneri: mazeret girişinde sınırı genişletmek (ör. 31 gün);
+    şube defteri düzeltmesi 7 günde kalır.
+234. **"Görevli" yokluk ayrı sayılsın mı?** Bugün dört tür de tek "Ö" (özürlü) görünür ve "Özürlü Yok Sayısı"na girer. OKY
+    md. 36/3 faaliyet izinli süreyi devamsızlık süresine katmaz. İcmale bakıp e-Okul'a işleyen kişi farkı göremez. Öneri:
+    icmal ve CSV'de görevli saatleri ayrı göstermek (kural 35'in "tür yalnız mazeret sayfasında" hükmü değişir).
+235. **"Raporlu" türü tutulsun mu?** KVKK md. 6/1'e göre sağlık verisi özel niteliklidir; Kurulun 2018/10 sayılı kararı
+    elektronik ortamda kriptografik yöntemle muhafaza ister, canlı veritabanı ise şifresizdir. Seçenekler: türü "izinli"
+    ile birleştirmek (öneri) ya da sunucu diskini şifrelemek (ör. BitLocker, anahtarı ayrı yerde).
+
 USB anahtar (0.11.0; yanıt gelene kadar karar geçerli):
 
 60. **Öğretmen anahtarında PIN sorulsun mu?** (Karar, 0.11.0: varsayılan sorulmaz; Ayarlar'dan açılır.
@@ -3108,40 +3121,52 @@ USB anahtar (0.11.0; yanıt gelene kadar karar geçerli):
    düşer — bugünkü kod + PIN yoklamasının kaydıyla aynı düzey. İşlem kaydı sayfası idareciye de açıktır;
    USB satırları yalnız yöneticiye gösterilsin mi?)
 
-## 18. Doğrulanacak dayanaklar
+## 18. Dayanaklar
 
-Arayüzde hiçbir mevzuat maddesine atıf yapılmaz. Belgeye dayanak olarak yazılmadan
-önce metni yerelde doğrulanması gerekenler:
+Arayüzde hiçbir mevzuat maddesine atıf yapılmaz; bu bölüm geliştirme belgesidir. 31.12.2026'da eski "doğrulanacaklar"
+listesi resmî metinle tek tek karşılaştırıldı. Metinler `docs/mevzuat/` altındadır (kanonik nüsha evrakmotoru deposunda);
+her atıf, hükümden birebir alıntısıyla `scripts/mevzuat/mevzuat_proje.py::DAYANAKLAR` tablosundadır ve
+`tests/test_mevzuat_atiflari.py` ikisini de denetler. Kısaltmalar: KVKK (6698 sayılı Kanun), OKY (Ortaöğretim Kurumları
+Yönetmeliği).
 
-- KVKK md. 12 (veri güvenliği yükümlülüğü) — metin yerelde yok. Sınav listesinin saklama
-  ve silme tedbirleri (§13) için de dayanak olarak yazılmadı.
-- Sınav kurallarındaki "ilk ve son 10 dakika salondan çıkılmaz" kuralının dayanağı (soru 21);
-  okul tercihi olarak yazıldı.
-- Gözetmenin yoklama alma ve tutanak düzenleme görevine ilişkin hüküm; şimdilik yalnız
-  Kelebek'in salon evrakı (R1) uygulamasına dayanıldı (K5: tahtadan yoklama kâğıdın yanında yardımcı kayıttır).
-- Yazılımın acil durum yayınının acil durum planında "uyarı sistemi" sayılıp
-  sayılamayacağı (soru 9).
-- Tatbikat verisinin MEBBİS İSG modülüne girilecek biçimi (soru 6).
-- Boş ders uyarısı için aydınlatma gerekip gerekmediği (KVKK md. 10) ve öğretim yılı sonuna kadar
-  saklamanın okulun kişisel veri saklama ve imha politikasıyla uyumu (K3, K6; öğretmenlerin
-  bilgilendirilmesi okul idaresinin sorumluluğundadır, belge mevzuat atfı yapmaz).
-- Etkileşimli tahtaların kullanımına ilişkin MEB/YEĞİTEK düzenlemesi (varsa). Teneffüs
-  kilidi bir okul yönetimi tedbiridir; öğrencinin kendi bilişim aracıyla ilgili disiplin
-  hükmü okulun tahtası için dayanak gösterilmez (soru 15).
-- Ders yoklaması: okulun devam takibi yükümlülüğüne ilişkin Ortaöğretim Kurumları
-  Yönetmeliği md. 36'nın yoklamaya ilişkin fıkrası — depoda yalnız md. 36/7 (özür belgesi) metni
-  var; fıkra numarası yazılmadı (e-Okul'a ders saati bazında işlendiği K2 ile bilindi; yarım/tam güne
-  çevirme yapılmaz). KVKK md. 12 (veri güvenliği) yoklama için de doğrulanacak. Aydınlatma metninin
-  kapsamı (KVKK md. 10, soru 33) ve öğretim yılı sonuna kadar saklamanın imha politikasıyla uyumu (K3).
-- Sınıf başkanı USB anahtarı (0.21.0, §14.3): Ortaöğretim Kurumları Yönetmeliği'nde ders yoklamasının ders
-  öğretmenince alınmasına ilişkin hüküm. Madde numarası ve lafzı doğrulanmadı. Başkan kaydı bu yüzden yalnız
-  "deneme amaçlı yardımcı kayıt" diye sunulur ve öğretmen önceliği uygulanır (K5). Öğrencinin arkadaşlarının
-  devam verisini okul adına işlemesi için aydınlatma metninin kapsamı (KVKK md. 10; soru 135) de doğrulanmadı.
-  Arayüz atıf yapmaz.
-- Mazeret kaydı (0.14.0): "raporlu" türünün özel nitelikli kişisel veri sayılıp sayılmayacağı (KVKK md. 6) ve
-  aydınlatma metninin kapsamı (md. 10; soru 68) — metinler yerelde doğrulanmadı; tedbir olarak serbest metin
-  alınmadı ve tür mazeret sayfası dışında gösterilmedi. Arayüz atıf yapmaz.
-- Şifreli yedek: KVKK md. 12 ve Kurul'un "yeterli önlemler" kararındaki kriptografik yöntem ve
-  anahtarların ayrı tutulması önlemleri; metinleri yerelde usulünce yok, arayüz bunlara atıf yapmaz.
-- Demirbaş numarası biçimi için taşınır mal mevzuatındaki sicil/kod hükmü (soru 48).
-- Arıza açıklamasında kişi adının düzeltilmesi/silinmesi talebi (KVKK md. 7 ve 11 açısından; soru 47).
+### 18.1 Doğrulananlar
+
+| Konu | Dayanak | Hüküm ve programa etkisi |
+|---|---|---|
+| Ders yoklamasını kim alır (§14, §14.3) | OKY md. 86/4-h | Öğretmen "ders başlangıcında öğrenci yoklamasını yapar". Sınıf başkanı kaydı bu yüzden yalnız deneme amaçlı yardımcı kayıttır ve öğretmen önceliği uygulanır (K5). OKY md. 32 sınıf başkanının seçimini düzenler, yoklama görevi vermez. |
+| Yoklamanın işlenmesi (§14, K5) | OKY md. 36/2-a | Devamsızlık ders öğretmenince yoklama fişine, ilgili müdür yardımcısınca e-Okul'a işlenir. Asıl kayıt fiş ve e-Okul'dur; program yardımcı kayıttır. |
+| Ders saatinden güne çevirme (K2) | OKY md. 36/2-b | Günlük toplam ders saatinin 2/3'ü ve fazlası bir gün, diğerleri yarım gün. Program çevirme yapmaz, ders saatini gösterir. |
+| Geç gelme (§14.2) | OKY md. 35/1 | Geç gelme birinci ders saati için belirlenen süreyle sınırlıdır: "geç"in yalnız devrenin ilk dersinde seçilmesi bununla uyumludur. Her beş geç kalmanın yarım gün sayılması programda hesaplanmaz (K2). |
+| Özür belgesi (§14.2) | OKY md. 36/7 | Özür gününü takip eden en geç 5 iş günü; zorunlu hâllerde okul yönetimince en çok 20 iş gününe uzatılır. Program farkı: soru 233. |
+| Faaliyet izni (§14.2, §14.4) | OKY md. 36/3 | Faaliyet izinli sayılan süre devamsızlık süresine dâhil edilmez. Program farkı: soru 234. |
+| Veri güvenliği (§13, §14, §15.1) | KVKK md. 12/1 | Uygun güvenlik düzeyi için gerekli her türlü teknik ve idari tedbir. Yetki, maske, silme ve şifreli yedek bu yükümlülüğün tedbirleridir; hüküm belirli bir tekniği adıyla saymaz. |
+| Yalnız gereken alanın okunması | KVKK md. 4/2-ç | İşlendikleri amaçla bağlantılı, sınırlı ve ölçülü olma. |
+| Süreli saklama ve silme (K3) | KVKK md. 4/2-d, KVKK md. 7/1 | Amaç için gerekli süre kadar muhafaza; sebep kalkınca resen silme. "Öğretim yılı sonu" süresi hükümde yazmaz, okul idaresinin kararıdır. |
+| "Raporlu" türü (§14.2) | KVKK md. 6/1 | Kişilerin sağlığıyla ilgili veri özel nitelikli kişisel veridir. Tür, sağlık durumuna işaret ettiği için özel nitelikli sayılarak korunur (serbest metin yok, tür tahtaya gitmez). KVKK md. 6/4 ayrıca Kurulca belirlenen yeterli önlemleri şart koşar: soru 235. |
+| Aydınlatma (soru 33, 68, 135; boş ders uyarısı) | KVKK md. 10/1, Aydınlatma Tebliği md. 5/1-a, 5/1-d | Kişisel veri işlenen her durumda yapılır, ilgilinin talebine bağlı değildir. Boş ders uyarısı ad taşımaz ama derslik ve saatten öğretmen belirlenebilir (KVKK md. 3/1-d: kimliği belirlenebilir kişiye ilişkin her bilgi kişisel veridir); öğretmenler de aydınlatılır, bu okul idaresinin sorumluluğundadır (K6). |
+| Arıza açıklamasındaki kişi adı (soru 47) | KVKK md. 11/1-d, KVKK md. 11/1-e | İlgili kişi eksik ya da yanlış verinin düzeltilmesini, KVKK md. 7/1 çerçevesinde silinmesini isteyebilir. Programda açıklama düzeltilemez; soru 47 bu hükümle birlikte yanıtlanmalıdır. |
+| Demirbaş numarası (soru 48) | Taşınır Mal Yönetmeliği md. 36/2, 36/3 | Sicil numarası üç grup rakamdır (taşınır kodu, giriş yılının son iki rakamı, giriş sıra numarası); elektronik kayıtta sıra uygun verilen numara onun yerine geçer. Biçim tek olmadığı için serbest metin alanı uygundur. |
+| Acil yayın "uyarı sistemi" mi (soru 9) | İşyerlerinde Acil Durumlar Hakkında Yönetmelik md. 10/1, 12/1-f | Uyarı verme yöntemini işveren belirler ve yazılı hâle getirir; uyarı sistemleri, bulunması hâlinde krokide yer alır. Hüküm bir yazılımı uyarı sistemi saymaz da dışlamaz da: karar planı hazırlayanlarındır, yazılım bu iddiada bulunmaz. |
+
+Madde numarası olmayan resmî kaynaklar (denetçi sınamaz, elle okundu):
+
+- Şifreli yedek: Kişisel Verileri Koruma Kurulu'nun 31/01/2018 tarihli ve 2018/10 sayılı kararı (kvkk.gov.tr/Icerik/4110/2018-10,
+  31.12.2026'da okundu), elektronik ortamdaki özel nitelikli veri için kriptografik yöntemle muhafazayı ve anahtarların güvenli
+  ve farklı ortamlarda tutulmasını sayar. Yedek (§15.1) buna uyar: dosya şifrelidir, sunucuda yalnız açık anahtar durur.
+  Canlı veritabanı şifresizdir (soru 235).
+- Sınavda gözetmen (§13): MEB "2026-2027 Ülke Geneli 1. Dönem 1. Ortak Yazılı Sınavlar Kılavuzu" 9. bölüm, katılımın sınıf
+  yoklama listesine işlenip imzalanmasını ve kopyada tutanak düzenlenmesini görevli/gözetmen öğretmene verir. Kılavuz yalnız
+  ülke geneli sınavlar içindir; okul geneli sınavda dayanak okulun kendi görevlendirmesidir.
+- Tatbikat verisi: MEB 2021/13 sayılı Genelge, tatbikat sonunda MEBBİS İSGB Modülü'ne veri girişini ister; alan listesini
+  vermez (soru 6 açıktır).
+- Etkileşimli tahta: MEB 2026/70 sayılı Genelge'nin 35. sırası Pardus'ta kalınmasını ve güncellemelerin aksatılmamasını ister
+  (kural 40'ın bekletmesi en çok 30 dakikadır, güncellemeyi engellemez). Tahtanın teneffüste kilitlenmesine ilişkin hüküm
+  bulunamadı; kilit okul yönetimi tedbiridir (soru 15). Öğrencinin kendi bilişim aracıyla ilgili disiplin hükmü okulun
+  tahtası için dayanak gösterilmez.
+
+### 18.2 Karşılığı bulunamayanlar
+
+- "İlk ve son 10 dakika salondan çıkılmaz" (soru 21): OKY'de, MEB Yazılı ve Uygulamalı Sınavlar Yönergesi'nde, Ölçme ve
+  Değerlendirme Yönetmeliği'nde ve yukarıdaki kılavuzda böyle bir hüküm yoktur. Okul tercihi olarak kalır, dayanak yazılmaz.
+- Okulun kişisel veri saklama ve imha politikasıyla uyum (K3, K6): politika kurumun kendi belgesidir, depoda yoktur; okul
+  idaresi karşılaştırır.
