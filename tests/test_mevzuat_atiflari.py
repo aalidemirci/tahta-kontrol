@@ -29,10 +29,18 @@ def _hukum(dosya: str, atif: str) -> str:
     return _sade(denetci.bent_parcasi(parca, bent) if bent else parca)
 
 
-def _bulgular(metin: str, tmp_path: Path) -> list[dict]:
-    belge = tmp_path / "ornek.md"
-    belge.write_text(metin, encoding="utf-8")
-    return denetci.denetle(str(belge))["bulgu"]
+@pytest.fixture()
+def bulgular(tmp_path, monkeypatch):
+    """Depo dışındaki örnek belgeyi denetler. Denetçi yolu depoya göre yazar; Windows'ta geçici klasör başka sürücüdeyse
+    (GitHub: depo D:, geçici klasör C:) bu hesap ValueError verir, o yüzden kök geçici klasör yapılır."""
+    monkeypatch.setattr(denetci, "PROJE", str(tmp_path))
+
+    def denetle(metin: str) -> list[dict]:
+        belge = tmp_path / "ornek.md"
+        belge.write_text(metin, encoding="utf-8")
+        return denetci.denetle(str(belge))["bulgu"]
+
+    return denetle
 
 
 @pytest.fixture(scope="module")
@@ -74,13 +82,13 @@ def test_dayanagin_alintisi_hukumde_birebir_gecer(dosya, atif):
     "Veri en az tutulur (KVKK md. 4/2-h).",
     "Sicil numarası Taşınır Mal Yönetmeliği md. 36/2-z biçimindedir.",
 ])
-def test_bilerek_yanlis_atif_yakalanir(metin, tmp_path):
-    assert [b["duzey"] for b in _bulgular(metin, tmp_path)] == ["HATA"]
+def test_bilerek_yanlis_atif_yakalanir(metin, bulgular):
+    assert [b["duzey"] for b in bulgular(metin)] == ["HATA"]
 
 
-def test_dogru_atif_gecer_adsiz_atif_bildirilir(tmp_path):
-    assert _bulgular("Yoklamayı öğretmen alır (OKY md. 86/4-h).", tmp_path) == []
-    assert [b["duzey"] for b in _bulgular("Ayrıntı md. 36/7 hükmündedir.", tmp_path)] == ["ADSIZ"]
+def test_dogru_atif_gecer_adsiz_atif_bildirilir(bulgular):
+    assert bulgular("Yoklamayı öğretmen alır (OKY md. 86/4-h).") == []
+    assert [b["duzey"] for b in bulgular("Ayrıntı md. 36/7 hükmündedir.")] == ["ADSIZ"]
 
 
 def test_mevzuat_metinlerinde_kurum_ici_not_yok():
