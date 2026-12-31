@@ -83,8 +83,9 @@ DEVRE_ESLEME_PAYI_DK = 5  # öğretmen programındaki başlangıç saati plan de
 
 # 0.14.0 — mazeret/izin katmanı. Serbest açıklama YOKTUR (sağlık verisi birikmesin); tür yalnız mazeret
 # sayfasında ve öğrenci görünümünün mazeret bölümünde görünür, başka her yerde tek "özürlü" (Ö). İstisna (31.12.2026):
-# icmal, metin ve CSV "görevli"yi ayırır (F); öbür üç tür birbirinden ayırt edilmez (kural 35).
-MAZERET_TURLERI = {"izinli": "İzinli", "raporlu": "Raporlu", "mazeretli": "Mazeretli",
+# icmal, metin ve CSV "görevli"yi ayırır (F); öbür iki tür ayırt edilmez (kural 35).
+# "Raporlu" türü 31.12.2026'da kalktı (sağlık verisi); raporlu öğrenci "izinli" girilir. Geri EKLENMEZ.
+MAZERET_TURLERI = {"izinli": "İzinli", "mazeretli": "Mazeretli",
                    "gorevli": "Görevli (nöbet, yarışma, gezi, okul görevi)"}  # fmt: skip
 MAZERET_IPTAL = "iptal"
 MAZERET_DAYANAKLARI = {"": "Belirtilmedi", "dilekce": "Veli dilekçesi", "yazi": "Kurum yazısı", "belge": "Belge sunuldu",

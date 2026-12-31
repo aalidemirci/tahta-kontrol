@@ -86,3 +86,27 @@ def test_yeni_veritabaninda_kopya_alinmaz(tmp_path, monkeypatch):
 
     vt.hazirla()
     assert not (tmp_path / "goc-oncesi").exists()
+
+
+def test_raporlu_mazeret_izinliye_cevrilir_gerisi_ayni_kalir(tmp_path, monkeypatch):
+    """Kullanıcı kararı 31.12.2026 (kural 35): "raporlu" türü sağlık verisidir, eski kayıtlar da "izinli" olur."""
+    monkeypatch.setenv("TAHTA_VERI_DIZINI", str(tmp_path))
+    from tahta_sunucu import vt
+
+    sira = next(i for i, g in enumerate(vt.GOCLER) if "WHERE tur = 'raporlu'" in g)
+    yol = tmp_path / "tahta-kontrol.db"
+    b = sqlite3.connect(yol)
+    for goc in vt.GOCLER[:sira]:
+        b.executescript(goc)
+    b.execute(f"PRAGMA user_version = {sira}")
+    b.execute("INSERT INTO ogrenci (id, sube, okul_no, ad, soyad, guncelleme) VALUES (1, '10/A', '1', 'Deneme', 'ÖĞRENCİ', 1)")
+    for tur in ("raporlu", "gorevli", "mazeretli", "iptal", "izinli"):
+        b.execute("INSERT INTO yoklama_mazeret (ogrenci_id, bas_tarih, bit_tarih, tur, dayanak, giren, olusturma) "
+                  "VALUES (1, '2026-11-16', '2026-11-17', ?, 'belge', 'yonetici', 7)", (tur,))  # fmt: skip
+    b.commit()
+    b.close()
+    vt.hazirla()
+    with vt.islem() as b:
+        satirlar = [tuple(s) for s in b.execute("SELECT tur, bas_tarih, bit_tarih, dayanak, giren, olusturma FROM yoklama_mazeret ORDER BY id")]
+    ayni = ("2026-11-16", "2026-11-17", "belge", "yonetici", 7)
+    assert satirlar == [(tur, *ayni) for tur in ("izinli", "gorevli", "mazeretli", "iptal", "izinli")]

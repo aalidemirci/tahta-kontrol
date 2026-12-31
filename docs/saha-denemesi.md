@@ -677,11 +677,11 @@ kurun.
 ### 4.6 Görevli ve izinli öğrenciler (0.27.0)
 
 Hazırlık: Ayarlar › Ders yoklaması'nda yoklama açık ve "Görevli ve izinli öğrenciler" açık; deneme öğrencisine Yoklama ›
-Mazeret ve izin'den bugün için bir "görevli", bir başkasına "raporlu" kayıt.
+Mazeret ve izin'den bugün için bir "görevli", bir başkasına "izinli" kayıt.
 
 | # | Deneme | Beklenen | Sonuç |
 |---|---|---|---|
-| F1 | Ders başlarken kilidi açık tahtada bekle | Sağ üstte "Bu derste sınıfta olmayanlar", şube · ders, "Görevli: …", "İzinli: …" (raporlu "İzinli" görünür); 0.28.0'dan beri Kapat'a basılana ya da ders bitene kadar durur (0.27.0 ajanında 2 dk) | |
+| F1 | Ders başlarken kilidi açık tahtada bekle | Sağ üstte "Bu derste sınıfta olmayanlar", şube · ders, "Görevli: …", "İzinli: …"; 0.28.0'dan beri Kapat'a basılana ya da ders bitene kadar durur (0.27.0 ajanında 2 dk) | |
 | F2 | F1'de Kapat'a dokun | Kapanır; aynı derste yeniden çıkmaz; ders sürer, odak kaymaz | |
 | F3 | Ders başında tahta kilitli; kilidi 5. dakikada aç | Bildirim kilit açılınca çıkar | |
 | F4 | Yoklama al | Öğrencilerin düğmesinde GÖREVLİ / İZİNLİ; birine dokununca YOK olur | |

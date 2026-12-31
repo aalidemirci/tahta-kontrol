@@ -113,7 +113,7 @@ olursa olsun okunur kalacak biçimde sunucuda hesaplanır.
   (hafta sonu ve tatil atlanır), art arda günlerdir derste görülmeyen öğrenci rozetle öne çıkar. Gün
   görünümünde idare yok / geç / var düzeltmesi yapar; düzeltme öğretmenin kaydını silmez, ayrı
   katmanda izlenir.
-- **Mazeret/izin:** okul numarasıyla, tarih ya da ders aralığı için izinli, raporlu, mazeretli ya da
+- **Mazeret/izin:** okul numarasıyla, tarih ya da ders aralığı için izinli, mazeretli ya da
   görevli kaydı girilir (serbest açıklama yoktur); defterde ve icmalde mazeretli yokluk tek "Ö" ile
   görünür; icmal ve CSV yalnız görevliyi ayrı sayar ("F"). Mazeret ve geçmiş günler tahtaya gönderilmez; tek istisna, varsayılan kapalı olan
   "Görevli ve izinli öğrenciler" ayarıdır (aşağıda, 0.27.0).
@@ -252,8 +252,8 @@ olursa olsun okunur kalacak biçimde sunucuda hesaplanır.
 0.27.0 ve 0.28.0 ile:
 
 - **Görevli ve izinli öğrenciler (varsayılan kapalı):** ayar açılırsa o derste mazeret kaydı olan öğrenci, sınıfının
-  tahtasında ve yoklama listesinde yalnız "Görevli" ya da "İzinli" etiketiyle görünür. Raporlu öğrenci de "İzinli"
-  yazar; dayanak, tarih aralığı ve kaydı giren tahtaya gitmez.
+  tahtasında ve yoklama listesinde yalnız "Görevli" ya da "İzinli" etiketiyle görünür. Raporlu öğrenci "izinli"
+  girilir; dayanak, tarih aralığı ve kaydı giren tahtaya gitmez.
 
 0.29.0 ve 0.30.0 ile:
 
@@ -298,9 +298,9 @@ Windows hizmeti olarak kaydeder (pywin32; ayrı bir hizmet aracı kullanılmaz).
   şube ve koltuk görünür. Liste tahtada diske yazılmaz ve öğretim yılı sonunda sunucudan silinir.
 - Ders yoklamasında tahtada öğrenci okul numarası, adı ve soyadının baş harfiyle görünür (0.14.0; tam
   soyad ve T.C. kimlik no tahtaya gitmez, eski maskeli biçimler seçilebilir); liste tahtada diske yazılmaz.
-  Mazeret kaydında serbest metin tutulmaz; mazeret türü icmale ve işlem kaydına girmez.
+  Mazeret kaydında serbest metin tutulmaz; mazeret türü işlem kaydına girmez, icmalde yalnız görevli ayrılır.
   Tahtaya da gitmez; yalnız "Görevli ve izinli öğrenciler" ayarı açılırsa (varsayılan kapalı) "Görevli" ya da
-  "İzinli" etiketi gider, raporlu öğrenci ayırt edilmez.
+  "İzinli" etiketi gider. Raporlu öğrenci için ayrı tür yoktur (sağlık bilgisi tutulmaz), "izinli" girilir.
   Öğretmen PIN'i sunucuda yalnız geri çevrilemez özet olarak durur ve tahtaya gitmez. Yoklama
   kayıtları öğretim yılı sonunda silinir; öğrenci listesi dışa verilmez.
 - Telefon kodunun gizli değeri, kodu hesaplamak için sunucuda özetlenmeden durur; tahtaya ve işlem kaydına gitmez.

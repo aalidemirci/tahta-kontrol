@@ -1022,11 +1022,12 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
    açmak sınıfın kalanını "var" saymaktır); kayıt panelden yalnız iki adımlı "Alındı" onayıyla açılır.
    Yok/geç → var düzeltmesinde not zorunludur. Düzenleme bugün ve son 7 gün içindir; eskisi salt okunur.
 35. **Mazerette serbest metin yoktur; mazeret ve geçmiş tahtaya gitmez** (0.14.0; `docs/tasarim.md` §14.2).
-   Mazeret sabit tür (izinli, raporlu, mazeretli, görevli) ve isteğe bağlı sabit dayanak seçimiyle girilir;
-   açıklama alanı EKLENMEZ (sağlık verisi ve gerekçe metni birikmesin). Tür yalnız mazeret sayfasında ve
+   Mazeret sabit tür (izinli, mazeretli, görevli) ve isteğe bağlı sabit dayanak seçimiyle girilir;
+   açıklama alanı EKLENMEZ (sağlık verisi ve gerekçe metni birikmesin). "Raporlu" türü kullanıcı kararıyla
+   kalktı (31.12.2026; sağlık verisi, veritabanı şifresiz), "izinli" girilir; geri EKLENMEZ. Tür yalnız mazeret sayfasında ve
    öğrenci görünümünün mazeret bölümünde görünür; şube defterinde, icmalde, metinde, CSV'de, yazdırmada,
    erişilebilirlik metninde ve işlem kaydında tek "Ö" (özürlü) vardır. İstisna (kullanıcı kararı 31.12.2026): icmal, metin ve CSV yalnız
-   "görevli"yi ayırır (`F`; `Veri.gorevli_mi`); öbür üç tür ayırt edilmez, defter hücresi `Ö` kalır. İşlem kaydına tür ve tarih aralığı da
+   "görevli"yi ayırır (`F`; `Veri.gorevli_mi`); öbür iki tür ayırt edilmez, defter hücresi `Ö` kalır. İşlem kaydına tür ve tarih aralığı da
    yazılmaz (yalnız öğrenci ve gün sayısı). Mazeret ayrı katmandır: öğretmen kaydını ve düzeltmeyi
    değiştirmez; kaldırılınca tür `iptal` yapılır, dayanak boşaltılır. Önizleme yalnız bellekte 10 dk durur.
    "N gündür derste görülmedi" türetilir; saklanmaz, dışa aktarılmaz, arayüz "devamsızlık günü" demez (K2,
@@ -1191,8 +1192,8 @@ packaging/windows/   PyInstaller tanımı, Inno Setup betiği (hizmet kaydı, ta
 44. **Görevli ve izinli öğrenciler tahtada yalnız iki etiketle, yalnız ayar açıkken görünür** (0.27.0, kullanıcı kararı
    15.12.2026: "öğrencinin hangi sürelerde faaliyette olduğu ... özel nitelikli bir kişisel veri değil"; tasarım §14.4,
    `faaliyet.py` iki tarafta). Kural 35'in bilinçli istisnasıdır.
-   - **Etiket:** `gorevli` → Görevli; `izinli`, `raporlu`, `mazeretli` → İzinli (`faaliyet.tahta_turu`). Rapor tahtada
-     AYIRT EDİLMEZ; mazeret türü, dayanak, tarih aralığı, kaydı giren tahtaya gitmez. Yeni tür eklemek bu eşlemeyi
+   - **Etiket:** `gorevli` → Görevli; `izinli`, `mazeretli` → İzinli (`faaliyet.tahta_turu`); "raporlu"
+     türü yoktur (kural 35). Mazeret türü, dayanak, tarih aralığı, kaydı giren tahtaya gitmez. Yeni tür eklemek bu eşlemeyi
      ve testini değiştirmeyi gerektirir.
    - **Ayar:** `faaliyet_bildirimi` varsayılan KAPALI; ayrı form, nöbetçi `fb_formu`. Kapalıyken ya da yoklama
      kapalıyken `yoklama_mazeret` OKUNMAZ (test); `/ajan/bekle` boş liste, `/liste` `faaliyet: []` verir.

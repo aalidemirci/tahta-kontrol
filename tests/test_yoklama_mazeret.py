@@ -17,7 +17,7 @@ from tahta_sunucu import yoklama as yk
 from tahta_sunucu import yoklama_defter as yd
 
 FORM = {"nolar": "1047", "bas": "2026-11-17", "bit": "2026-11-18", "kapsam": "tam", "ders_bas": "", "ders_bit": "",
-        "tur": "raporlu", "dayanak": "belge"}  # fmt: skip
+        "tur": "izinli", "dayanak": "belge"}  # fmt: skip
 
 
 def onizle(panel, **alanlar):
@@ -44,7 +44,7 @@ def test_mazeret_formunda_serbest_metin_alani_yok_turler_sabit(panel, defterli):
     for kod, ad in yk.MAZERET_TURLERI.items():
         assert f'value="{kod}"' in form and ad in form
     assert "rehber" not in form.lower() and "yerini tutmaz" in sayfa.text
-    assert set(yk.MAZERET_TURLERI) == {"izinli", "raporlu", "mazeretli", "gorevli"}
+    assert set(yk.MAZERET_TURLERI) == {"izinli", "mazeretli", "gorevli"}
     assert set(yk.MAZERET_DAYANAKLARI) == {"", "dilekce", "yazi", "belge", "idare"}
 
 
@@ -63,11 +63,11 @@ def test_mazeret_onizle_onayla_yok_hucresi_o_olur_iptalde_asil_durum_doner(panel
     onay = panel.post("/yoklama/mazeret/onayla", data={"onizleme": belirtec_(yanit)})
     assert ileti(onay) == "Mazeret kaydedildi: 1 öğrenci."
     m = sorgu("SELECT * FROM yoklama_mazeret")[0]
-    assert (m["ogrenci_id"], m["tur"], m["dayanak"], m["ders_bas"], m["devre"], m["giren"]) == (ogrenci_id("1047"), "raporlu", "belge", None, "", "yonetici")
+    assert (m["ogrenci_id"], m["tur"], m["dayanak"], m["ders_bas"], m["devre"], m["giren"]) == (ogrenci_id("1047"), "izinli", "belge", None, "", "yonetici")
     # İşlem kaydı: tür ve tarih aralığı YOK; yalnız sayılar.
     assert sorgu("SELECT ayrinti FROM kayit WHERE islem = 'Mazeret girildi'") == [{"ayrinti": "1 öğrenci, 2 gün"}]
     tum_kayit = " ".join(f"{k['islem']} {k['ayrinti']}" for k in sorgu("SELECT islem, ayrinti FROM kayit")).lower()
-    for gizli in ("raporlu", "17.11", "1047", "ayşe", "belge"):
+    for gizli in ("izinli", "17.11", "1047", "ayşe", "belge"):
         assert gizli not in tum_kayit
     # Öğretmenin kaydı hiç değişmez; hücre Ö olur, var olan saat köşe noktasıyla işaretlenir.
     assert (sorgu("SELECT * FROM yoklama ORDER BY id"), sorgu("SELECT * FROM yoklama_yok"), sorgu("SELECT * FROM yoklama_iz")) == oncesi
@@ -80,15 +80,15 @@ def test_mazeret_onizle_onayla_yok_hucresi_o_olur_iptalde_asil_durum_doner(panel
     assert (h2["durum"], h2["ozurlu"], h2["kapsam"]) == ("var", False, True) and (h3["durum"], h3["kapsam"]) == ("alinmadi", True)
     assert (diger["durum"], diger["ozurlu"]) == ("yok", False)
     defter = panel.get("/yoklama/sube?sube=10/A&tarih=2026-11-18").text
-    assert 'data-d="yok" data-ozurlu' in defter and 'data-d="var" data-kapsam' in defter and "Raporlu" not in defter
+    assert 'data-d="yok" data-ozurlu' in defter and 'data-d="var" data-kapsam' in defter and "zinli" not in defter
     # Tür yalnız mazeret sayfasında ve öğrenci görünümünün mazeret bölümünde.
-    assert "Raporlu" in panel.get("/yoklama/mazeret").text and "Belge sunuldu" in panel.get(f"/yoklama/ogrenci/{ogrenci_id('1047')}").text
+    assert ">İzinli</td>" in panel.get("/yoklama/mazeret").text and "Belge sunuldu" in panel.get(f"/yoklama/ogrenci/{ogrenci_id('1047')}").text
     for adres in ("/yoklama?tarih=2026-11-18", "/yoklama/sube?sube=10/A", "/yoklama/icmal?tarih=2026-11-18", "/yoklama/son-gunler?ozurluler=1"):
-        assert "aporlu" not in panel.get(adres).text, adres
-    assert "aporlu" not in panel.get("/yoklama/icmal.csv?tarih=2026-11-18").content.decode("utf-8")
+        assert "zinli" not in panel.get(adres).text, adres
+    assert "zinli" not in panel.get("/yoklama/icmal.csv?tarih=2026-11-18").content.decode("utf-8")
     # Kaldırma: tür 'iptal', dayanak boş; asıl durum geri görünür; kayıt 30 gün "kaldırıldı" diye durur.
     bilinmeyen = panel.post(f"/yoklama/mazeret/{m['id']}/iptal", data={})
-    assert ileti(bilinmeyen) == "Bilinmeyen işlem." and sorgu("SELECT tur FROM yoklama_mazeret")[0]["tur"] == "raporlu"
+    assert ileti(bilinmeyen) == "Bilinmeyen işlem." and sorgu("SELECT tur FROM yoklama_mazeret")[0]["tur"] == "izinli"
     iptal = panel.post(f"/yoklama/mazeret/{m['id']}/iptal", data={"eylem": "iptal"})
     assert "t=hata" not in iptal.headers["location"], ileti(iptal)
     m2 = sorgu("SELECT * FROM yoklama_mazeret")[0]
@@ -97,7 +97,7 @@ def test_mazeret_onizle_onayla_yok_hucresi_o_olur_iptalde_asil_durum_doner(panel
         h1 = yd.hucre_durumu(b, "2026-11-18", "10/A", 1, ogrenci_id("1047"))
     assert (h1["durum"], h1["ozurlu"], h1["kapsam"]) == ("yok", False, False)
     liste = panel.get("/yoklama/mazeret").text.split('id="liste"')[1]
-    assert "kaldırıldı" in liste and "Raporlu" not in liste and "Belge sunuldu" not in liste and 'data-onay="mazeret_kaldir"' not in liste
+    assert "kaldırıldı" in liste and "zinli" not in liste and "Belge sunuldu" not in liste and 'data-onay="mazeret_kaldir"' not in liste
     assert "zaten kaldırılmış" in ileti(panel.post(f"/yoklama/mazeret/{m['id']}/iptal", data={"eylem": "iptal"}))
     assert sorgu("SELECT ayrinti FROM kayit WHERE islem = 'Mazeret kaldırıldı'") == [{"ayrinti": ""}]
 
@@ -139,7 +139,7 @@ def test_mazeret_tarih_ve_sayi_sinirlari(panel, defterli):
     assert "en geç 19.12.2026" in hata(bas="2026-12-01", bit="2026-12-20")  # bitiş tarihi boşken bugün + 31 gün
     assert "31 gün geriye" in hata(bas="2026-10-17", bit="2026-10-19")
     assert "başlangıçtan önce" in hata(bas="2026-11-18", bit="2026-11-17")
-    assert "türünü seçin" in hata(tur="hasta") and "Dayanak" in hata(dayanak="rapor no 12")
+    assert "türünü seçin" in hata(tur="hasta") and "türünü seçin" in hata(tur="raporlu") and "Dayanak" in hata(dayanak="rapor no 12")
     assert "En az bir okul numarası" in hata(nolar=" , ") and "eşleşen etkin öğrenci yok" in hata(nolar="9999")
     assert "en çok 50" in hata(nolar=" ".join(str(n) for n in range(3000, 3051)))
     assert "ilk ve son ders" in hata(kapsam="ders") and "1–20" in hata(kapsam="ders", ders_bas="3", ders_bit="2")

@@ -3,7 +3,7 @@
 Kullanıcı kararı (15.12.2026): "öğrencinin hangi sürelerde faaliyette olduğu tahtada görünebilir; özel nitelikli bir
 kişisel veri değil". Tahtaya mazeret TÜRÜ gitmez, yalnız iki etiket gider:
   gorevli  → "Görevli"
-  izinli, raporlu, mazeretli → "İzinli"   (raporlu sağlık verisidir; tahtada ayırt edilmez)
+  izinli, mazeretli → "İzinli"   (raporlu öğrenci de "izinli" girilir; ayrı tür yoktur, kural 35)
 Dayanak, tarih aralığı, kaydı giren, geçmiş gün tahtaya gitmez.
 
 İki yerde görünür:

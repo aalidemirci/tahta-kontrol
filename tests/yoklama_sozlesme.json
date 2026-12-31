@@ -18,7 +18,7 @@
     "ogrenci": ["var", "yok", "gec"],
     "hucre": ["var", "yok", "gec", "alinmadi", "bos"],
     "duzeltme": ["var", "yok", "gec", "kaldir"],
-    "mazeret_turleri": ["izinli", "raporlu", "mazeretli", "gorevli"],
+    "mazeret_turleri": ["izinli", "mazeretli", "gorevli"],
     "mazeret_iptal_turu": "iptal",
     "mazeret_dayanaklari": ["", "dilekce", "yazi", "belge", "idare"],
     "asamalar": ["yukleniyor", "pin", "liste", "onay", "kaydediliyor", "ileti"]

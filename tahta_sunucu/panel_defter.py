@@ -289,7 +289,7 @@ def kaydet(uygulama, y, depo) -> None:
         try:
             with vt.islem() as b:
                 n = yd.mazeret_yaz(b, onizleme, k["ad"], vt.simdi())
-                # Tür ve tarih aralığı kayda YAZILMAZ ("raporlu" sağlık verisine işaret eder); yalnız sayılar.
+                # Tür ve tarih aralığı kayda YAZILMAZ; yalnız sayılar.
                 vt.kayit_dus(b, k["ad"], "Mazeret girildi", f"{n} öğrenci, {onizleme['takvim_gunu']} gün", ip(istek))
         except ValueError as hata:
             return y.yonlendir("/yoklama/mazeret", str(hata), hata=True)

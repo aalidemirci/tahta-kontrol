@@ -401,7 +401,7 @@ def test_icmal_ve_csv_gorevliyi_ozurluden_ayri_sayar(panel, defterli):
     kayit(18, "10/A", 2, yok=["1047"])
     kayit(18, "10/A", 3, yok=["1047"])
     with vt.islem() as b:
-        for tur, bas, bit in (("gorevli", 1, 2), ("raporlu", 2, 3)):
+        for tur, bas, bit in (("gorevli", 1, 2), ("mazeretli", 2, 3)):
             b.execute("INSERT INTO yoklama_mazeret (ogrenci_id, bas_tarih, bit_tarih, ders_bas, ders_bit, tur, dayanak, giren, olusturma) "
                       "VALUES (?, '2026-11-18', '2026-11-18', ?, ?, ?, '', 'yonetici', 0)", (ogrenci_id("1047"), bas, bit, tur))  # fmt: skip
         veri = yk.icmal(b, date(2026, 11, 18), "10/A")
@@ -414,7 +414,7 @@ def test_icmal_ve_csv_gorevliyi_ozurluden_ayri_sayar(panel, defterli):
     govde = panel.get("/yoklama/icmal.csv?tarih=2026-11-18&sube=10/A").content.decode("utf-8")
     assert "18.11.2026;10/A;1047;Ayşe;YILMAZ;1,2,3;3;3;0;1;2\r\n" in govde
     sayfa = panel.get("/yoklama/icmal?tarih=2026-11-18&sube=10/A").text
-    assert "Görevli</th>" in sayfa and "F: yok, görevli" in sayfa and "aporlu" not in sayfa
+    assert "Görevli</th>" in sayfa and "F: yok, görevli" in sayfa and "azeretli" not in sayfa
     # Şube defteri türü yine ayırmaz (kural 35).
     assert yd.simge(hucre_) == "Ö" and "örevli" not in panel.get("/yoklama/sube?sube=10/A").text.split("<main")[1].split("</main")[0]
 
@@ -717,11 +717,11 @@ def test_gun_kipi_firca_seridi_temizle_dugmesi_ve_okunakli_simgeler(panel, defte
 def test_mazeret_listesi_yazdirmada_tur_gizli_ileti_aralik_tasimaz(panel, defterli):
     with vt.islem() as b:
         b.execute("INSERT INTO yoklama_mazeret (ogrenci_id, bas_tarih, bit_tarih, tur, dayanak, giren, olusturma) "
-                  "VALUES (?, '2026-11-17', '2026-11-19', 'raporlu', 'belge', 'yonetici', 0)", (ogrenci_id("1047"),))  # fmt: skip
+                  "VALUES (?, '2026-11-17', '2026-11-19', 'izinli', 'belge', 'yonetici', 0)", (ogrenci_id("1047"),))  # fmt: skip
     sayfa = panel.get("/yoklama/mazeret").text
-    # Tür ve dayanak sütunları yazdırmada gizlidir (öğrenci görünümüyle aynı; "raporlu" kâğıda çıkmaz).
+    # Tür ve dayanak sütunları yazdırmada gizlidir (öğrenci görünümüyle aynı; tür kâğıda çıkmaz).
     assert '<th scope="col" class="yazdirma">Tür</th><th scope="col" class="yazdirma">Dayanak</th>' in sayfa
-    assert '<td data-etiket="Tür" class="yazdirma">Raporlu</td>' in sayfa and '<td data-etiket="Dayanak" class="yazdirma">' in sayfa
+    assert '<td data-etiket="Tür" class="yazdirma">İzinli</td>' in sayfa and '<td data-etiket="Dayanak" class="yazdirma">' in sayfa
     # Kaldırma onayı hangi kaydın kaldırılacağını söyler (No + tarih aralığı).
     assert 'data-onay="mazeret_kaldir" data-onay-ad="No 1047, 17.11.2026–19.11.2026"' in sayfa
     onizle = panel.post("/yoklama/mazeret/onizle", data={"nolar": "1102", "bas": "2026-11-18", "bit": "2026-11-19", "kapsam": "tam",

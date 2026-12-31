@@ -65,16 +65,16 @@ def test_ayar_metni_bildirimin_kapatilana_kadar_durdugunu_soyler(panel, defterli
     assert "Kapat'a basılana ya da ders bitene kadar durur" in metin and "ders başında 2 dakika" not in metin
 
 
-def test_tahtada_yalniz_iki_etiket_raporlu_izinli_gorunur():
+def test_tahtada_yalniz_iki_etiket_mazeretli_izinli_gorunur():
     assert faaliyet.tahta_turu("gorevli") == "gorevli"
-    for tur in ("izinli", "raporlu", "mazeretli"):
+    for tur in ("izinli", "mazeretli"):
         assert faaliyet.tahta_turu(tur) == "izinli"
     assert faaliyet.tahta_turu("iptal") is None and faaliyet.tahta_turu("bilinmeyen") is None
-    assert set(yk.MAZERET_TURLERI) == {"izinli", "raporlu", "mazeretli", "gorevli"}  # yeni tür eklenirse burası düşünülür
+    assert set(yk.MAZERET_TURLERI) == {"izinli", "mazeretli", "gorevli"}  # yeni tür eklenirse burası düşünülür
 
 
 def test_kapaliyken_mazeret_tablosu_okunmaz_ve_liste_bos(panel, defterli):
-    mazeret("1047", "raporlu")
+    mazeret("1047", "mazeretli")
     sorgular: list[str] = []
     with vt.islem() as b:
         b.set_trace_callback(sorgular.append)
@@ -89,7 +89,7 @@ def test_kapaliyken_mazeret_tablosu_okunmaz_ve_liste_bos(panel, defterli):
 
 def test_ders_basinda_on_dakika_yalniz_kapsanan_ogrenci_etiketle_gider(panel, defterli):
     ac(panel)
-    mazeret("1047", "raporlu")  # tam gün
+    mazeret("1047", "mazeretli")  # tam gün
     mazeret("1102", "gorevli", ders=(1, 2))
     mazeret("0215", "izinli", bas="2026-11-19", bit="2026-11-19")  # başka gün
     mazeret("1150", "mazeretli", ders=(3, 3))
@@ -100,7 +100,7 @@ def test_ders_basinda_on_dakika_yalniz_kapsanan_ogrenci_etiketle_gider(panel, de
     # Etiket yoklama listesinin maskesiyle yazılır (bu fikstürde "Ayşe Y. (47)").
     assert d["ogrenciler"] == [{"etiket": "Ayşe Y. (47)", "tur": "izinli"}, {"etiket": "Burak K.", "tur": "gorevli"}]
     metin_ = json.dumps(g, ensure_ascii=False)
-    for gizli in ("raporlu", "YILMAZ", "KAYA", "2026-11-19", "deneme"):
+    for gizli in ("mazeretli", "YILMAZ", "KAYA", "2026-11-19", "deneme"):
         assert gizli not in metin_
     assert gorunum(8, 31) == []  # 10 dakika geçti
     assert gorunum(9, 5) == []  # teneffüs
@@ -155,14 +155,14 @@ def test_ders_boyu_yalniz_yetenegi_bildiren_ajana(panel, tahta, defterli, saat):
 
 def test_yoklama_listesinde_tur_kimlikle_gider(panel, tahta, defterli, saat):
     saat.ayarla(an(18, 8, 25))
-    mazeret("1102", "raporlu")
+    mazeret("1102", "mazeretli")
     belirtec = baslat(tahta, defterli).json()["belirtec"]
     kapali = ajan(tahta, defterli["basliklar"], "liste", {"belirtec": belirtec, "sube": "10/A", "ders_no": 1}).json()
     assert kapali["faaliyet"] == []
     ac(panel)
     acik = ajan(tahta, defterli["basliklar"], "liste", {"belirtec": belirtec, "sube": "10/A", "ders_no": 1}).json()
     assert acik["faaliyet"] == [{"id": ogrenci_id("1102"), "tur": "izinli"}]
-    assert "raporlu" not in json.dumps(acik) and acik["yok"] == []  # etiket yoklama durumunu değiştirmez
+    assert "mazeretli" not in json.dumps(acik) and acik["yok"] == []  # etiket yoklama durumunu değiştirmez
 
 
 def test_ayar_sayfasinda_kart_ve_eski_ajan_uyarisi(panel, defterli):

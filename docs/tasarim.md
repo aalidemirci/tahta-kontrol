@@ -1987,8 +1987,10 @@ düzeltme kazanır; üstüne kayıt gelen (bayat) düzeltme hücrede görünmez,
 kullanıcı 18.11.2026'da onayladı (§17 soru 65, kapandı).
 
 **Mazeret/izin** (`/yoklama/mazeret`). Form: okul no(ları) (en çok 50), tarih aralığı, tam gün ya da ders
-aralığı, tür, isteğe bağlı dayanak. Türler: izinli, raporlu, mazeretli, görevli (nöbet, yarışma, gezi, okul
-görevi). **Serbest açıklama alanı yoktur** (sağlık verisi ve gerekçe metni birikmesin; belge e-Okul'da ve
+aralığı, tür, isteğe bağlı dayanak. Türler: izinli, mazeretli, görevli (nöbet, yarışma, gezi, okul
+görevi). "Raporlu" türü 31.12.2026'da kalktı
+(sağlık verisi; §17 soru 235): raporlu öğrenci "izinli" girilir, eski kayıtlar göçle "izinli" oldu.
+**Serbest açıklama alanı yoktur** (sağlık verisi ve gerekçe metni birikmesin; belge e-Okul'da ve
 dosyasında durur); yerine sabit dayanak seçimi vardır: veli dilekçesi, kurum yazısı, belge sunuldu, idare
 izni. Tür saklanır ama mazeret sayfası ve öğrenci görünümünün mazeret bölümü dışında tek "özürlü" (`Ö`)
 olarak görünür: hücrede, icmalde, metinde, CSV'de, yazdırmada, erişilebilirlik metninde ve işlem kaydında
@@ -2094,8 +2096,8 @@ Yerleşim: sunucu `usb_anahtar.py` (şube anahtarı, `BekleyenPaket`, `paket_zip
 - "öğrencinin hangi sürelerde faaliyette olduğu tahtada görünebilir; özel nitelikli bir kişisel veri değil. zaten
   yoklamada isimler duyuluyor." Bu, kural 35'teki "mazeret tahtaya gitmez" hükmünün bilinçli istisnasıdır;
 - "okul saatindeyken dersten hangi mazeretle ayrılan olursa olsun görevli ya da izinli olarak görünsün": tahtada yalnız
-  iki etiket vardır. `gorevli` → "Görevli"; `izinli`, `raporlu`, `mazeretli` → "İzinli". Rapor (sağlık verisi)
-  tahtada izinden ayırt edilmez;
+  iki etiket vardır. `gorevli` → "Görevli"; `izinli`, `mazeretli` → "İzinli" ("raporlu" türü 31.12.2026'da
+  kalktı, "izinli" girilir);
 - gösterim: ders başında köşe bildirimi + yoklama listesinde etiket;
 - ayar vardır, varsayılan kapalıdır (Ayarlar › Ders yoklaması › Görevli ve izinli öğrenciler).
 
@@ -2112,7 +2114,7 @@ Akış:
   düğmesinde "GÖREVLİ" / "İZİNLİ" yazar (mavi zemin); öğretmen yine "yok" işaretleyebilir, o zaman "YOK" yazar.
   Etiket yoklama durumunu, kaydı, şube defterini değiştirmez.
 - **Ad biçimi:** yoklama listesinin maskesi (`maske.sinif_etiketleri`, Ayarlar › Ders yoklaması); tam soyad ve T.C. yok.
-- **Gitmeyenler:** mazeret türü (raporlu/mazeretli), dayanak, tarih aralığı, kaydı giren, geçmiş gün, başka şube.
+- **Gitmeyenler:** mazeret türü (izinli/mazeretli), dayanak, tarih aralığı, kaydı giren, geçmiş gün, başka şube.
 - **Kapalıyken** iki yolda da `yoklama_mazeret` tablosu okunmaz (test); yanıtta `faaliyet: []` (liste) ya da boş
   liste (bekle). Yoklama kapalıyken bildirim gitmez.
 
@@ -2639,12 +2641,12 @@ Ders yoklaması (0.6.0):
 65. ~~**Düzeltmeden sonra tahtadan yeniden alınan yoklama** idarenin şube defterindeki düzeltmesinin üstüne
     geçsin mi?~~ **Kapandı (kullanıcı kararı, 18.11.2026):** evet, "en son işlem geçerlidir"; gerekçe ve yan
     etkiler §14.2. Yeniden tartışılmaz.
-66. **Mazeret türleri** (izinli, raporlu, mazeretli, görevli) ve dayanak seçenekleri okulun uygulamasına
+66. **Mazeret türleri** (izinli, mazeretli, görevli; "raporlu" soru 235 ile kalktı) ve dayanak seçenekleri okulun uygulamasına
     uyuyor mu? Defterde tür harfi görmek istenir mi? (Şimdi tek "Ö".)
 67. **Teneffüste ön seçim:** program hangi dersin kastedildiğini göstermiyorsa "biten / başlayacak"
     sorulur. Her zaman başlayacak ders mi seçilsin?
 68. **Aydınlatma:** okulun aydınlatma metni tahtada okul numarası ile adın birlikte görünmesini ve mazeret
-    türünün (raporlu dahil) okul sunucusunda tutulmasını kapsıyor mu? (Soru 33'ün devamı.)
+    türünün okul sunucusunda tutulmasını kapsıyor mu? (Soru 33'ün devamı.)
 
 Panel arayüzü (0.15.0–0.20.0; taslağın soruları — yanıt gelene kadar **önerilen** seçenek geçerlidir, §11.1):
 
@@ -3094,16 +3096,17 @@ Duyuruya görsel (tasarım 25.12.2026, §6.4; yanıt gelene kadar yazılan karar
 231. **Kod ekranda gizlensin mi?** (Karar: görünür; bir kez geçer ve sürekli değişir.)
 232. **Okul dışına gösterilen örnekte hangi uygulama adı geçsin?** (Karar: Google ve Microsoft Authenticator örnek olarak.)
 
-Mevzuat denetimi (31.12.2026; dayanaklar §18; yanıt gelene kadar program değişmez; 233 ve 234 kapandı):
+Mevzuat denetimi (31.12.2026; dayanaklar §18; üçü de aynı gün kapandı):
 
 233. ~~**Mazeret geriye doğru kaç gün girilebilsin?**~~ **Kapandı (31.12.2026, kullanıcı "31 güne çıkar"):** başlangıç en
     çok 31 takvim günü geriye gider (eskiden 7). OKY md. 36/7 özür belgesine özür gününü takip eden 5 iş günü tanır, okul
     yönetimi 20 iş gününe uzatabilir. Şube defteri düzeltmesi 7 günde kalır.
 234. ~~**"Görevli" yokluk ayrı sayılsın mı?**~~ **Kapandı (31.12.2026, kullanıcı "Ayrı göster"):** icmal, metin ve CSV görevliyi
     özürlüden ayrı sayar (§14.2; kural 35'e istisna). OKY md. 36/3 faaliyet izinli süreyi devamsızlık süresine katmaz.
-235. **"Raporlu" türü tutulsun mu?** KVKK md. 6/1'e göre sağlık verisi özel niteliklidir; Kurulun 2018/10 sayılı kararı
-    elektronik ortamda kriptografik yöntemle muhafaza ister, canlı veritabanı ise şifresizdir. Seçenekler: türü "izinli"
-    ile birleştirmek (öneri) ya da sunucu diskini şifrelemek (ör. BitLocker, anahtarı ayrı yerde).
+235. ~~**"Raporlu" türü tutulsun mu?**~~ **Kapandı (31.12.2026, kullanıcı "Birleştir"):** tür kalktı, "izinli" ile birleşti;
+    eski kayıtlar göçle çevrildi. KVKK md. 6/1'e göre sağlık verisi özel niteliklidir, Kurulun 2018/10 sayılı kararı
+    kriptografik muhafaza ister, canlı veritabanı ise şifresizdir. Eski yedekler türü saklama süreleri dolana,
+    `goc-oncesi/` kopyası ise ardından üç göç kopyası daha alınana ya da elle silinene kadar taşır.
 
 USB anahtar (0.11.0; yanıt gelene kadar karar geçerli):
 
@@ -3144,7 +3147,7 @@ Yönetmeliği).
 | Veri güvenliği (§13, §14, §15.1) | KVKK md. 12/1 | Uygun güvenlik düzeyi için gerekli her türlü teknik ve idari tedbir. Yetki, maske, silme ve şifreli yedek bu yükümlülüğün tedbirleridir; hüküm belirli bir tekniği adıyla saymaz. |
 | Yalnız gereken alanın okunması | KVKK md. 4/2-ç | İşlendikleri amaçla bağlantılı, sınırlı ve ölçülü olma. |
 | Süreli saklama ve silme (K3) | KVKK md. 4/2-d, KVKK md. 7/1 | Amaç için gerekli süre kadar muhafaza; sebep kalkınca resen silme. "Öğretim yılı sonu" süresi hükümde yazmaz, okul idaresinin kararıdır. |
-| "Raporlu" türü (§14.2) | KVKK md. 6/1 | Kişilerin sağlığıyla ilgili veri özel nitelikli kişisel veridir. Tür, sağlık durumuna işaret ettiği için özel nitelikli sayılarak korunur (serbest metin yok, tür tahtaya gitmez). KVKK md. 6/4 ayrıca Kurulca belirlenen yeterli önlemleri şart koşar: soru 235. |
+| "Raporlu" türü (§14.2) | KVKK md. 6/1 | Kişilerin sağlığıyla ilgili veri özel nitelikli kişisel veridir. Tür, sağlık durumuna işaret ettiği için kaldırıldı, "izinli" ile birleşti (soru 235, kapandı); KVKK md. 6/4 böyle veri için Kurulca belirlenen yeterli önlemleri şart koşar. |
 | Aydınlatma (soru 33, 68, 135; boş ders uyarısı) | KVKK md. 10/1, Aydınlatma Tebliği md. 5/1-a, 5/1-d | Kişisel veri işlenen her durumda yapılır, ilgilinin talebine bağlı değildir. Boş ders uyarısı ad taşımaz ama derslik ve saatten öğretmen belirlenebilir (KVKK md. 3/1-d: kimliği belirlenebilir kişiye ilişkin her bilgi kişisel veridir); öğretmenler de aydınlatılır, bu okul idaresinin sorumluluğundadır (K6). |
 | Arıza açıklamasındaki kişi adı (soru 47) | KVKK md. 11/1-d, KVKK md. 11/1-e | İlgili kişi eksik ya da yanlış verinin düzeltilmesini, KVKK md. 7/1 çerçevesinde silinmesini isteyebilir. Programda açıklama düzeltilemez; soru 47 bu hükümle birlikte yanıtlanmalıdır. |
 | Demirbaş numarası (soru 48) | Taşınır Mal Yönetmeliği md. 36/2, 36/3 | Sicil numarası üç grup rakamdır (taşınır kodu, giriş yılının son iki rakamı, giriş sıra numarası); elektronik kayıtta sıra uygun verilen numara onun yerine geçer. Biçim tek olmadığı için serbest metin alanı uygundur. |
@@ -3155,7 +3158,7 @@ Madde numarası olmayan resmî kaynaklar (denetçi sınamaz, elle okundu):
 - Şifreli yedek: Kişisel Verileri Koruma Kurulu'nun 31/01/2018 tarihli ve 2018/10 sayılı kararı (kvkk.gov.tr/Icerik/4110/2018-10,
   31.12.2026'da okundu), elektronik ortamdaki özel nitelikli veri için kriptografik yöntemle muhafazayı ve anahtarların güvenli
   ve farklı ortamlarda tutulmasını sayar. Yedek (§15.1) buna uyar: dosya şifrelidir, sunucuda yalnız açık anahtar durur.
-  Canlı veritabanı şifresizdir (soru 235).
+  Canlı veritabanı şifresizdir; mazeret türlerinden "raporlu" bu yüzden kalktı (soru 235).
 - Sınavda gözetmen (§13): MEB "2026-2027 Ülke Geneli 1. Dönem 1. Ortak Yazılı Sınavlar Kılavuzu" 9. bölüm, katılımın sınıf
   yoklama listesine işlenip imzalanmasını ve kopyada tutanak düzenlenmesini görevli/gözetmen öğretmene verir. Kılavuz yalnız
   ülke geneli sınavlar içindir; okul geneli sınavda dayanak okulun kendi görevlendirmesidir.

@@ -13,7 +13,8 @@
 > "İşlendikten sonra değişti" olması; yıl sonu imhası, tümünü silme ve yedeğin yeni tabloları kapsaması.
 >
 > **Farklı uygulananlar:** idari durum tek katman değil iki ayrı katmandır — hücre düzeltmesi (yok / geç /
-> var) ve mazeret (izinli, raporlu, mazeretli, görevli). Mazeret türü defterde, icmalde ve CSV'de ayrı
+> var) ve mazeret (izinli, raporlu, mazeretli, görevli; "raporlu" 31.12.2026'da kalktı, icmal ve CSV
+> görevliyi ayrı sayar). Mazeret türü defterde, icmalde ve CSV'de ayrı
 > sütun değil, tek "özürlü" (Ö) olarak görünür; özürlü yok, yok toplamına dahildir. Hücre seçimi Shift ile
 > dikdörtgen değil, tek hücrelik "fırça"dır (Yok / Geç / Var).
 >
