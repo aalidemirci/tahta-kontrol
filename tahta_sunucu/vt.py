@@ -637,7 +637,7 @@ GOCLER = [
         olusturma INTEGER NOT NULL,
         son_adim INTEGER NOT NULL DEFAULT 0);
     """,
-    # 31.12.2026 (kural 35) — "raporlu" mazeret türü kalktı: sağlık verisine işaret ediyordu, veritabanı şifresizdir. Eski
+    # 0.32.0 (31.12.2026; kural 35) — "raporlu" mazeret türü kalktı: sağlık verisine işaret ediyordu, veritabanı şifresizdir. Eski
     # kayıt "izinli" olur (geri çevrilemez). CHECK listesi değişmedi: tablo yeniden kurulmaz, türü form ve MAZERET_TURLERI sınırlar.
     """
     UPDATE yoklama_mazeret SET tur = 'izinli' WHERE tur = 'raporlu';

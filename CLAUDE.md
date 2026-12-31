@@ -1,5 +1,11 @@
 # CLAUDE.md — Tahta Kontrol
 
+Yerel geliştirme 0.32.0 (mevzuat atıf denetimi 31.12.2026; kullanıcı "31 güne çıkar", "Ayrı göster", "Birleştir"): mazeret 31 gün
+geriye girilir (`yoklama_defter.MAZERET_GERI_GUN`; defter düzeltmesi 7 günde kalır), icmal ve CSV görevliyi özürlüden ayrı sayar (`F`),
+"raporlu" türü "izinli" ile birleşti; atıflar teste bağlı (`scripts/mevzuat/`, `docs/mevzuat/`, tasarım §18). Yalnız sunucu: ajan
+DEĞİŞMEDİ, göç VAR (eski "raporlu" → "izinli"). `docs/surum-0.32.0.md`, §17 soru 233–235. Testlerle ve başsız tarayıcıda uydurma
+veriyle denendi; okulda denenmedi. GitHub'da v0.32.0 olarak yayımlandı (31.12.2026, kullanıcı "Sürümü yayımla").
+
 Yerel geliştirme 0.31.1 (saha bulgusu 30.12.2026, kullanıcı "Dene"): kilitliyken açık kalan ETAP ekran klavyesi (ETA Klavye)
 kilidin üstünde kalıyor, dokunuş almıyor ve tuş takımını örtüyordu; kilit gelince ve sürdükçe D-Bus `hide` yollanır
 (`tahta_ajan/ekran_klavyesi.py`, tasarım §5). Ajan DEĞİŞTİ, göç ve yetenek yok. `docs/surum-0.31.1.md`, saha §4.12 (L1–L3).
@@ -279,7 +285,8 @@ Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. Bir bilgi
   gerçek telefonda, duran duyuru, gerçek sınavda sınav kipi ve gerçek Kelebek çizelgesi, gün sonu temizliği, EBA/USB girişi ve
   kablosuz tahtada otomatik giriş, ETAP güncellemesinde bekletme, gerçek kapatma/yeniden başlatma/uzaktan açma** (`docs/saha-denemesi.md`,
   "Şimdiye kadar ne denendi"). Aşağıdaki "denenmedi" sözleri sürümün çıktığı günü anlatır; güncel olan bu bildirimdir.
-  **0.31.0, GitHub'da ön sürüm olarak yayımlandı (28.12.2026; telefon kodu, kural 48; ajan değişti, göç var; gerçek telefonla ve ETAP'ta denenmedi).
+  **0.32.0, GitHub'da yayımlandı (31.12.2026; mazeret 31 gün geriye, görevli ayrı sayılır, "raporlu" kalktı; yalnız sunucu, göç var; okulda denenmedi).
+  0.31.0, GitHub'da ön sürüm olarak yayımlandı (28.12.2026; telefon kodu, kural 48; ajan değişti, göç var; gerçek telefonla ve ETAP'ta denenmedi).
   0.30.0, GitHub'da yayımlandı (26.12.2026; video denetimi ve öğretmenin başlattığı video, kural 47; ajan değişti, göç yok; 27.12.2026'da bir ETAP tahtasında video düğmeleri denendi, sorunsuz).
   0.29.0, GitHub'da yayımlandı (26.12.2026; duyuru görselleri ve video, kural 45–46; ajan değişti, göç var; aynı gün bir ETAP tahtasında denendi, sorunsuz). 0.28.1, GitHub'da yayımlandı (22.12.2026; tarama düzeltmeleri; ajan değişti, göç yok; gerçek ETAP'ta denenmedi).
   0.28.0, GitHub'da yayımlandı (15.12.2026; görevli/izinli yüzer düğmeden, bildirim kapatılana kadar; ajan

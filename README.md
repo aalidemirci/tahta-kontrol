@@ -5,7 +5,7 @@ Kilit, duyuru, yoklama, sınav: okulun tahtaları tek panelde.
 Okul ağında çalışan etkileşimli tahta kontrol ve duyuru sistemi. İnternet
 gerektirmez; veri okulda kalır, dışarıya hiçbir şey gönderilmez.
 
-> **Durum: 0.31.1 yayımlandı; deneme aşamasında.** Bir okulda 24 Pardus ETAP tahtasında kullanılıyor: kilit, duyuru,
+> **Durum: 0.32.0 yayımlandı; deneme aşamasında.** Bir okulda 24 Pardus ETAP tahtasında kullanılıyor: kilit, duyuru,
 > görsel ve video, yoklama, yeni kilit ekranı, sayaçlar, USB anahtar, otomatik giriş ve gerçek e-Okul/aSc dosyalarıyla
 > aktarım çalıştı (28.12.2026). Denenmeyenler: panelin gerçek telefonda kullanımı, duran duyuru, gerçek sınavda sınav
 > kipi, gün sonu oturum temizliği, ETAP güncellemesi sırasında bekletme; başka bir okul. Okul genelinde
@@ -14,9 +14,9 @@ gerektirmez; veri okulda kalır, dışarıya hiçbir şey gönderilmez.
 >
 > 0.31.0, 28.12.2026'da **ön sürüm** olarak yayımlandı; 30.12.2026'da okulda bazı tahtalarda telefon koduyla açma sorunsuz
 > çalıştı. 0.31.1 (30.12.2026) onu ve kilitliyken açık kalan ekran klavyesinin gizlenmesini içerir; klavye düzeltmesi ETAP'ta
-> denenmedi.
+> denenmedi. 0.32.0 (31.12.2026) yalnız sunucuyu değiştirir (mazeret ve icmal); okulda denenmedi.
 
-Sürüm sürüm neyin değiştiği `docs/surum-*.md` dosyalarındadır (son: [0.31.1](docs/surum-0.31.1.md)); geliştirme planı:
+Sürüm sürüm neyin değiştiği `docs/surum-*.md` dosyalarındadır (son: [0.32.0](docs/surum-0.32.0.md)); geliştirme planı:
 [`docs/gelistirme-plani.md`](docs/gelistirme-plani.md).
 
 ## Ne yapar
@@ -259,6 +259,12 @@ olursa olsun okunur kalacak biçimde sunucuda hesaplanır.
 
 - **Duyuruda görsel ve video:** duyuruya en çok 10 görsel ya da bir MP4 video (en çok 200 MB, 20 dakika) eklenir.
   Video yalnız kilidi açık tahtada oynar; öğretmen yüzer düğmeden başlatabilir, duraklatabilir ve sesini ayarlayabilir.
+
+0.32.0 ile:
+
+- **Mazeret ve icmal:** mazeret 31 gün geriye girilebilir; icmal ve CSV görevli öğrenciyi özürlüden ayrı sayar; "raporlu"
+  türü kalktı, "izinli" girilir. Belgelerdeki mevzuat atıfları resmî metinle denetlenir.
+  [Sürüm notları](docs/surum-0.32.0.md).
 
 0.31.1 ile:
 
